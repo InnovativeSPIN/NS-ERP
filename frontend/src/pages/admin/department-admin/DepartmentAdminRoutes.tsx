@@ -1,0 +1,105 @@
+import { Routes, Route, Navigate } from "react-router-dom";
+import { Toaster } from "@/pages/admin/department-admin/components/ui/sonner";
+// Pages that call useToast need this one; without it their messages never appear.
+import { Toaster as PageToasts } from "@/pages/admin/department-admin/components/ui/toaster";
+import { TooltipProvider } from "@/pages/admin/department-admin/components/ui/tooltip";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { NotificationProvider, MentorProvider } from "@/pages/admin/department-admin/context";
+import Dashboard from "./pages/Dashboard";
+import Profile from "./pages/Profile";
+import ChangePassword from "./pages/ChangePassword";
+import ClassInchargeManagement from "./pages/ClassInchargeManagement";
+import Attendance from "./pages/Attendance";
+import Academics from "./pages/Academics";
+import Leave from "./pages/Leave";
+import Assessments from "./pages/Assessments";
+import Communication from "./pages/Communication";
+
+import Reports from "./pages/Reports";
+import NotFound from "./pages/NotFound";
+import AnnouncementDetail from "./pages/AnnouncementDetail";
+import Announcements from "./pages/Announcements";
+import { MentorDashboard } from "./pages/MentorDashboard";
+import { MenteesList } from "./pages/MenteesList";
+import { StudentProfileView } from "./pages/StudentProfileView";
+import SubjectAllocation from './pages/SubjectAllocation';
+import MyCoursePlan from './pages/MyCoursePlan';
+import FacultyCoursePlans from './pages/FacultyCoursePlans';
+import TimetableMasterManagement from './pages/TimetableMasterManagement';
+import TimetableSlotsManagement from './pages/TimetableSlotsManagement';
+import LeaveWithAlteration from './pages/LeaveWithAlteration';
+import MentorshipAllocation from './pages/MentorshipAllocation';
+import Timetable from './pages/Timetable';
+import CourseLessonPlanApprovalsPage from './pages/CourseLessonPlanApprovalsPage';
+import PastAccess from './pages/PastAccess';
+import { HodPage } from './pages/HodPage';
+import PrincipalDashboard from '@/pages/admin/principal/Dashboard';
+import DayAttendancePage from '@/pages/admin/principal/Attendance';
+import { NominalRoll, StudentProfiles } from '@/pages/admin/principal/Students';
+import { StudentProfilePage, FacultyProfilePage } from '@/pages/admin/principal/Profiles';
+import FacultyDirectory from '@/pages/admin/principal/FacultyDirectory';
+import Planner from '@/pages/admin/principal/Planner';
+import ComingSoon from '@/pages/admin/principal/ComingSoon';
+import './department-admin.css';
+
+const queryClient = new QueryClient();
+
+const DepartmentAdminRoutes = () => (
+  <MentorProvider>
+    <NotificationProvider>
+      <QueryClientProvider client={queryClient}>
+        <TooltipProvider>
+          <Toaster />
+          <PageToasts />
+          <div className="department-admin-portal min-h-screen">
+            <Routes>
+              <Route index element={<Navigate to="dashboard" replace />} />
+              <Route path="dashboard" element={<Dashboard />} />
+              <Route path="announcements" element={<Announcements />} />
+              <Route path="announcements/:id" element={<AnnouncementDetail />} />
+              <Route path="profile" element={<Profile />} />
+              <Route path="change-password" element={<ChangePassword />} />
+              <Route path="subject-allocation" element={<SubjectAllocation />} />
+              <Route path="my-course-plan" element={<MyCoursePlan />} />
+              <Route path="faculty-course-plans" element={<FacultyCoursePlans />} />
+              <Route path="attendance" element={<Attendance />} />
+              <Route path="academics" element={<Academics />} />
+              <Route path="past-access" element={<PastAccess />} />
+              <Route path="leave" element={<Leave />} />
+           
+              <Route path="course-plan-approvals" element={<CourseLessonPlanApprovalsPage />} />
+              <Route path="assessments" element={<Assessments />} />
+              <Route path="class-incharge" element={<ClassInchargeManagement />} />
+              <Route path="communication" element={<Communication />} />
+              <Route path="reports" element={<Reports />} />
+              <Route path="mentor" element={<MentorDashboard />} />
+              <Route path="mentor/:year" element={<MenteesList />} />
+              <Route path="mentor/student/:studentId" element={<StudentProfileView />} />
+              <Route path="mentorship-allocation" element={<MentorshipAllocation />} />
+              <Route path="timetable-master" element={<TimetableMasterManagement />} />
+              <Route path="timetable-master/:masterId/slots" element={<TimetableSlotsManagement />} />
+              <Route path="leave-with-alteration" element={<LeaveWithAlteration />} />
+              <Route path="timetable" element={<Timetable />} />
+              {/* the Principal's modules, limited by the server to this department */}
+              <Route path="overview" element={<HodPage><PrincipalDashboard /></HodPage>} />
+              <Route path="department-attendance" element={<HodPage><DayAttendancePage /></HodPage>} />
+              <Route path="ia-results" element={<HodPage><ComingSoon page="ia" /></HodPage>} />
+              <Route path="semester-results" element={<HodPage><ComingSoon page="semester" /></HodPage>} />
+              <Route path="planner" element={<HodPage><Planner /></HodPage>} />
+              <Route path="nominal-roll" element={<HodPage><NominalRoll /></HodPage>} />
+              <Route path="students" element={<HodPage><StudentProfiles /></HodPage>} />
+              <Route path="students/:id" element={<HodPage><StudentProfilePage /></HodPage>} />
+              <Route path="faculty" element={<HodPage><FacultyDirectory /></HodPage>} />
+              <Route path="faculty/:id" element={<HodPage><FacultyProfilePage /></HodPage>} />
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </div>
+        </TooltipProvider>
+      </QueryClientProvider>
+    </NotificationProvider>
+  </MentorProvider>
+);
+
+export default DepartmentAdminRoutes;
+
+

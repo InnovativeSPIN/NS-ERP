@@ -1,0 +1,315 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  .student-portal {
+    --background: 38 50% 93%;
+    --foreground: 222 47% 11%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 222 47% 11%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 47% 11%;
+
+    /* primary: #511414 */
+    --primary: 0 61% 20%;
+    --primary-foreground: 210 40% 98%;
+
+    /* secondary: #e6d5b8 */
+    --secondary: 39 50% 78%;
+    --secondary-foreground: 0 61% 20%;
+
+    --muted: 38 40% 89%;
+    --muted-foreground: 215 16% 47%;
+
+    --accent: 38 92% 50%;
+    --accent-foreground: 0 61% 20%;
+
+    --destructive: 0 61% 46%;
+    --destructive-foreground: 210 40% 98%;
+
+    --success: 142 71% 45%;
+    --success-foreground: 0 0% 100%;
+
+    --warning: 38 92% 50%;
+    --warning-foreground: 0 0% 100%;
+
+    --border: 214 32% 91%;
+    --input: 214 32% 91%;
+    --ring: 0 61% 20%;
+
+    --radius: 0.75rem;
+
+    /* Sidebar matches primary maroon look */
+    --sidebar-background: 0 61% 14%;
+    --sidebar-foreground: 210 20% 90%;
+    --sidebar-primary: 39 50% 78%;
+    --sidebar-primary-foreground: 0 61% 20%;
+    --sidebar-accent: 0 70% 22%;
+    --sidebar-accent-foreground: 210 20% 98%;
+    --sidebar-border: 0 70% 16%;
+    --sidebar-ring: 39 50% 78%;
+
+    /* Custom gradients */
+    --gradient-primary: linear-gradient(135deg, hsl(0, 82%, 26%) 0%, hsl(0, 82%, 34%) 100%);
+    --gradient-secondary: linear-gradient(135deg, hsl(39, 50%, 78%) 0%, hsl(39, 50%, 86%) 100%);
+    --gradient-accent: linear-gradient(135deg, hsl(38, 92%, 50%) 0%, hsl(38, 92%, 60%) 100%);
+    --gradient-card: linear-gradient(180deg, hsl(0, 0%, 100%) 0%, hsl(210, 20%, 98%) 100%);
+
+    /* Shadows */
+    --shadow-sm: 0 1px 2px 0 hsl(0 61% 20% / 0.05);
+    --shadow-md: 0 4px 6px -1px hsl(0 61% 20% / 0.08), 0 2px 4px -1px hsl(0 61% 20% / 0.04);
+    --shadow-lg: 0 10px 15px -3px hsl(0 61% 20% / 0.1), 0 4px 6px -2px hsl(0 61% 20% / 0.05);
+    --shadow-card: 0 4px 20px -2px hsl(0 61% 20% / 0.08);
+  }
+
+  .student-portal {
+    background: linear-gradient(135deg, #511414 0%, #e6d5b8 50%, #511414 100%);
+    background-attachment: fixed;
+  }
+
+  .dark {
+    --background: 222 47% 8%;
+    --foreground: 210 40% 98%;
+
+    --card: 222 47% 11%;
+    --card-foreground: 210 40% 98%;
+
+    --popover: 222 47% 11%;
+    --popover-foreground: 210 40% 98%;
+
+    --primary: 0 61% 20%;
+    --primary-foreground: 210 40% 98%;
+
+    --secondary: 39 50% 78%;
+    --secondary-foreground: 0 61% 20%;
+
+    --muted: 217 40% 18%;
+    --muted-foreground: 215 20% 65%;
+
+    --accent: 38 92% 50%;
+    --accent-foreground: 0 61% 20%;
+
+    --destructive: 0 62% 30%;
+    --destructive-foreground: 210 40% 98%;
+
+    --success: 142 71% 40%;
+    --success-foreground: 0 0% 100%;
+
+    --border: 217 40% 20%;
+    --input: 217 40% 20%;
+    --ring: 0 61% 20%;
+
+    --sidebar-background: 0 61% 9%;
+    --sidebar-foreground: 210 20% 90%;
+    --sidebar-primary: 39 50% 78%;
+    --sidebar-primary-foreground: 0 61% 20%;
+    --sidebar-accent: 0 70% 18%;
+    --sidebar-accent-foreground: 210 20% 98%;
+    --sidebar-border: 0 70% 10%;
+    --sidebar-ring: 39 50% 78%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    font-family: 'Inter', system-ui, sans-serif;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    @apply font-semibold tracking-tight;
+  }
+}
+
+@layer components {
+  .stat-card {
+    @apply bg-card rounded-xl p-6 border border-border/50;
+    box-shadow: var(--shadow-card);
+  }
+
+  .stat-card-primary {
+    background: var(--gradient-primary);
+    @apply text-primary-foreground border-0;
+  }
+
+  .stat-card-secondary {
+    background: var(--gradient-secondary);
+    @apply text-secondary-foreground border-0;
+  }
+
+  .stat-card-accent {
+    background: var(--gradient-accent);
+    @apply text-accent-foreground border-0;
+  }
+
+  .section-card {
+    @apply bg-card rounded-xl border border-border/50 overflow-hidden;
+    box-shadow: var(--shadow-card);
+  }
+
+  .section-header {
+    @apply px-6 py-4 border-b border-border/50 bg-gradient-to-r from-primary/5 to-secondary/5;
+  }
+
+  .section-header-colorful {
+    background: var(--gradient-primary);
+    @apply text-primary-foreground border-0;
+  }
+
+  .section-header-colorful p {
+    @apply text-primary-foreground/80;
+  }
+
+  .table-container {
+    @apply overflow-x-auto;
+  }
+
+  .data-table {
+    @apply w-full text-sm;
+  }
+
+  .data-table th {
+    @apply px-4 py-3 text-left font-medium text-muted-foreground bg-muted/50 first:rounded-tl-lg last:rounded-tr-lg;
+  }
+
+  .data-table td {
+    @apply px-4 py-3 border-t border-border/50;
+  }
+
+  .data-table tr:hover td {
+    @apply bg-muted/30;
+  }
+
+  .progress-bar {
+    @apply h-2 rounded-full bg-muted overflow-hidden;
+  }
+
+  .progress-fill {
+    @apply h-full rounded-full transition-all duration-500 ease-out;
+  }
+
+  .progress-success {
+    @apply bg-success;
+  }
+
+  .progress-warning {
+    @apply bg-warning;
+  }
+
+  .progress-danger {
+    @apply bg-destructive;
+  }
+
+  .badge {
+    @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium;
+  }
+
+  .badge-success {
+    @apply bg-success/10 text-success;
+  }
+
+  .badge-warning {
+    @apply bg-warning/10 text-warning;
+  }
+
+  .badge-danger {
+    @apply bg-destructive/10 text-destructive;
+  }
+
+  .badge-info {
+    @apply bg-primary/10 text-primary;
+  }
+
+  .nav-link {
+    @apply flex items-center gap-3 px-4 py-3 rounded-lg text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground transition-all duration-200;
+  }
+
+  .nav-link-active {
+    @apply bg-sidebar-primary text-sidebar-primary-foreground shadow-md;
+  }
+
+  .input-field {
+    @apply w-full px-4 py-2.5 rounded-lg border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent transition-all duration-200;
+  }
+
+  .btn-primary {
+    @apply px-6 py-2.5 rounded-lg font-medium text-primary-foreground transition-all duration-200;
+    background: var(--gradient-primary);
+  }
+
+  .btn-primary:hover {
+    @apply opacity-90 shadow-lg;
+  }
+
+  .btn-secondary {
+    @apply px-6 py-2.5 rounded-lg font-medium text-secondary-foreground transition-all duration-200;
+    background: var(--gradient-secondary);
+  }
+
+  .btn-secondary:hover {
+    @apply opacity-90 shadow-lg;
+  }
+}
+
+@layer utilities {
+  .animate-fade-in {
+    animation: fadeIn 0.3s ease-out;
+  }
+
+  .animate-slide-in {
+    animation: slideIn 0.3s ease-out;
+  }
+
+  .animate-scale-in {
+    animation: scaleIn 0.2s ease-out;
+  }
+
+  @keyframes fadeIn {
+    from {
+      opacity: 0;
+    }
+
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes slideIn {
+    from {
+      opacity: 0;
+      transform: translateY(-10px);
+    }
+
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes scaleIn {
+    from {
+      opacity: 0;
+      transform: scale(0.95);
+    }
+
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+}

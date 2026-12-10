@@ -1,0 +1,110 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/theme.dart';
+import '../../core/widgets.dart';
+import 'data.dart';
+
+const _days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+String _hm(dynamic t) {
+  final p = '$t'.split(':');
+  if (p.length < 2) return '$t';
+  var h = int.tryParse(p[0]) ?? 0;
+  final ap = h >= 12 ? 'PM' : 'AM';
+  h = h % 12 == 0 ? 12 : h % 12;
+  return '$h:${p[1]} $ap';
+}
+
+/// Day-by-day timetable. Also used by the HOD for any class ([source] + [header]).
+class FacultyTimetablePage extends ConsumerStatefulWidget {
+  final FutureProvider<List<Map<String, dynamic>>>? source;
+  final PreferredSizeWidget? header;
+  const FacultyTimetablePage({super.key, this.source, this.header});
+  @override
+  ConsumerState<FacultyTimetablePage> createState() => _State();
+}
+
+class _State extends ConsumerState<FacultyTimetablePage> {
+  late int _day = DateTime.now().weekday > 6 ? 0 : DateTime.now().weekday - 1;
+
+  @override
+  Widget build(BuildContext context) {
+    final source = widget.source ?? facultyTimetableProvider;
+    final tt = ref.watch(source);
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.header == null ? 'My Timetable' : 'Timetable'), bottom: widget.header),
+      body: AsyncBody(
+        value: tt,
+        onRefresh: () => ref.reload(source),
+        builder: (list) {
+          // Every class the faculty teaches, flattened for the chosen day
+          final rows = <Map<String, dynamic>>[];
+          for (final t in list) {
+            final cls = (t['class'] is Map ? t['class']['name'] : '') ?? '';
+            for (final s in (t['slots'] is List ? t['slots'] as List : [])) {
+              final m = Map<String, dynamic>.from(s as Map);
+              if (m['day'] == _days[_day] && m['subject'] != null) rows.add({...m, 'className': cls});
+            }
+          }
+          rows.sort((a, b) => '${a['period']['startTime']}'.compareTo('${b['period']['startTime']}'));
+          return Column(children: [
+            SizedBox(
+              height: 52,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                children: [
+                  for (var i = 0; i < _days.length; i++)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(_days[i].substring(0, 3)),
+                        selected: _day == i,
+                        showCheckmark: false,
+                        selectedColor: AppColors.maroon,
+                        labelStyle: TextStyle(color: _day == i ? Colors.white : AppColors.maroon, fontWeight: FontWeight.w700),
+                        onSelected: (_) => setState(() => _day = i),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: list.isEmpty
+                  ? const EmptyState(
+                      icon: Icons.calendar_month_outlined,
+                      title: 'No timetable yet',
+                      subtitle: 'Your classes will appear here once the timetable is published.')
+                  : rows.isEmpty
+                      ? const EmptyState(icon: Icons.free_breakfast_outlined, title: 'No classes this day')
+                      : ListView.separated(
+                          padding: const EdgeInsets.all(16),
+                          itemCount: rows.length,
+                          separatorBuilder: (_, __) => const SizedBox(height: 10),
+                          itemBuilder: (_, i) {
+                            final r = rows[i];
+                            return Card(
+                              child: ListTile(
+                                leading: CircleAvatar(
+                                  backgroundColor: AppColors.beigeLight,
+                                  child: Text('${r['period']['label']}',
+                                      style: const TextStyle(color: AppColors.maroon, fontWeight: FontWeight.w800)),
+                                ),
+                                title: Text('${r['subject']['name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                                subtitle: Text(
+                                    '${r['className']}  •  ${_hm(r['period']['startTime'])} - ${_hm(r['period']['endTime'])}'
+                                    '${widget.source != null && r['faculty'] is Map ? '  •  ${r['faculty']['name']}' : ''}'
+                                    '${r['sessionType'] == 'lab' ? '  •  Lab' : ''}'
+                                    '${r['room'] != null ? '  •  ${r['room']}' : ''}'),
+                              ),
+                            );
+                          },
+                        ),
+            ),
+          ]);
+        },
+      ),
+    );
+  }
+}

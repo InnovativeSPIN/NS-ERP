@@ -1,0 +1,35 @@
+# Environment secrets
+.env
+.env.*
+!.env.example
+
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+build/
+
+# Database backups
+backend/db_backup/
+
+# Question papers
+backend/private_uploads/
+
+# Logs
+*.log
+*.log.*
+
+# IDE and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Temporary files
+*.tmp
+*.bak
+*.swp
+
+# TypeScript error reports
+tsc_errors*.txt

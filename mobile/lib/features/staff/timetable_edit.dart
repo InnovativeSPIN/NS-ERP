@@ -1,0 +1,644 @@
+/// Class timetables: the website's Timetable Master and Slots screens for HODs and timetable
+/// in-charges - create, coordinators, activate, periods, breaks and CSV upload.
+library;
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/api.dart';
+import '../../core/form_page.dart';
+import '../../core/resource.dart' show openText;
+import '../../core/session.dart';
+import '../../core/theme.dart';
+import '../../core/widgets.dart';
+
+typedef Json = Map<String, dynamic>;
+List<Json> _rows(dynamic v) => [for (final e in (v as List? ?? [])) Map<String, dynamic>.from(e as Map)];
+
+const _base = '/timetable-master';
+const _days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const sessionTypes = ['theory', 'lab', 'tutorial', 'activity', 'project', 'break', 'free'];
+const _none = 'None';
+const csvHeaders = [
+  'Day', 'Period ID', 'Subject Code', 'Faculty Code', 'Session Type', 'Start Time', 'End Time', 'Room', 'Notes',
+  'Is Lab', 'Lab Pair Slot ID', 'Lab Group'
+];
+
+final _masters = FutureProvider.autoDispose<List<Json>>((_) async => _rows(await Api.instance.data(_base)));
+
+Future<bool> _confirm(BuildContext context, String title) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(title: Text(title), actions: [
+        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+        TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Yes')),
+      ]),
+    ) ??
+    false;
+
+Future<bool> _try(BuildContext context, Future<dynamic> Function() call, [String? done]) async {
+  try {
+    await call();
+    if (done != null && context.mounted) showSnack(context, done);
+    return true;
+  } on ApiException catch (e) {
+    if (context.mounted) showSnack(context, e.message, error: true);
+    return false;
+  }
+}
+
+String _className(Json t) => '${(t['class'] as Map?)?['name'] ?? 'Class ${t['class_id']}'}';
+String _person(dynamic p) => '${(p as Map?)?['Name'] ?? '-'}';
+
+/// The CSV the website's "Download Template / Bulk Upload" uses, turned into slots.
+/// Returns the slots and one line per row that could not be read.
+({List<Json> slots, List<String> failed}) parseSlotCsv(String csv, Map<String, int> subjects, Map<String, int> staff) {
+  final lines = const LineSplitter().convert(csv).where((l) => l.trim().isNotEmpty && !l.startsWith('#')).toList();
+  final slots = <Json>[], failed = <String>[];
+  if (lines.isEmpty) return (slots: slots, failed: ['The file is empty']);
+  List<String> cells(String l) => [for (final c in l.split(',')) c.trim().replaceAll(RegExp(r'^"|"$'), '')];
+  final head = [for (final h in cells(lines.first)) h.toLowerCase().replaceAll('*', '').trim()];
+  if (!head.contains('day') || !head.contains('period id')) return (slots: slots, failed: ['The file needs "Day" and "Period ID" columns']);
+  for (var i = 1; i < lines.length; i++) {
+    final row = cells(lines[i]);
+    String at(String name) {
+      final k = head.indexOf(name);
+      return k < 0 || k >= row.length ? '' : row[k];
+    }
+
+    final period = int.tryParse(at('period id'));
+    final day = _days.where((d) => d.toLowerCase() == at('day').toLowerCase()).firstOrNull;
+    final subject = subjects[at('subject code').toLowerCase()];
+    final faculty = staff[at('faculty code').toLowerCase()];
+    final problem = day == null
+        ? 'unknown day "${at('day')}"'
+        : period == null
+            ? 'no period'
+            : at('subject code').isNotEmpty && subject == null
+                ? 'subject "${at('subject code')}" not found'
+                : at('faculty code').isNotEmpty && faculty == null
+                    ? 'faculty "${at('faculty code')}" not found'
+                    : null;
+    if (problem != null) {
+      failed.add('Row ${i + 1}: $problem');
+      continue;
+    }
+    String? text(String name) => at(name).isEmpty ? null : at(name);
+    slots.add({
+      'day': day,
+      'period_slot_id': period,
+      'subject_id': subject,
+      'faculty_id': faculty,
+      'session_type': text('session type')?.toLowerCase() ?? 'theory',
+      'start_time': text('start time'),
+      'end_time': text('end time'),
+      'room': text('room'),
+      'notes': text('notes'),
+      'is_lab_session': ['true', 'yes', '1'].contains(at('is lab').toLowerCase()),
+      'lab_pair_slot_id': int.tryParse(at('lab pair slot id')),
+      'lab_group': text('lab group'),
+    });
+  }
+  return (slots: slots, failed: failed);
+}
+
+class TimetableMastersPage extends ConsumerWidget {
+  const TimetableMastersPage({super.key});
+
+  /// Teaching staff of the department, "name" -> id.
+  Future<(List<Json>, Map<String, dynamic>)?> _department(BuildContext context) async {
+    try {
+      final mine = await Api.instance.data('/insights/department-people') as Map;
+      final ids = {for (final c in _rows(mine['classes'])) c['id']};
+      final classes = _rows(await Api.instance.data('/classes')).where((c) => ids.contains(c['id'])).toList();
+      return (classes, {for (final f in _rows(mine['faculty'])) '${f['name']}': f['id']});
+    } on ApiException catch (e) {
+      if (context.mounted) showSnack(context, e.message, error: true);
+      return null;
+    }
+  }
+
+  List<Field> _coordinators(Map<String, dynamic> staff) => [
+        Field('class_coordinator_id', 'Class in-charge', kind: FieldKind.choice, options: staff.keys.toList()),
+        Field('asst_coordinator_id', 'Assistant in-charge', kind: FieldKind.choice, options: staff.keys.toList()),
+        Field('timetable_incharge_id', 'Timetable in-charge', kind: FieldKind.choice, options: staff.keys.toList()),
+      ];
+
+  Future<void> _create(BuildContext context, WidgetRef ref) async {
+    final d = await _department(context);
+    if (d == null || !context.mounted) return;
+    final (classes, staff) = d;
+    final byName = {for (final c in classes) '${c['name']}': c};
+    final saved = await FormPage.open(
+      context,
+      FormPage(
+        title: 'New timetable',
+        fields: [
+          Field('class', 'Class', kind: FieldKind.choice, options: byName.keys.toList(), required: true),
+          const Field('from', 'Starts on', kind: FieldKind.date, required: true),
+          const Field('room_no', 'Room number'),
+          ..._coordinators(staff),
+        ],
+        // the class decides the semester, batch and year, as on the website
+        onSave: (v, _) async {
+          final c = byName[v['class']]!;
+          final semester = int.tryParse('${c['semester']}') ?? 1;
+          final now = DateTime.now();
+          final start = now.month >= 6 ? now.year : now.year - 1;
+          await Api.instance.post(_base, data: {
+            'class_id': c['id'],
+            'department_id': c['department_id'],
+            'academic_year': c['academic_year'] ?? '$start-${start + 1}',
+            'semester': semester,
+            'semester_type': semester.isOdd ? 'odd' : 'even',
+            'batch': '${c['batch'] ?? '$start-${start + 4}'}',
+            'effective_from': v['from'],
+            if (v['room_no']!.isNotEmpty) 'room_no': v['room_no'],
+            for (final f in _coordinators(staff))
+              if (staff[v[f.key]] != null) f.key: staff[v[f.key]],
+          });
+        },
+      ),
+    );
+    if (saved) ref.invalidate(_masters);
+  }
+
+  Future<void> _edit(BuildContext context, WidgetRef ref, Json t) async {
+    final d = await _department(context);
+    if (d == null || !context.mounted) return;
+    final staff = d.$2;
+    String nameOf(dynamic id) => staff.entries.where((e) => e.value == id).map((e) => e.key).firstOrNull ?? '';
+    final saved = await FormPage.open(
+      context,
+      FormPage(
+        title: _className(t),
+        initial: {
+          for (final f in _coordinators(staff)) f.key: nameOf(t[f.key]),
+          'revision_no': t['revision_no'] ?? '',
+        },
+        fields: [..._coordinators(staff), const Field('revision_no', 'Revision number')],
+        onSave: (v, _) => Api.instance.patch('$_base/${t['id']}', data: {
+          for (final f in _coordinators(staff))
+            if (staff[v[f.key]] != null) f.key: staff[v[f.key]],
+          if (v['revision_no']!.isNotEmpty) 'revision_no': int.tryParse(v['revision_no']!) ?? v['revision_no'],
+        }),
+      ),
+    );
+    if (saved) ref.invalidate(_masters);
+  }
+
+  Future<void> _change(BuildContext context, WidgetRef ref, String ask, Future<dynamic> Function() call, String done) async {
+    if (!await _confirm(context, ask) || !context.mounted) return;
+    if (await _try(context, call, done)) ref.invalidate(_masters);
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final hod = ref.watch(sessionProvider).user?.isHod ?? false;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Timetable Editor')),
+      floatingActionButton: !hod
+          ? null
+          : FloatingActionButton.extended(icon: const Icon(Icons.add), label: const Text('New'), onPressed: () => _create(context, ref)),
+      body: AsyncBody<List<Json>>(
+        value: ref.watch(_masters),
+        onRefresh: () async => ref.invalidate(_masters),
+        builder: (rows) => rows.isEmpty
+            ? const EmptyState(icon: Icons.calendar_month_outlined, title: 'No timetables yet')
+            : ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
+                for (final t in rows)
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Row(children: [
+                          Expanded(child: Text(_className(t), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15))),
+                          StatusChip('${t['status']}'),
+                        ]),
+                        Text(
+                          'Sem ${t['semester']}  •  ${t['academic_year']}  •  Room ${t['room_no'] ?? '-'}\n'
+                          'In-charge: ${_person(t['class_coordinator'])}  •  Timetable: ${_person(t['timetable_incharge'])}',
+                          style: const TextStyle(color: AppColors.muted, fontSize: 13),
+                        ),
+                        Wrap(spacing: 4, children: [
+                          TextButton(
+                              onPressed: () async {
+                                await Navigator.of(context)
+                                    .push(MaterialPageRoute(builder: (_) => _Slots(t['id'], _className(t))));
+                                ref.invalidate(_masters);
+                              },
+                              child: const Text('Periods')),
+                          TextButton(onPressed: () => _edit(context, ref, t), child: const Text('Edit')),
+                          if (t['status'] != 'active')
+                            TextButton(
+                                onPressed: () => _change(context, ref, 'Activate this timetable?',
+                                    () => Api.instance.patch('$_base/${t['id']}/activate'), 'Timetable activated'),
+                                child: const Text('Activate'))
+                          else
+                            TextButton(
+                                onPressed: () => _change(context, ref, 'Deactivate this timetable?',
+                                    () => Api.instance.patch('$_base/${t['id']}/deactivate'), 'Timetable deactivated'),
+                                child: const Text('Deactivate')),
+                          if (t['status'] == 'draft') // the server deletes drafts only, as the website offers
+                            TextButton(
+                              onPressed: () => _change(context, ref, 'Delete this timetable?',
+                                  () => Api.instance.delete('$_base/${t['id']}'), 'Timetable deleted'),
+                              child: const Text('Delete', style: TextStyle(color: AppColors.danger))),
+                        ]),
+                      ]),
+                    ),
+                  ),
+              ]),
+      ),
+    );
+  }
+}
+
+class _Slots extends StatefulWidget {
+  final dynamic id;
+  final String className;
+  const _Slots(this.id, this.className);
+  @override
+  State<_Slots> createState() => _SlotsState();
+}
+
+class _SlotsState extends State<_Slots> {
+  List<Json> _periods = [], _slots = [], _subjects = [], _faculty = [];
+  Set<int> _breaks = {};
+  bool _loading = true;
+  String? _error;
+
+  String get _path => '$_base/${widget.id}';
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final r = await Future.wait([
+        Api.instance.data('$_path/period-slots'),
+        Api.instance.data('$_path/slots'),
+        Api.instance.data('$_path/slots/subjects'),
+        Api.instance.data('$_path/slots/faculty'),
+        Api.instance.data('$_path/break-config'),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _periods = _rows(r[0]);
+        _slots = _rows(r[1]);
+        _subjects = _rows(r[2]);
+        _faculty = _rows(r[3]);
+        _breaks = {for (final b in ((r[4] as Map)['breakPeriodIds'] as List? ?? [])) int.parse('$b')};
+        _loading = false;
+        _error = null;
+      });
+    } on ApiException catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = e.message;
+          _loading = false;
+        });
+      }
+    }
+  }
+
+  bool _isBreak(dynamic periodId) => _breaks.contains(periodId);
+
+  String _periodName(Json p) => '${p['label']}  ${p['time'] ?? ''}'.trim();
+
+  Future<void> _edit(String day, Json period, [Json? slot]) async {
+    // label -> id; the first entry empties the choice
+    final subjects = {_none: null, for (final s in _subjects) '${s['code']}  ${s['name']}': s['id']};
+    final staff = {_none: null, for (final f in _faculty) '${f['Name']}  (${f['college_code'] ?? f['faculty_id']})': f['faculty_id']};
+    final periods = {for (final p in _periods) _periodName(p): p['id']};
+    String labelOf(Map<String, dynamic> map, dynamic id) => map.entries.where((e) => e.value == id).map((e) => e.key).firstOrNull ?? _none;
+    String time(dynamic v) => '${v ?? ''}'.length >= 5 ? '$v'.substring(0, 5) : '';
+    final breakTime = '${period['time'] ?? ''}'.split(' - ');
+
+    Json body(Map<String, String> v) => {
+          'day': v['day'],
+          'period_slot_id': periods[v['period']],
+          'subject_id': subjects[v['subject']],
+          'faculty_id': staff[v['staff']],
+          'session_type': v['type'],
+          'is_lab_session': v['lab'] == 'Yes',
+          'lab_pair_slot_id': periods[v['pair']],
+          'lab_group': v['group']!.isEmpty ? null : v['group'],
+          'room': v['room']!.isEmpty ? null : v['room'],
+          'notes': v['notes']!.isEmpty ? null : v['notes'],
+          'start_time': v['start']!.isEmpty ? null : v['start'],
+          'end_time': v['end']!.isEmpty ? null : v['end'],
+        };
+
+    var copy = false;
+    final saved = await FormPage.open(
+      context,
+      FormPage(
+        title: slot == null ? 'Add period' : 'Edit period',
+        initial: {
+          'day': day,
+          'period': _periodName(period),
+          'start': time(slot?['start_time'] ?? (breakTime.length == 2 ? '${breakTime[0]}:00' : '')),
+          'end': time(slot?['end_time'] ?? (breakTime.length == 2 ? '${breakTime[1]}:00' : '')),
+          'subject': labelOf(subjects, slot?['subject_id']),
+          'staff': labelOf(staff, slot?['faculty_id']),
+          'type': slot?['session_type'] ?? (_isBreak(period['id']) ? 'break' : 'theory'),
+          'lab': slot?['is_lab_session'] == true ? 'Yes' : 'No',
+          'pair': slot?['lab_pair_slot_id'] == null ? '' : labelOf(periods, slot!['lab_pair_slot_id']),
+          'group': slot?['lab_group'] ?? '',
+          'room': slot?['room'] ?? '',
+          'notes': slot?['notes'] ?? '',
+          'copy': 'No',
+        },
+        fields: [
+          const Field('day', 'Day', kind: FieldKind.choice, options: _days, required: true),
+          Field('period', 'Period', kind: FieldKind.choice, options: periods.keys.toList(), required: true),
+          const Field('start', 'Start time (HH:MM)'),
+          const Field('end', 'End time (HH:MM)'),
+          Field('subject', 'Subject', kind: FieldKind.choice, options: subjects.keys.toList()),
+          Field('staff', 'Faculty', kind: FieldKind.choice, options: staff.keys.toList()),
+          const Field('type', 'Session type', kind: FieldKind.choice, options: sessionTypes, required: true),
+          const Field('lab', 'Lab session', kind: FieldKind.choice, options: ['No', 'Yes']),
+          Field('pair', 'Second lab period', kind: FieldKind.choice, options: periods.keys.toList()),
+          const Field('group', 'Lab group'),
+          const Field('room', 'Room / Lab'),
+          const Field('notes', 'Notes or break name'),
+          // the website offers this while editing a Monday period
+          if (slot != null && day == 'Monday')
+            const Field('copy', 'Copy to Tuesday-Saturday', kind: FieldKind.choice, options: ['No', 'Yes']),
+        ],
+        onSave: (v, _) async {
+          final data = body(v);
+          copy = v['copy'] == 'Yes';
+          if (slot == null) {
+            await Api.instance.post('$_path/slots', data: data);
+          } else {
+            await Api.instance.patch('$_path/slots/${slot['id']}', data: data);
+          }
+          if (copy) await _copyToWeek(data);
+        },
+      ),
+    );
+    if (saved) await _load();
+  }
+
+  /// As on the website: a break is copied whole; a lesson only copies its times, and an
+  /// empty day gets an empty period at those times.
+  Future<void> _copyToWeek(Json source) async {
+    final isBreak = _isBreak(source['period_slot_id']) || source['session_type'] == 'break';
+    final times = {'start_time': source['start_time'], 'end_time': source['end_time']};
+    final blank = {'subject_id': null, 'faculty_id': null, 'room': null, 'is_lab_session': false};
+    final kind = isBreak ? {'session_type': 'break', 'notes': source['notes'], ...blank} : null;
+    for (final day in _days.skip(1)) {
+      final there = _slots.where((s) => s['day'] == day && s['period_slot_id'] == source['period_slot_id']).firstOrNull;
+      if (there != null) {
+        await Api.instance.patch('$_path/slots/${there['id']}', data: {...times, ...?kind});
+      } else {
+        await Api.instance.post('$_path/slots', data: {
+          'day': day,
+          'period_slot_id': source['period_slot_id'],
+          ...times,
+          ...kind ?? {'session_type': 'theory', ...blank},
+        });
+      }
+    }
+  }
+
+  Future<void> _remove(Json slot) async {
+    if (!await _confirm(context, 'Delete this period?') || !mounted) return;
+    if (await _try(context, () => Api.instance.delete('$_path/slots/${slot['id']}'))) await _load();
+  }
+
+  Future<void> _breakSetup() async {
+    final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(
+        builder: (_) => _Breaks(_path, _periods, _breaks, _slots)));
+    if (saved == true) await _load();
+  }
+
+  Future<void> _upload() async {
+    final picked = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['csv']);
+    if (picked.isEmpty || !mounted) return;
+    final csv = utf8.decode(await File(picked.first.path!).readAsBytes(), allowMalformed: true);
+    final parsed = parseSlotCsv(csv, {
+      for (final s in _subjects) ...{'${s['code']}'.toLowerCase(): s['id'] as int, '${s['id']}': s['id'] as int}
+    }, {
+      for (final f in _faculty) ...{
+        '${f['college_code']}'.toLowerCase(): f['faculty_id'] as int,
+        '${f['faculty_id']}': f['faculty_id'] as int
+      }
+    });
+    if (!mounted) return;
+    var done = false;
+    if (parsed.slots.isNotEmpty) done = await _try(context, () => Api.instance.post('$_path/slots/bulk', data: {'slots': parsed.slots}));
+    if (!mounted) return;
+    if (parsed.failed.isNotEmpty || done) {
+      await showDialog<void>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text('${done ? parsed.slots.length : 0} period(s) uploaded'),
+          content: SingleChildScrollView(child: Text(parsed.failed.join('\n'))),
+          actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('OK'))],
+        ),
+      );
+    }
+    if (done) await _load();
+  }
+
+  void _template() {
+    final rows = [
+      '# Period ID: ${_periods.map((p) => '${p['id']}=${p['label']}').join('; ')}',
+      '# Subject codes: ${_subjects.map((s) => s['code']).join('; ')}',
+      '# Faculty codes: ${_faculty.map((f) => '${f['college_code'] ?? f['faculty_id']}=${f['Name']}').join('; ')}',
+      csvHeaders.join(','),
+      for (final s in _slots)
+        [
+          s['day'], s['period_slot_id'],
+          _subjects.where((x) => x['id'] == s['subject_id']).firstOrNull?['code'] ?? '',
+          _faculty.where((x) => x['faculty_id'] == s['faculty_id']).firstOrNull?['college_code'] ?? '',
+          s['session_type'] ?? '', s['start_time'] ?? '', s['end_time'] ?? '', s['room'] ?? '', s['notes'] ?? '',
+          s['is_lab_session'] == true ? 'yes' : 'no', s['lab_pair_slot_id'] ?? '', s['lab_group'] ?? '',
+        ].map((c) => '"${'$c'.replaceAll('"', '""').replaceAll(',', ';')}"').join(','),
+    ];
+    openText(context, 'timetable-${widget.id}.csv', rows.join('\n'));
+  }
+
+  Widget _day(String day) => ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
+        if (_subjects.isEmpty)
+          const Padding(
+            padding: EdgeInsets.all(8),
+            child: Text('Allocate subjects to this class first (More > Subject Allocation).', style: TextStyle(color: AppColors.muted)),
+          ),
+        for (final p in _periods) ...[
+          for (final s in _slots.where((s) => s['day'] == day && s['period_slot_id'] == p['id']))
+            Card(
+              color: s['session_type'] == 'break' ? AppColors.beige : null,
+              child: ListTile(
+                leading: Text('${p['label']}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                title: Text(s['session_type'] == 'break'
+                    ? '${s['notes'] ?? 'Break'}'
+                    : '${(s['subject'] as Map?)?['subject_name'] ?? (s['subject'] as Map?)?['name'] ?? s['notes'] ?? s['session_type'] ?? ''}'),
+                subtitle: Text([
+                  if (s['session_type'] != 'break') '${(s['faculty'] as Map?)?['Name'] ?? 'No faculty'}',
+                  '${p['time']}',
+                  if ('${s['room'] ?? ''}'.isNotEmpty) '${s['room']}',
+                ].join('  •  ')),
+                onTap: () => _edit(day, p, s),
+                trailing: IconButton(tooltip: 'Delete period', icon: const Icon(Icons.close), onPressed: () => _remove(s)),
+              ),
+            ),
+          if (!_slots.any((s) => s['day'] == day && s['period_slot_id'] == p['id']))
+            Card(
+              child: ListTile(
+                leading: Text('${p['label']}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                title: Text(_isBreak(p['id']) ? 'Break' : 'Free', style: const TextStyle(color: AppColors.muted)),
+                subtitle: Text('${p['time']}'),
+                trailing: const Icon(Icons.add),
+                onTap: () => _edit(day, p),
+              ),
+            ),
+        ],
+      ]);
+
+  @override
+  Widget build(BuildContext context) => DefaultTabController(
+        length: _days.length,
+        child: Scaffold(
+          appBar: AppBar(
+            title: Text(widget.className),
+            actions: [
+              if (!_loading && _error == null)
+                PopupMenuButton<String>(
+                  onSelected: (v) => switch (v) {
+                    'breaks' => _breakSetup(),
+                    'upload' => _upload(),
+                    _ => Future(_template),
+                  },
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(value: 'breaks', child: Text('Break periods')),
+                    PopupMenuItem(value: 'upload', child: Text('Bulk upload CSV')),
+                    PopupMenuItem(value: 'template', child: Text('Download CSV')),
+                  ],
+                ),
+            ],
+            bottom: TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: [for (final d in _days) Tab(text: d.substring(0, 3))]),
+          ),
+          body: _loading
+              ? const Center(child: CircularProgressIndicator())
+              : _error != null
+                  ? EmptyState(icon: Icons.error_outline, title: _error!)
+                  : TabBarView(children: [for (final d in _days) _day(d)]),
+        ),
+      );
+}
+
+/// Which periods are breaks, with their names and times (the website's Break Configuration).
+/// "1:30 PM" or "13:30" as HH:MM; empty if it is not a time.
+String to24h(String text) {
+  final m = RegExp(r'(\d{1,2}):(\d{2})\s*([ap]m)?', caseSensitive: false).firstMatch(text);
+  if (m == null) return '';
+  var hour = int.parse(m[1]!);
+  final half = m[3]?.toLowerCase();
+  if (half == 'pm' && hour < 12) hour += 12;
+  if (half == 'am' && hour == 12) hour = 0;
+  return '${'$hour'.padLeft(2, '0')}:${m[2]}';
+}
+
+class _Breaks extends StatefulWidget {
+  final String path;
+  final List<Json> periods, slots;
+  final Set<int> breaks;
+  const _Breaks(this.path, this.periods, this.breaks, this.slots);
+  @override
+  State<_Breaks> createState() => _BreaksState();
+}
+
+class _BreaksState extends State<_Breaks> {
+  late final _on = {...widget.breaks};
+  final _text = <String, TextEditingController>{};
+  bool _busy = false;
+
+  TextEditingController _box(int id, String key) => _text.putIfAbsent('$id $key', () {
+        final slot = widget.slots.where((s) => s['period_slot_id'] == id && s['session_type'] == 'break').firstOrNull;
+        var v = '${slot?[key == 'name' ? 'notes' : '${key}_time'] ?? ''}';
+        if (key != 'name' && v.length > 5) v = v.substring(0, 5);
+        // as on the website, a new break starts with the period's own times
+        if (key != 'name' && v.isEmpty) {
+          final time = '${widget.periods.where((p) => p['id'] == id).firstOrNull?['time'] ?? ''}'.split('-');
+          if (time.length == 2) v = to24h(time[key == 'start' ? 0 : 1]);
+        }
+        return TextEditingController(text: v);
+      });
+
+  @override
+  void dispose() {
+    for (final c in _text.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final timings = [
+      for (final id in _on)
+        {
+          'period_slot_id': id,
+          'start_time': _box(id, 'start').text.trim(),
+          'end_time': _box(id, 'end').text.trim(),
+          'break_name': _box(id, 'name').text.trim().isEmpty ? (id == 5 ? 'Lunch' : 'Tea Break') : _box(id, 'name').text.trim(),
+        }
+    ];
+    final bad = timings.where((t) => '${t['start_time']}'.isEmpty || '${t['end_time']}'.isEmpty).firstOrNull;
+    if (bad != null) return showSnack(context, 'Give the start and end time of every break', error: true);
+    setState(() => _busy = true);
+    final ok = await _try(context, () => Api.instance.post('${widget.path}/break-config', data: {'breakPeriodIds': _on.toList(), 'breakTimings': timings}));
+    if (!mounted) return;
+    if (ok) {
+      Navigator.pop(context, true);
+    } else {
+      setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('Break periods')),
+        body: SingleChildScrollView(
+          padding: const EdgeInsets.all(12),
+          child: Column(children: [
+            for (final p in widget.periods)
+              Card(
+                child: Column(children: [
+                  SwitchListTile(
+                    title: Text('Period ${p['id']}'),
+                    subtitle: Text('${p['time']}'),
+                    value: _on.contains(p['id']),
+                    onChanged: (v) => setState(() => v ? _on.add(p['id'] as int) : _on.remove(p['id'])),
+                  ),
+                  if (_on.contains(p['id']))
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                      child: Column(children: [
+                        TextField(controller: _box(p['id'], 'name'), decoration: const InputDecoration(labelText: 'Break name')),
+                        const SizedBox(height: 8),
+                        Row(children: [
+                          Expanded(child: TextField(controller: _box(p['id'], 'start'), decoration: const InputDecoration(labelText: 'Start (HH:MM)'))),
+                          const SizedBox(width: 8),
+                          Expanded(child: TextField(controller: _box(p['id'], 'end'), decoration: const InputDecoration(labelText: 'End (HH:MM)'))),
+                        ]),
+                      ]),
+                    ),
+                ]),
+              ),
+            const SizedBox(height: 8),
+            FilledButton(onPressed: _busy ? null : _save, child: const Text('Save breaks')),
+          ]),
+        ),
+      );
+}

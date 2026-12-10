@@ -1,0 +1,161 @@
+import 'dart:convert';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'api.dart';
+import 'push.dart';
+
+class AppUser {
+  final dynamic id;
+  final String name;
+  final String email;
+  final String role;
+  final String? avatar;
+  final String? rollNo;
+  final String? department;
+  final int? year;
+  final int? semester;
+  final bool mustChangePassword;
+
+  const AppUser({
+    required this.id,
+    required this.name,
+    required this.email,
+    required this.role,
+    this.avatar,
+    this.rollNo,
+    this.department,
+    this.year,
+    this.semester,
+    this.mustChangePassword = false,
+  });
+
+  bool get isStudent => role == 'student';
+  // the website gives these two offices the super admin's pages
+  bool get isSuperAdmin => RegExp(r'^super[-_ ]?admin$').hasMatch(role) || role == 'placement_cell_admin' || role == 'research_development_admin';
+  bool get isFaculty => role == 'faculty';
+  bool get isHod => role == 'department-admin';
+  bool get isPrincipal => const ['executiveadmin', 'executive-admin', 'executive', 'principal', 'vice-principal', 'secretary'].contains(role);
+  /// The vice principal's office looks but does not change anything.
+  bool get isReadOnlyPrincipal => role == 'vice-principal' || role == 'secretary';
+  bool get isAcademic => role == 'academicadmin' || role == 'academic';
+  bool get isExamCell => RegExp(r'^exam[-_ ]?cell[-_ ]?admin$').hasMatch(role);
+
+  factory AppUser.fromJson(Map<String, dynamic> j) {
+    final dept = j['department'];
+    return AppUser(
+      id: j['id'],
+      name: (j['name'] ?? '').toString(),
+      email: (j['email'] ?? '').toString(),
+      role: (j['role'] is Map ? j['role']['role_name'] : j['role'] ?? '')
+          .toString()
+          .toLowerCase(),
+      avatar: j['avatar']?.toString(),
+      rollNo: j['rollNo']?.toString(),
+      department: dept is Map
+          ? (dept['short_name'] ?? dept['full_name'])?.toString()
+          : dept?.toString(),
+      year: int.tryParse('${j['year']}'),
+      semester: int.tryParse('${j['semester']}'),
+      mustChangePassword: j['mustChangePassword'] == true,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'email': email,
+        'role': role,
+        'avatar': avatar,
+        'rollNo': rollNo,
+        'department': department,
+        'year': year,
+        'semester': semester,
+        'mustChangePassword': mustChangePassword,
+      };
+
+  AppUser copyWith({String? avatar, bool? mustChangePassword}) => AppUser(
+        id: id,
+        name: name,
+        email: email,
+        role: role,
+        avatar: avatar ?? this.avatar,
+        rollNo: rollNo,
+        department: department,
+        year: year,
+        semester: semester,
+        mustChangePassword: mustChangePassword ?? this.mustChangePassword,
+      );
+}
+
+class SessionState {
+  final AppUser? user;
+  final bool restoring;
+  const SessionState({this.user, this.restoring = true});
+}
+
+class SessionNotifier extends Notifier<SessionState> {
+  @override
+  SessionState build() {
+    Api.instance.onSessionEnded = () => state = const SessionState(restoring: false);
+    _restore();
+    return const SessionState();
+  }
+
+  Future<void> _restore() async {
+    final token = await TokenStore.token();
+    final raw = await TokenStore.userJson();
+    if (token == null || raw == null) {
+      state = const SessionState(restoring: false);
+      return;
+    }
+    try {
+      state = SessionState(
+          user: AppUser.fromJson(jsonDecode(raw) as Map<String, dynamic>),
+          restoring: false);
+      PushService.instance.register();
+    } catch (_) {
+      await TokenStore.clear();
+      state = const SessionState(restoring: false);
+    }
+  }
+
+  Future<void> login(String identifier, String password) async {
+    final body = await Api.instance.post('/auth/login', data: {
+      'email': identifier.trim().toLowerCase(),
+      'password': password.trim(),
+    });
+    if (body is! Map || body['success'] != true || body['user'] == null) {
+      throw ApiException((body is Map ? body['error'] : null)?.toString() ??
+          'Invalid credentials');
+    }
+    final user = AppUser.fromJson(Map<String, dynamic>.from(body['user'] as Map));
+    await TokenStore.save(body['token'] as String, jsonEncode(user.toJson()));
+    state = SessionState(user: user, restoring: false);
+    PushService.instance.register();
+  }
+
+  Future<void> logout() async {
+    await PushService.instance.unregister();
+    try {
+      await Api.instance.post('/auth/logout');
+    } catch (_) {}
+    await TokenStore.clear();
+    state = const SessionState(restoring: false);
+  }
+
+  /// After a password change the server issues a replacement token.
+  Future<void> passwordChanged(String newToken) async {
+    await TokenStore.setToken(newToken);
+    final u = state.user;
+    if (u != null) state = SessionState(user: u.copyWith(mustChangePassword: false), restoring: false);
+  }
+
+  void updateAvatar(String? avatar) {
+    final u = state.user;
+    if (u != null) state = SessionState(user: u.copyWith(avatar: avatar), restoring: false);
+  }
+}
+
+final sessionProvider =
+    NotifierProvider<SessionNotifier, SessionState>(SessionNotifier.new);

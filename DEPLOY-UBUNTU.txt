@@ -1,0 +1,212 @@
+NS-ERP: putting it on the college server (Ubuntu 22.04 or 24.04, MySQL 8)
+=======================================================================
+
+Replace these everywhere below:
+  erp.yourcollege.edu   the address people will open (a domain pointing at the server)
+  CHOOSE_DB_PASSWORD    a new strong password for the database user
+
+Starting passwords for sign-in are NOT in this repository. They are in the file
+ACCOUNT-PASSWORDS.txt that was handed over separately.
+
+
+1. PREPARE THE SERVER
+---------------------
+  sudo apt update && sudo apt upgrade -y
+  sudo apt install -y git curl nginx mysql-server ufw
+  sudo timedatectl set-timezone Asia/Kolkata        (attendance deadlines use server time)
+
+  Node.js 24:
+  curl -fsSL https://deb.nodesource.com/setup_24.x | sudo -E bash -
+  sudo apt install -y nodejs
+  sudo npm install -g pm2
+
+  Firewall (MySQL and port 3030 stay closed to the outside):
+  sudo ufw allow OpenSSH
+  sudo ufw allow 'Nginx Full'
+  sudo ufw enable
+
+  If the server has less than 4 GB of memory, add swap so the website build does not stop:
+  sudo fallocate -l 4G /swapfile && sudo chmod 600 /swapfile
+  sudo mkswap /swapfile && sudo swapon /swapfile
+  echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+
+
+2. DOWNLOAD THE PROJECT
+-----------------------
+The repository is private. Make a read-only key for the server:
+
+  sudo adduser --disabled-password --gecos "" nserp
+  sudo -u nserp ssh-keygen -t ed25519 -f /home/nserp/.ssh/id_ed25519 -N ""
+  sudo cat /home/nserp/.ssh/id_ed25519.pub
+
+Add that line in GitHub: InnovativeSPIN/NS-ERP > Settings > Deploy keys > Add (read only). Then:
+
+  sudo mkdir -p /var/www/ns-erp && sudo chown nserp:nserp /var/www/ns-erp
+  sudo -u nserp git clone git@github.com:InnovativeSPIN/NS-ERP.git /var/www/ns-erp
+
+
+3. CREATE AND LOAD THE DATABASE
+-------------------------------
+  echo -e "[mysqld]\nlog_bin_trust_function_creators = 1" | sudo tee /etc/mysql/mysql.conf.d/ns-erp.cnf
+  sudo systemctl restart mysql
+
+  sudo mysql
+    CREATE DATABASE nscet_erp CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+    CREATE USER 'nserp'@'localhost' IDENTIFIED BY 'CHOOSE_DB_PASSWORD';
+    GRANT ALL PRIVILEGES ON nscet_erp.* TO 'nserp'@'localhost';
+    FLUSH PRIVILEGES;
+    EXIT;
+
+Load the college data (tables, triggers, views and records):
+
+  cd /var/www/ns-erp
+  zcat database/dumps/nscet_erp.sql.gz | sudo mysql nscet_erp
+
+Check it:
+  sudo mysql -e "SELECT COUNT(*) FROM nscet_erp.student_profile;"      (expect 1246)
+
+(database/schema.sql is the structure alone, for an empty database. Do not load it over the data.)
+
+Load the data only ONCE. Loading again later replaces everything entered since.
+
+
+4. SETTINGS FILE (.env)
+-----------------------
+  cd /var/www/ns-erp/backend
+  sudo -u nserp cp .env.example .env
+  sudo -u nserp nano .env
+
+Set these lines (add any that are missing):
+
+  NODE_ENV=production
+  PORT=3030
+  FRONTEND_URL=https://erp.yourcollege.edu
+  MYSQL_HOST=127.0.0.1
+  MYSQL_PORT=3306
+  MYSQL_DATABASE=nscet_erp
+  MYSQL_USER=nserp
+  MYSQL_PASSWORD=CHOOSE_DB_PASSWORD
+  JWT_SECRET=            run: openssl rand -hex 48
+  API_RATE_LIMIT=5000    (a whole campus can share one internet address)
+  VAPID_PUBLIC_KEY=      run: npx web-push generate-vapid-keys
+  VAPID_PRIVATE_KEY=
+  VAPID_SUBJECT=mailto:admin@yourcollege.edu
+  SMTP_EMAIL=            the college mailbox that sends password-reset codes
+  SMTP_PASSWORD=         its Google App Password
+  FROM_EMAIL=
+  FIREBASE_SERVICE_ACCOUNT_PATH=/etc/ns-erp/firebase.json     (phone notifications, step 8)
+
+  sudo chmod 600 .env
+
+
+5. INSTALL AND START
+--------------------
+  cd /var/www/ns-erp/backend  && sudo -u nserp npm ci --omit=dev
+  cd /var/www/ns-erp/frontend && sudo -u nserp npm ci && sudo -u nserp npm run build
+  sudo -u nserp mkdir -p /var/www/ns-erp/backend/public/uploads
+
+  cd /var/www/ns-erp/backend
+  sudo -u nserp pm2 start server.js --name ns-erp
+  sudo -u nserp pm2 save
+  sudo env PATH=$PATH:/usr/bin pm2 startup systemd -u nserp --hp /home/nserp
+
+  sudo -u nserp pm2 logs ns-erp --lines 30
+  You should see "MySQL Connected" and "Server running in production mode".
+
+The one Node program serves both the website and the app's API.
+
+
+6. NGINX AND HTTPS
+------------------
+  sudo nano /etc/nginx/sites-available/ns-erp
+
+  server {
+      listen 80;
+      server_name erp.yourcollege.edu;
+      client_max_body_size 20m;
+      location / {
+          proxy_pass http://127.0.0.1:3030;
+          proxy_http_version 1.1;
+          proxy_set_header Host $host;
+          proxy_set_header X-Real-IP $remote_addr;
+          proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+          proxy_set_header X-Forwarded-Proto $scheme;
+          proxy_read_timeout 120s;
+      }
+  }
+
+  sudo ln -s /etc/nginx/sites-available/ns-erp /etc/nginx/sites-enabled/
+  sudo rm -f /etc/nginx/sites-enabled/default
+  sudo nginx -t && sudo systemctl reload nginx
+
+HTTPS (needs the domain to point at the server):
+  sudo apt install -y certbot python3-certbot-nginx
+  sudo certbot --nginx -d erp.yourcollege.edu
+
+Without a domain (inside the campus network only): use the server's IP address as server_name
+and FRONTEND_URL=http://<that address>. Passwords then travel unencrypted; use HTTPS when you can.
+
+
+7. FIRST SIGN-IN
+----------------
+  - Open https://erp.yourcollege.edu and sign in as Super Admin (see ACCOUNT-PASSWORDS.txt).
+  - Change the passwords of every administrator, Principal and HOD account first.
+  - Then tell staff and students their starting password and ask them to change it.
+  - Remove test accounts you do not want (for example testhod@nscet.org).
+
+  DO NOT run backend/scripts/reset-all-passwords.js without --seed-only on this server:
+  it sets every account to the word "password". Do not run the seed scripts either.
+
+
+8. ANDROID APP
+--------------
+The app must be rebuilt once with the college address. Do this on the Windows PC that has
+Flutter and the signing key (mobile/android/ns-erp-release.jks and mobile/android/key.properties,
+which are NOT in this repository; keep safe copies):
+
+  cd mobile
+  node publish-apk.mjs --api-base https://erp.yourcollege.edu/api/v1 --notes "College server"
+
+Copy the result to the server:
+  backend/public/downloads/*.apk   ->  /var/www/ns-erp/backend/public/downloads/
+  backend/public/app/version.json  ->  /var/www/ns-erp/backend/public/app/
+
+Phones install from https://erp.yourcollege.edu/downloads/<apk name> and later update themselves.
+
+Phone notifications: copy the Firebase service-account key from your PC to
+/etc/ns-erp/firebase.json (sudo chown nserp, chmod 600), then: sudo -u nserp pm2 restart ns-erp
+Never commit that file.
+
+
+9. NIGHTLY BACKUP
+-----------------
+  sudo mkdir -p /var/backups/ns-erp
+  sudo nano /etc/cron.daily/ns-erp-backup
+
+  #!/bin/sh
+  mysqldump --single-transaction --routines --no-tablespaces nscet_erp | gzip > /var/backups/ns-erp/db-$(date +\%F).sql.gz
+  tar -czf /var/backups/ns-erp/uploads-$(date +\%F).tar.gz -C /var/www/ns-erp/backend/public uploads
+  find /var/backups/ns-erp -type f -mtime +30 -delete
+
+  sudo chmod 700 /etc/cron.daily/ns-erp-backup /var/backups/ns-erp
+  sudo run-parts --test /etc/cron.daily     (should list ns-erp-backup)
+
+Copy backups off the server regularly.
+
+
+10. UPDATING LATER
+------------------
+  cd /var/www/ns-erp && sudo -u nserp git pull
+  cd backend  && sudo -u nserp npm ci --omit=dev
+  cd ../frontend && sudo -u nserp npm ci && sudo -u nserp npm run build
+  sudo -u nserp pm2 restart ns-erp
+
+Never reload database/dumps/nscet_erp.sql.gz during an update.
+
+
+IF SOMETHING GOES WRONG
+-----------------------
+  502 Bad Gateway          the app is not running:  sudo -u nserp pm2 logs ns-erp
+  "Database Error"         check MYSQL_USER / MYSQL_PASSWORD / MYSQL_DATABASE in .env
+  "origin is not allowed"  FRONTEND_URL must be exactly the address in the browser
+  Page is blank            the website was not built: run step 5 again

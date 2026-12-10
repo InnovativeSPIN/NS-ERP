@@ -1,0 +1,458 @@
+/// Course plans, driven by the server's template (backend/utils/coursePlanTemplates.js):
+/// the same definition builds the website's form and this one.
+library;
+
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+
+import '../../core/api.dart';
+import '../../core/form_page.dart';
+import '../../core/theme.dart';
+import '../../core/widgets.dart';
+
+typedef Json = Map<String, dynamic>;
+List<Json> _rows(dynamic v) => [for (final e in (v as List? ?? [])) Map<String, dynamic>.from(e as Map)];
+
+const _own = '/faculty/academics/my-course-plans';
+const _department = '/department-admin/academics/faculty-course-plans';
+
+final _plans = FutureProvider.autoDispose.family<List<Json>, String>((_, base) async => _rows(await Api.instance.data(base)));
+
+class CoursePlansPage extends ConsumerWidget {
+  /// The HOD's read-only view of everyone's plans.
+  final bool department;
+  const CoursePlansPage({super.key, this.department = false});
+
+  String get _base => department ? _department : _own;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Scaffold(
+        appBar: AppBar(title: Text(department ? 'Faculty Course Plans' : 'My Course Plans')),
+        body: AsyncBody<List<Json>>(
+          value: ref.watch(_plans(_base)),
+          onRefresh: () async => ref.invalidate(_plans(_base)),
+          builder: (rows) => rows.isEmpty
+              ? const EmptyState(icon: Icons.menu_book_outlined, title: 'No subjects allocated')
+              : ListView(padding: const EdgeInsets.all(12), children: [
+                  for (final p in rows)
+                    Card(
+                      child: ListTile(
+                        title: Text('${p['subjectCode']}  ${p['subjectName']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                        subtitle: Text('${p['className']}  •  Sem ${p['semester']}  •  ${p['academicYear']}\n'
+                            '${department ? '${p['facultyName'] ?? ''}  •  ' : ''}'
+                            '${p['detailsComplete'] == true ? '${p['topicsCovered']} of ${p['topics']} topics covered' : 'Course details not filled in'}'),
+                        isThreeLine: true,
+                        onTap: () async {
+                          await Navigator.of(context)
+                              .push(MaterialPageRoute(builder: (_) => _PlanPage('$_base/${p['assignmentId']}', readOnly: department)));
+                          ref.invalidate(_plans(_base));
+                        },
+                      ),
+                    ),
+                ]),
+        ),
+      );
+}
+
+class _PlanPage extends StatefulWidget {
+  final String path;
+  final bool readOnly;
+  const _PlanPage(this.path, {required this.readOnly});
+  @override
+  State<_PlanPage> createState() => _PlanState();
+}
+
+class _PlanState extends State<_PlanPage> {
+  Json? _plan;
+  String? _error;
+  bool _changed = false, _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final d = Map<String, dynamic>.from(await Api.instance.data(widget.path) as Map);
+      if (mounted) {
+        setState(() {
+          _plan = d;
+          _error = null;
+          _changed = false;
+        });
+      }
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    }
+  }
+
+  Future<void> _saveDetails() async {
+    setState(() => _busy = true);
+    try {
+      final r = (await Api.instance.put('${widget.path}/details', data: {'details': _plan!['details']}) as Map)['data'] as Map;
+      if (!mounted) return;
+      final missing = r['missing'] as List;
+      showSnack(context, missing.isEmpty ? 'Saved. The course plan is open.' : 'Saved as draft. ${missing.length} items still needed.');
+      await _load();
+    } on ApiException catch (e) {
+      if (mounted) showSnack(context, e.message, error: true);
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  /// Opens the editor for one template field; null when nothing was changed.
+  Future<dynamic> _edit(Json field, dynamic value) => Navigator.of(context).push<dynamic>(MaterialPageRoute(
+      builder: (_) => _FieldEditor(field, value, Map<String, dynamic>.from(_plan!['details'] as Map), widget.readOnly)));
+
+  static String _summary(Json field, dynamic value) {
+    if (value == null || (value is String && value.isEmpty)) return 'Not filled in';
+    switch (field['kind']) {
+      case 'list':
+        return (value as List).isEmpty ? 'Not filled in' : value.join('\n');
+      case 'table':
+        return (value as List).isEmpty ? 'No rows' : '${value.length} row${value.length == 1 ? '' : 's'}';
+      case 'matrix':
+        // the server returns a blank row per outcome, so count the rows that have something in them
+        final filled = (value as List).where((r) => (r as Map).values.any((v) => '$v'.isNotEmpty)).length;
+        return filled == 0 ? 'Not filled in' : 'Filled for $filled of ${value.length} outcomes';
+      case 'choices':
+        final answered = (value as Map).values.where((v) => '$v'.isNotEmpty).length;
+        return '$answered of ${(field['items'] as List).length} answered';
+      case 'checklist':
+        return '${(value as List).length} of ${(field['items'] as List).length} ticked';
+      default:
+        return '$value';
+    }
+  }
+
+  Widget _fieldTile(Json field, dynamic value, void Function(dynamic) onChanged) => Card(
+        child: ListTile(
+          title: Text('${field['label']}${field['required'] == true ? ' *' : ''}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+          subtitle: Text(_summary(field, value), maxLines: 3, overflow: TextOverflow.ellipsis),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () async {
+            final v = await _edit(field, value);
+            if (v != null) onChanged(v);
+          },
+        ),
+      );
+
+  Future<void> _lesson([Json? row]) async {
+    final template = _plan!['template'] as Map;
+    final format = template['lessons'] as Map;
+    final saved = await FormPage.open(
+      context,
+      FormPage(
+        title: row == null ? 'Add topic' : 'Edit topic',
+        initial: row ?? const {'periods_required': 1},
+        fields: [
+          Field('unit_number', '${format['groupLabel']} number'),
+          Field('unit_label', '${format['groupLabel']}'),
+          Field('topic', '${format['topicLabel']}', kind: FieldKind.multiline, required: true),
+          const Field('periods_required', 'No. of periods', required: true),
+          const Field('co_number', 'Course outcome'),
+          if (format['showBtl'] == true) const Field('btl', 'BTL'),
+          Field('delivery_mode', 'Delivery mode', kind: FieldKind.choice, options: [for (final o in format['deliveryOptions'] as List) '$o']),
+          if (format['showReference'] == true) const Field('reference_book', 'Reference book'),
+          const Field('tentative_date', 'Tentative date', kind: FieldKind.date),
+        ],
+        onSave: (v, _) => row == null
+            ? Api.instance.post('${widget.path}/lessons', data: v)
+            : Api.instance.put('${widget.path}/lessons/${row['id']}', data: v),
+      ),
+    );
+    if (saved) await _load();
+  }
+
+  Future<void> _delete(Json row) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(title: const Text('Delete this topic?'), actions: [
+        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+        TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Delete')),
+      ]),
+    );
+    if (ok != true) return;
+    try {
+      await Api.instance.delete('${widget.path}/lessons/${row['id']}');
+      await _load();
+    } on ApiException catch (e) {
+      if (mounted) showSnack(context, e.message, error: true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _plan;
+    if (p == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Course Plan')),
+        body: _error == null ? const Center(child: CircularProgressIndicator()) : EmptyState(icon: Icons.error_outline, title: _error!),
+      );
+    }
+    final info = p['info'] as Map, template = p['template'] as Map;
+    final details = Map<String, dynamic>.from(p['details'] as Map);
+    final progress = Map<String, dynamic>.from(p['progress'] as Map? ?? {});
+    final complete = p['complete'] == true;
+    final lessons = _rows(p['lessons']);
+    const locked = EmptyState(icon: Icons.lock_outline, title: 'Fill in the course details first');
+    return DefaultTabController(
+      length: 4,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text('${info['subjectCode']}  ${info['className']}'),
+          bottom: const TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: [
+            Tab(text: 'Details'),
+            Tab(text: 'Lessons'),
+            Tab(text: 'Course plan'),
+            Tab(text: 'Students'),
+          ]),
+        ),
+        body: TabBarView(children: [
+          ListView(padding: const EdgeInsets.all(12), children: [
+            SectionCard(
+              title: '${info['subjectName']}',
+              subtitle: '${template['title']}  •  ${info['staffName']}',
+              child: Text('${info['yearSemester']}  •  ${info['academicYear']}  •  ${info['strength']} students'),
+            ),
+            for (final f in _rows(template['details']))
+              _fieldTile(f, details[f['key']], (v) {
+                setState(() {
+                  (p['details'] as Map)[f['key']] = v;
+                  _changed = true;
+                });
+              }),
+            if (!widget.readOnly)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: FilledButton(onPressed: _changed && !_busy ? _saveDetails : null, child: const Text('Save details')),
+              ),
+          ]),
+          !complete && !widget.readOnly
+              ? locked
+              : Scaffold(
+                  floatingActionButton: widget.readOnly
+                      ? null
+                      : FloatingActionButton.extended(icon: const Icon(Icons.add), label: const Text('Topic'), onPressed: _lesson),
+                  body: lessons.isEmpty
+                      ? const EmptyState(icon: Icons.list_alt, title: 'No topics yet')
+                      : ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
+                          for (final l in lessons)
+                            Card(
+                              child: ListTile(
+                                title: Text('${l['sno']}. ${l['topic']}'),
+                                subtitle: Text('${'${l['unit_label'] ?? ''}'.isEmpty ? '' : '${l['unit_label']}  •  '}${l['periods_taken'] ?? 0}/${l['periods_required']} periods  •  ${l['approval_status']}'
+                                    '${l['approval_remarks'] != null ? '\n${l['approval_remarks']}' : ''}'),
+                                onTap: widget.readOnly ? null : () => _lesson(l),
+                                trailing: widget.readOnly
+                                    ? null
+                                    : IconButton(tooltip: 'Delete topic', icon: const Icon(Icons.delete_outline, color: AppColors.danger), onPressed: () => _delete(l)),
+                              ),
+                            ),
+                        ]),
+                ),
+          !complete && !widget.readOnly
+              ? locked
+              : ListView(padding: const EdgeInsets.all(12), children: [
+                  for (final f in _rows(template['progress']))
+                    _fieldTile(f, progress[f['key']], (v) async {
+                      try {
+                        await Api.instance.put('${widget.path}/progress/${f['key']}', data: {'value': v});
+                        await _load();
+                      } on ApiException catch (e) {
+                        if (context.mounted) showSnack(context, e.message, error: true);
+                      }
+                    }),
+                ]),
+          ListView(children: [
+            for (final s in _rows(p['students'])) ListTile(dense: true, title: Text('${s['name']}'), subtitle: Text('${s['registerNumber']}')),
+          ]),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Edits one template field of any kind and returns the new value.
+class _FieldEditor extends StatefulWidget {
+  final Json field;
+  final dynamic value;
+  final Json details;
+  final bool readOnly;
+  const _FieldEditor(this.field, this.value, this.details, this.readOnly);
+  @override
+  State<_FieldEditor> createState() => _FieldState();
+}
+
+class _FieldState extends State<_FieldEditor> {
+  late final String kind = '${widget.field['kind']}';
+  late dynamic _value;
+
+  @override
+  void initState() {
+    super.initState();
+    final copy = widget.value == null ? null : jsonDecode(jsonEncode(widget.value));
+    switch (kind) {
+      // each line sits in its own box so a text field stays with its line when others are removed
+      case 'list':
+        _value = [for (final v in (copy as List? ?? [''])) <dynamic>[v]];
+      case 'table':
+        _value = _rows(copy ?? widget.field['defaults']);
+      case 'matrix':
+        final outcomes = (widget.details['${widget.field['rowsFrom']}'] as List? ?? []).length;
+        final old = _rows(copy);
+        _value = [for (var i = 0; i < outcomes; i++) i < old.length ? old[i] : <String, dynamic>{}];
+      case 'choices':
+        _value = Map<String, dynamic>.from(copy as Map? ?? {});
+      case 'checklist':
+        _value = <dynamic>{...(copy as List? ?? [])};
+      default:
+        _value = '${copy ?? widget.field['default'] ?? ''}';
+    }
+  }
+
+  dynamic get _result => switch (kind) {
+        'list' => [for (final b in _value as List) if ('${b[0]}'.trim().isNotEmpty) b[0]],
+        'checklist' => (_value as Set).toList(),
+        _ => _value,
+      };
+
+  Widget _text(String initial, void Function(String) onChanged, {String? label, int lines = 1, bool number = false}) => TextFormField(
+        initialValue: initial,
+        readOnly: widget.readOnly,
+        minLines: 1,
+        maxLines: lines,
+        keyboardType: number ? TextInputType.number : null,
+        decoration: InputDecoration(labelText: label),
+        onChanged: onChanged,
+      );
+
+  Widget _cell(Json row, Json col) {
+    final key = '${col['key']}', label = '${col['label']}';
+    if (col['type'] == 'date') {
+      return OutlinedButton.icon(
+        icon: const Icon(Icons.calendar_today, size: 16),
+        label: Text('$label: ${row[key] ?? ''}'),
+        onPressed: widget.readOnly
+            ? null
+            : () async {
+                final d = await showDatePicker(
+                    context: context,
+                    initialDate: DateTime.tryParse('${row[key]}') ?? DateTime.now(),
+                    firstDate: DateTime(2000),
+                    lastDate: DateTime(2100));
+                if (d != null) setState(() => row[key] = DateFormat('yyyy-MM-dd').format(d));
+              },
+      );
+    }
+    return _text('${row[key] ?? ''}', (v) => row[key] = v,
+        label: label, lines: col['type'] == 'textarea' ? 5 : 1, number: col['type'] == 'number');
+  }
+
+  List<Widget> _body() {
+    const gap = SizedBox(height: 10);
+    switch (kind) {
+      case 'list':
+        final list = _value as List;
+        return [
+          for (var i = 0; i < list.length; i++)
+            Padding(
+              key: ObjectKey(list[i]),
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Row(children: [
+                Expanded(child: _text('${list[i][0]}', (v) => list[i][0] = v, label: '${i + 1}', lines: 4)),
+                if (!widget.readOnly) IconButton(tooltip: 'Remove line', icon: const Icon(Icons.close), onPressed: () => setState(() => list.removeAt(i))),
+              ]),
+            ),
+          if (!widget.readOnly)
+            TextButton.icon(onPressed: () => setState(() => list.add(<dynamic>[''])), icon: const Icon(Icons.add), label: const Text('Add line')),
+        ];
+      case 'table':
+        final rows = _value as List<Json>;
+        return [
+          for (var i = 0; i < rows.length; i++)
+            Card(
+              key: ObjectKey(rows[i]),
+              child: Padding(
+                padding: const EdgeInsets.all(10),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Row(children: [
+                    Expanded(child: Text('Row ${i + 1}', style: const TextStyle(fontWeight: FontWeight.w700))),
+                    if (!widget.readOnly)
+                      IconButton(tooltip: 'Remove row', icon: const Icon(Icons.delete_outline), onPressed: () => setState(() => rows.removeAt(i))),
+                  ]),
+                  for (final c in _rows(widget.field['columns'])) ...[_cell(rows[i], c), gap],
+                ]),
+              ),
+            ),
+          if (!widget.readOnly)
+            TextButton.icon(onPressed: () => setState(() => rows.add(<String, dynamic>{})), icon: const Icon(Icons.add), label: const Text('Add row')),
+        ];
+      case 'matrix':
+        final rows = _value as List<Json>;
+        final outcomes = _rows(widget.details['${widget.field['rowsFrom']}']);
+        if (rows.isEmpty) return [const Text('Enter the course outcomes first.')];
+        return [
+          Text('${widget.field['help'] ?? ''}', style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+          for (var i = 0; i < rows.length; i++)
+            SectionCard(
+              title: '${outcomes[i]['code'] ?? 'CO ${i + 1}'}',
+              child: Wrap(spacing: 8, runSpacing: 8, children: [
+                for (final c in widget.field['columns'] as List)
+                  SizedBox(
+                    width: 74,
+                    child: DropdownButtonFormField<String>(
+                      initialValue: '${rows[i]['$c'] ?? ''}',
+                      isExpanded: true,
+                      decoration: InputDecoration(labelText: '$c', contentPadding: const EdgeInsets.symmetric(horizontal: 8)),
+                      items: [for (final v in ['', '1', '2', '3', '-']) DropdownMenuItem(value: v, child: Text(v))],
+                      onChanged: widget.readOnly ? null : (v) => rows[i]['$c'] = v ?? '',
+                    ),
+                  ),
+              ]),
+            ),
+        ];
+      case 'choices':
+        final map = _value as Json;
+        return [
+          for (final item in widget.field['items'] as List)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('$item'),
+                Wrap(spacing: 8, children: [
+                  for (final o in widget.field['options'] as List)
+                    ChoiceChip(label: Text('$o'), selected: map['$item'] == o, onSelected: widget.readOnly ? null : (_) => setState(() => map['$item'] = o)),
+                ]),
+              ]),
+            ),
+        ];
+      case 'checklist':
+        final ticked = _value as Set;
+        return [
+          for (final item in widget.field['items'] as List)
+            CheckboxListTile(
+              title: Text('$item', style: const TextStyle(fontSize: 14)),
+              value: ticked.contains(item),
+              onChanged: widget.readOnly ? null : (v) => setState(() => v! ? ticked.add(item) : ticked.remove(item)),
+            ),
+        ];
+      default:
+        return [_text('$_value', (v) => _value = v, lines: kind == 'textarea' ? 10 : 2, number: widget.field['type'] == 'number')];
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(
+          title: Text('${widget.field['label']}', maxLines: 2, style: const TextStyle(fontSize: 15)),
+          actions: [if (!widget.readOnly) TextButton(onPressed: () => Navigator.pop(context, _result), child: const Text('Done'))],
+        ),
+        body: SingleChildScrollView(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _body())),
+      );
+}

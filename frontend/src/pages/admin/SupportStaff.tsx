@@ -1,0 +1,149 @@
+// Non-teaching staff and workers. Everyone allowed here can view and download; canEdit is the Super Admin.
+import { useState } from 'react';
+import { api, useLiveData } from '@/hooks/useLiveData';
+import { downloadTablePdf } from '@/utils/pdfReport';
+import { recordDownload } from '@/utils/recordDownload';
+
+const CATEGORIES = ['Office', 'Lab & Technical', 'Attender', 'Electrician', 'Gardener', 'Cleaning', 'Other'];
+
+const FIELDS = [
+  ['name', 'Name'], ['category', 'Category'], ['designation', 'Designation'], ['department', 'Department'], ['staff_code', 'Staff code'],
+  ['gender', 'Gender'], ['phone', 'Phone'], ['alternate_phone', 'Other phone'], ['email', 'Email'], ['qualification', 'Qualification'],
+  ['date_of_birth', 'Date of birth'], ['blood_group', 'Blood group'], ['father_name', "Father's name"], ['status', 'Status'], ['address', 'Address'],
+] as const;
+
+type Person = { id?: number } & Partial<Record<(typeof FIELDS)[number][0], string | null>>;
+
+const input = 'rounded-md border border-gray-300 bg-white px-3 py-2 text-sm';
+const button = 'rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium hover:bg-gray-50 disabled:opacity-50';
+
+export default function SupportStaff({ canEdit = false }: { canEdit?: boolean }) {
+  const [people, reload] = useLiveData<Person[]>('/support-staff', []);
+  const [search, setSearch] = useState('');
+  const [category, setCategory] = useState('');
+  const [open, setOpen] = useState<Person | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const text = search.trim().toLowerCase();
+  const shown = people.filter((p) => (!category || p.category === category)
+    && (!text || [p.name, p.designation, p.department, p.phone, p.staff_code].some((v) => v?.toLowerCase().includes(text))));
+
+  const run = async (work: () => Promise<unknown>) => {
+    setBusy(true);
+    setError('');
+    try {
+      await work();
+      setOpen(null);
+      reload();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not save');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const save = (e: React.FormEvent) => {
+    e.preventDefault();
+    run(() => api(open!.id ? `/support-staff/${open!.id}` : '/support-staff', { method: open!.id ? 'PUT' : 'POST', body: JSON.stringify(open) }));
+  };
+  const remove = () => {
+    if (window.confirm(`Remove ${open!.name} from the support staff list?`)) run(() => api(`/support-staff/${open!.id}`, { method: 'DELETE' }));
+  };
+
+  const excel = async () => {
+    setError('');
+    const res = await fetch(`/api/v1/support-staff/export?category=${encodeURIComponent(category)}`, {
+      headers: { Authorization: `Bearer ${localStorage.getItem('authToken')}` },
+    });
+    if (!res.ok) return setError('Could not download the Excel file');
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(await res.blob());
+    link.download = 'support-staff.xlsx';
+    link.click();
+    URL.revokeObjectURL(link.href);
+    recordDownload('support-staff.xlsx');
+  };
+  const pdf = () => downloadTablePdf(`Support staff${category ? ` - ${category}` : ''} (${shown.length})`, 'support-staff.pdf', [{
+    head: ['Name', 'Category', 'Designation', 'Department', 'Phone', 'Date of birth', 'Blood group', 'Address'],
+    rows: shown.map((p) => [p.name, p.category, p.designation, p.department, p.phone, p.date_of_birth, p.blood_group, p.address].map((v) => v || '-')),
+  }], true);
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-foreground">Support Staff</h1>
+          <p className="text-muted-foreground">Office, lab, attenders, electricians, gardeners and cleaning staff. {shown.length} of {people.length} shown.</p>
+        </div>
+        <div className="flex gap-2">
+          <button className={button} onClick={excel}>Download Excel</button>
+          <button className={button} onClick={pdf} disabled={!shown.length}>Download PDF</button>
+          {canEdit && <button className={`${button} !bg-[#511414] text-white`} onClick={() => { setError(''); setOpen({ category: 'Other', status: 'active' }); }}>Add person</button>}
+        </div>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        <input aria-label="Search support staff" className={`${input} min-w-[220px] flex-1`} placeholder="Search name, post, department, phone or code" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <select aria-label="Category" className={input} value={category} onChange={(e) => setCategory(e.target.value)}>
+          <option value="">All categories</option>
+          {CATEGORIES.map((c) => <option key={c} value={c}>{c} ({people.filter((p) => p.category === c).length})</option>)}
+        </select>
+      </div>
+
+      {error && !open && <p role="alert" className="text-sm text-red-700">{error}</p>}
+
+      <div className="overflow-x-auto rounded-xl border bg-white shadow-sm">
+        <table className="w-full text-left text-sm">
+          <thead className="bg-gray-50 text-gray-600">
+            <tr>{['Name', 'Category', 'Designation', 'Department', 'Phone', ''].map((h) => <th key={h} className="px-4 py-3 font-semibold">{h}</th>)}</tr>
+          </thead>
+          <tbody>
+            {shown.map((p) => (
+              <tr key={p.id} className="border-t">
+                <td className="px-4 py-2 font-medium">{p.name}{p.status === 'inactive' && <span className="ml-2 text-xs text-gray-500">(inactive)</span>}</td>
+                <td className="px-4 py-2">{p.category}</td>
+                <td className="px-4 py-2">{p.designation || '-'}</td>
+                <td className="px-4 py-2">{p.department || '-'}</td>
+                <td className="px-4 py-2 whitespace-nowrap">{p.phone || '-'}</td>
+                <td className="px-4 py-2 text-right"><button className={button} onClick={() => { setError(''); setOpen(p); }}>{canEdit ? 'Edit' : 'View'}</button></td>
+              </tr>
+            ))}
+            {!shown.length && <tr><td colSpan={6} className="px-4 py-8 text-center text-gray-500">No one matches.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+
+      {open && (
+        <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/50 p-4" onClick={() => setOpen(null)}>
+          <form role="dialog" aria-label="Staff details" onSubmit={save} onClick={(e) => e.stopPropagation()} className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl bg-white p-5 shadow-xl">
+            <h2 className="mb-4 text-lg font-bold">{canEdit ? (open.id ? 'Edit staff' : 'Add person') : open.name}</h2>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {FIELDS.map(([key, label]) => {
+                const props = {
+                  name: key, value: open[key] ?? '', disabled: !canEdit, className: `${input} mt-1 block w-full disabled:bg-gray-50`,
+                  onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setOpen({ ...open, [key]: e.target.value }),
+                };
+                const options = key === 'category' ? CATEGORIES : key === 'status' ? ['active', 'inactive'] : key === 'gender' ? ['', 'Male', 'Female'] : null;
+                return (
+                  <label key={key} className={`text-sm font-medium text-gray-700 ${key === 'address' ? 'sm:col-span-2' : ''}`}>
+                    {label}
+                    {options
+                      ? <select {...props}>{options.map((o) => <option key={o} value={o}>{o || '-'}</option>)}</select>
+                      : <input {...props} required={key === 'name'} type={key === 'date_of_birth' ? 'date' : key === 'email' ? 'email' : 'text'} />}
+                  </label>
+                );
+              })}
+            </div>
+            {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
+            <div className="mt-5 flex justify-end gap-2">
+              {canEdit && open.id && <button type="button" className={`${button} mr-auto text-red-700`} onClick={remove} disabled={busy}>Remove</button>}
+              <button type="button" className={button} onClick={() => setOpen(null)}>Close</button>
+              {canEdit && <button type="submit" className={`${button} !bg-[#511414] text-white`} disabled={busy}>Save</button>}
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,310 @@
+import 'package:dio/dio.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+
+import '../../core/api.dart';
+import '../../core/theme.dart';
+import '../../core/widgets.dart';
+import '../../core/resource.dart' show openPdf;
+import 'data.dart';
+
+const _subTypes = {
+  'Casual': ['Personal', 'Family Event', 'Travel', 'Other'],
+  'Medical': ['Sick', 'Hospitalization', 'Medical Checkup'],
+  'On-Duty': ['Academic', 'Sports', 'Cultural', 'Other'],
+  'Special': ['Semester Exams', 'Supplementary', 'Emergency'],
+  'Other': ['Emergency', 'Other Reason'],
+};
+const _recipients = {
+  'Class Incharge': 'Class Incharge',
+  'Mentor': 'Faculty Advisor',
+  'Head of Department': 'HOD',
+};
+
+String _date(dynamic v) {
+  final d = DateTime.tryParse('$v');
+  return d == null ? '-' : DateFormat('d MMM yyyy').format(d.toLocal());
+}
+
+class LeavePage extends ConsumerWidget {
+  const LeavePage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final leaves = ref.watch(leavesProvider);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Leave')),
+      floatingActionButton: FloatingActionButton.extended(
+        backgroundColor: AppColors.maroon,
+        foregroundColor: Colors.white,
+        icon: const Icon(Icons.add),
+        label: const Text('Apply'),
+        onPressed: () async {
+          final done = await showModalBottomSheet<bool>(
+            context: context,
+            isScrollControlled: true,
+            backgroundColor: AppColors.background,
+            shape: const RoundedRectangleBorder(
+                borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+            builder: (_) => const _ApplySheet(),
+          );
+          if (done == true) await ref.reload(leavesProvider);
+        },
+      ),
+      body: AsyncBody(
+        value: leaves,
+        onRefresh: () => ref.reload(leavesProvider),
+        builder: (rows) {
+          if (rows.isEmpty) {
+            return const EmptyState(
+                icon: Icons.event_available_outlined,
+                title: 'No leave applications',
+                subtitle: 'Tap Apply to submit one.');
+          }
+          return ListView.separated(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
+            itemCount: rows.length,
+            separatorBuilder: (_, __) => const SizedBox(height: 12),
+            itemBuilder: (_, i) => _LeaveCard(l: rows[i]),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _LeaveCard extends ConsumerWidget {
+  final Map<String, dynamic> l;
+  const _LeaveCard({required this.l});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final status = '${l['overall_status'] ?? 'pending'}';
+    final canWithdraw = status.toLowerCase() == 'pending';
+    return SectionCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(
+              child: Text('${l['leaveType'] ?? ''} • ${l['leaveSubType'] ?? ''}',
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15))),
+          StatusChip(status),
+        ]),
+        const SizedBox(height: 6),
+        Text('${_date(l['startDate'])} → ${_date(l['endDate'])}  (${l['totalDays'] ?? '-'} days)',
+            style: const TextStyle(color: AppColors.muted, fontSize: 13)),
+        const SizedBox(height: 6),
+        Text('${l['reason'] ?? ''}'),
+        const SizedBox(height: 10),
+        Wrap(spacing: 8, children: [
+          _stage('Class Incharge', '${l['class_incharge_approval_status'] ?? ''}'),
+          _stage('HOD', '${l['department_admin_approval_status'] ?? ''}'),
+        ]),
+        for (final r in [l['class_incharge_remarks'], l['department_admin_remarks']])
+          if (r != null && '$r'.isNotEmpty)
+            Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text('Remark: $r',
+                    style: const TextStyle(fontSize: 12, color: AppColors.muted))),
+        if (status.toLowerCase() == 'approved')
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              icon: const Icon(Icons.download_outlined, size: 18),
+              label: const Text('Download certificate'),
+              onPressed: () => openPdf(context, 'Leave certificate', {
+                for (final e in l.entries)
+                  if (e.value is! Map && e.value is! List && !e.key.contains('attachment')) e.key: e.value,
+              }),
+            ),
+          ),
+        if (canWithdraw)
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              onPressed: () async {
+                try {
+                  await Api.instance.delete('/student-leaves/approvals/${l['id']}/withdraw');
+                  await ref.reload(leavesProvider);
+                } on ApiException catch (e) {
+                  if (context.mounted) showSnack(context, e.message, error: true);
+                }
+              },
+              child: const Text('Withdraw', style: TextStyle(color: AppColors.danger)),
+            ),
+          ),
+      ]),
+    );
+  }
+
+  Widget _stage(String who, String s) => Chip(
+        visualDensity: VisualDensity.compact,
+        label: Text('$who: ${s.isEmpty ? 'n/a' : s}', style: const TextStyle(fontSize: 11)),
+      );
+}
+
+class _ApplySheet extends StatefulWidget {
+  const _ApplySheet();
+  @override
+  State<_ApplySheet> createState() => _ApplySheetState();
+}
+
+class _ApplySheetState extends State<_ApplySheet> {
+  String? _type, _sub;
+  String _recipient = 'Class Incharge';
+  DateTime? _from, _to;
+  final _reason = TextEditingController();
+  PlatformFile? _file;
+  bool _busy = false;
+  String? _error;
+
+  int get _days => (_from == null || _to == null) ? 0 : _to!.difference(_from!).inDays + 1;
+
+  Future<void> _pick(bool start) async {
+    final now = DateTime.now();
+    final d = await showDatePicker(
+      context: context,
+      initialDate: (start ? _from : _to) ?? now,
+      firstDate: now.subtract(const Duration(days: 30)),
+      lastDate: now.add(const Duration(days: 365)),
+    );
+    if (d == null) return;
+    setState(() {
+      if (start) {
+        _from = d;
+        if (_to != null && _to!.isBefore(d)) _to = d;
+      } else {
+        _to = d;
+      }
+    });
+  }
+
+  Future<void> _submit() async {
+    if (_type == null || _sub == null || _from == null || _to == null || _reason.text.trim().isEmpty) {
+      setState(() => _error = 'Fill in every field.');
+      return;
+    }
+    if (_to!.isBefore(_from!)) {
+      setState(() => _error = 'The end date is before the start date.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final fmt = DateFormat('yyyy-MM-dd');
+      final form = FormData.fromMap({
+        'leaveType': _type,
+        'leaveSubType': _sub,
+        'startDate': fmt.format(_from!),
+        'endDate': fmt.format(_to!),
+        'totalDays': '$_days',
+        'reason': _reason.text.trim(),
+        'recipient': _recipient,
+        if (_file?.path != null)
+          'attachment': await MultipartFile.fromFile(_file!.path!, filename: _file!.name),
+      });
+      await Api.instance.postForm('/student-leaves/approvals/submit', form);
+      if (mounted) Navigator.pop(context, true);
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
+      child: SingleChildScrollView(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Apply for leave',
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: AppColors.maroon)),
+          const SizedBox(height: 16),
+          DropdownButtonFormField<String>(
+            initialValue: _type,
+            decoration: const InputDecoration(labelText: 'Leave type'),
+            items: [for (final t in _subTypes.keys) DropdownMenuItem(value: t, child: Text(t))],
+            onChanged: (v) => setState(() {
+              _type = v;
+              _sub = null;
+            }),
+          ),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            key: ValueKey(_type),
+            initialValue: _sub,
+            decoration: const InputDecoration(labelText: 'Reason category'),
+            items: [
+              for (final t in (_subTypes[_type] ?? const <String>[]))
+                DropdownMenuItem(value: t, child: Text(t))
+            ],
+            onChanged: (v) => setState(() => _sub = v),
+          ),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            initialValue: _recipient,
+            decoration: const InputDecoration(labelText: 'Submit to'),
+            items: [
+              for (final e in _recipients.entries)
+                DropdownMenuItem(value: e.value, child: Text(e.key))
+            ],
+            onChanged: (v) => setState(() => _recipient = v ?? _recipient),
+          ),
+          const SizedBox(height: 12),
+          Row(children: [
+            Expanded(child: _dateBtn('From', _from, () => _pick(true))),
+            const SizedBox(width: 10),
+            Expanded(child: _dateBtn('To', _to, () => _pick(false))),
+          ]),
+          if (_days > 0)
+            Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text('$_days day${_days > 1 ? 's' : ''}',
+                    style: const TextStyle(color: AppColors.muted))),
+          const SizedBox(height: 12),
+          TextField(
+              controller: _reason,
+              maxLines: 3,
+              decoration: const InputDecoration(labelText: 'Reason')),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: () async {
+              final r = await FilePicker.pickFiles(
+                  type: FileType.custom, allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png']);
+              if (r.isNotEmpty) setState(() => _file = r.first);
+            },
+            icon: const Icon(Icons.attach_file),
+            label: Text(_file?.name ?? 'Attach document (optional)', overflow: TextOverflow.ellipsis),
+          ),
+          if (_error != null)
+            Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Text(_error!, style: const TextStyle(color: AppColors.danger))),
+          const SizedBox(height: 16),
+          FilledButton(
+            onPressed: _busy ? null : _submit,
+            child: _busy
+                ? const SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
+                : const Text('Submit application'),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _dateBtn(String l, DateTime? d, VoidCallback onTap) => OutlinedButton(
+        onPressed: onTap,
+        style: OutlinedButton.styleFrom(
+            minimumSize: const Size.fromHeight(52),
+            alignment: Alignment.centerLeft,
+            foregroundColor: AppColors.maroon),
+        child: Text(d == null ? l : '$l: ${DateFormat('d MMM').format(d)}'),
+      );
+}

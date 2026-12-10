@@ -1,0 +1,132 @@
+// Types and calls for the course plan in the college format.
+
+export interface Column {
+  key: string;
+  label: string;
+  type: 'text' | 'textarea' | 'number' | 'date';
+  suggestions?: string[];
+}
+
+export interface Field {
+  key: string;
+  label: string;
+  kind: 'text' | 'textarea' | 'list' | 'table' | 'matrix' | 'choices' | 'checklist';
+  type?: string;
+  required: boolean;
+  help?: string;
+  placeholder?: string;
+  minItems?: number;
+  columns?: any[]; // Column[] for tables, string[] for the CO-PO matrix
+  rowsFrom?: string;
+  items?: string[];
+  options?: string[];
+}
+
+export interface LessonConfig {
+  title: string;
+  groupLabel: string;
+  topicLabel: string;
+  deliveryOptions: string[];
+  deliveryHelp: string;
+  showBtl: boolean;
+  showReference: boolean;
+}
+
+export interface Template {
+  key: 'theory' | 'theorylab' | 'project';
+  title: string;
+  leafTitle: string;
+  format: string;
+  revision: string;
+  details: Field[];
+  lessons: LessonConfig;
+  progress: Field[];
+  signatures: string[];
+}
+
+export interface CourseInfo {
+  assignmentId: number;
+  subjectCode: string;
+  subjectName: string;
+  subjectType: string;
+  planType: string | null;
+  credits: number | null;
+  className: string;
+  department: string;
+  departmentShort: string;
+  semester: number;
+  year: number;
+  academicYear: string;
+  term: string;
+  totalHours: number | null;
+  periodsPerWeek: number | null;
+  strength: number;
+  staffName?: string;
+  designation?: string;
+  yearSemester?: string;
+}
+
+export interface CourseSummary extends CourseInfo {
+  facultyName?: string; // HOD list only
+  detailsComplete: boolean;
+  detailsStarted: boolean;
+  topics: number;
+  topicsCovered: number;
+}
+
+export interface Lesson {
+  id: number;
+  sno: number;
+  unit_number: number | null;
+  unit_label: string | null;
+  topic: string;
+  co_number: string | null;
+  btl: string | null;
+  delivery_mode: string | null;
+  reference_book: string | null;
+  periods_required: number;
+  periods_taken: number;
+  cumulative_periods: number | null;
+  is_completed: boolean;
+  tentative_date: string | null;
+  approval_status: string | null;
+  approval_remarks: string | null;
+}
+
+export interface CoursePlan {
+  info: CourseInfo;
+  template: Template;
+  details: Record<string, any>;
+  progress: Record<string, any>;
+  complete: boolean;
+  missing: { key: string; label: string; problem: string }[];
+  lessons: Lesson[];
+  students: { registerNumber: string; name: string }[]; // nominal roll of the allocated class
+}
+
+const BASE = '/api/v1/faculty/academics/my-course-plans';
+
+const HOD_BASE = '/api/v1/department-admin/academics/faculty-course-plans';
+
+/** HOD's read-only calls. */
+export const hodCall = <T,>(path: string) => request<T>(`${HOD_BASE}${path}`);
+
+export const call = <T,>(path: string, method = 'GET', body?: unknown) => request<T>(`${BASE}${path}`, method, body);
+
+async function request<T>(url: string, method = 'GET', body?: unknown): Promise<T> {
+  const token = localStorage.getItem('authToken');
+  const res = await fetch(url, {
+    method,
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok || !json.success) throw new Error(json.error || json.message || 'Something went wrong. Please try again.');
+  return json.data as T;
+}
+
+export const dateText = (value?: string | null) => {
+  if (!value) return '';
+  const [y, m, d] = String(value).slice(0, 10).split('-');
+  return d ? `${d}-${m}-${y}` : String(value);
+};

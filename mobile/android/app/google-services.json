@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "375447676920",
+    "project_id": "ns-erp-4a913",
+    "storage_bucket": "ns-erp-4a913.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:375447676920:android:4bb0940bb1b0266392980d",
+        "android_client_info": {
+          "package_name": "in.nscet.ns_erp"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAZra0PmgK2QNu-heJEPf2XMjZozrLDUYE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
