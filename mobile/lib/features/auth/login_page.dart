@@ -135,11 +135,16 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                     ),
                   ),
                 ),
+                // under the password field: below the button it fell off the screen on small phones
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(onPressed: _busy ? null : () => _forgot(context), child: const Text('Forgot password?')),
+                ),
                 if (_error != null) ...[
                   const SizedBox(height: 12),
                   Text(_error!, style: const TextStyle(color: AppColors.danger)),
                 ],
-                const SizedBox(height: 20),
+                const SizedBox(height: 8),
                 FilledButton(
                   onPressed: _busy ? null : _submit,
                   style: FilledButton.styleFrom(
@@ -152,7 +157,6 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                           child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
                       : const Text('Sign In'),
                 ),
-                Center(child: TextButton(onPressed: _busy ? null : () => _forgot(context), child: const Text('Forgot password?'))),
               ]),
             ),
           ),
