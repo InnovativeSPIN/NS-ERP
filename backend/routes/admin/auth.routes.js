@@ -1,5 +1,5 @@
 import { loginGuard } from '../../utils/loginGuard.js';
-import { validateNewPassword } from '../../utils/passwordPolicy.js';
+import { validateOwnPassword } from '../../utils/passwordPolicy.js';
 import express from 'express';
 import {
   register,
@@ -36,11 +36,11 @@ router.post('/avatar', protect, uploadAvatar);
 router.delete('/avatar', protect, removeAvatar);
 router.post('/student-avatar', protect, uploadStudentAvatar);
 router.put('/updatedetails', protect, updateDetails);
-router.put('/updatepassword', protect, validateNewPassword, updatePassword);
-router.put('/update-student-password', protect, validateNewPassword, updateStudentPassword);
-router.put('/update-faculty-password', protect, validateNewPassword, updateFacultyPassword);
+router.put('/updatepassword', protect, validateOwnPassword, updatePassword);
+router.put('/update-student-password', protect, validateOwnPassword, updateStudentPassword);
+router.put('/update-faculty-password', protect, validateOwnPassword, updateFacultyPassword);
 router.post('/forgotpassword', forgotPassword);
 router.post('/verify-reset-code', verifyResetCode);
-router.put('/resetpassword', validateNewPassword, resetPassword);
+router.put('/resetpassword', validateOwnPassword, resetPassword);
 
 export default router;

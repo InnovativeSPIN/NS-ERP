@@ -150,8 +150,10 @@ and FRONTEND_URL=http://<that address>. Passwords then travel unencrypted; use H
 7. FIRST SIGN-IN
 ----------------
   - Open https://erp.yourcollege.edu and sign in as Super Admin (see ACCOUNT-PASSWORDS.txt).
-  - Change the passwords of every administrator, Principal and HOD account first.
-  - Then tell staff and students their starting password and ask them to change it.
+  - Anyone signing in with a default password must choose their own before they can do anything else
+    (this needs NODE_ENV=production). Whoever signs in first takes the account, so sign in to every
+    administrator, Principal and HOD account and change it BEFORE the site is made public.
+  - Then tell staff and students their default password.
   - Remove test accounts you do not want (for example testhod@nscet.org).
 
   DO NOT run backend/scripts/reset-all-passwords.js without --seed-only on this server:
