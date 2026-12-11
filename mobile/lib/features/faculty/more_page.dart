@@ -73,21 +73,7 @@ class FacultyMorePage extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 12),
-        Card(
-          child: Column(children: [
-            for (var i = 0; i < items.length; i++) ...[
-              ListTile(
-                leading: Icon(items[i].$1, color: AppColors.maroon),
-                title: Text(items[i].$2, style: const TextStyle(fontWeight: FontWeight.w600)),
-                trailing: items[i].$4 > 0
-                    ? Badge(label: Text('${items[i].$4}'))
-                    : const Icon(Icons.chevron_right, color: AppColors.muted),
-                onTap: () => context.push(items[i].$3),
-              ),
-              if (i < items.length - 1) const Divider(height: 1, indent: 56),
-            ],
-          ]),
-        ),
+        BoxGrid([for (final (icon, label, path, badge) in items) (icon, label, badge, () => context.push(path))]),
         // the rest of this login's website sidebar
         if (user.isPrincipal) MenuList(principalMenu(edit: !user.isReadOnlyPrincipal)),
         if (user.isAcademic) MenuList(academicMenu),

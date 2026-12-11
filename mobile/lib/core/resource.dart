@@ -747,19 +747,56 @@ class MenuList extends StatelessWidget {
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         for (final g in groups) ...[
           if (g.$1.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(4, 12, 4, 6), child: Text(g.$1, style: const TextStyle(fontWeight: FontWeight.w800))),
-          Card(
-            child: Column(children: [
-              for (final e in g.$2)
-                ListTile(
-                  leading: Icon(e.$1, color: AppColors.maroon),
-                  title: Text(e.$2, style: const TextStyle(fontWeight: FontWeight.w600)),
-                  trailing: const Icon(Icons.chevron_right, color: AppColors.muted),
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => e.$3())),
-                ),
-            ]),
-          ),
+          BoxGrid([
+            for (final e in g.$2)
+              (e.$1, e.$2, 0, () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => e.$3()))),
+          ]),
         ],
       ]);
+}
+
+/// Menu entries as tappable boxes, three to a row: icon, label, unread count, action.
+class BoxGrid extends StatelessWidget {
+  final List<(IconData, String, int, VoidCallback)> items;
+  const BoxGrid(this.items, {super.key});
+
+  @override
+  Widget build(BuildContext context) => GridView(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        padding: EdgeInsets.zero,
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 3,
+          crossAxisSpacing: 8,
+          mainAxisSpacing: 8,
+          // room for an icon and three lines, growing with the phone's text size
+          mainAxisExtent: 56 + MediaQuery.textScalerOf(context).scale(52),
+        ),
+        children: [
+          for (final (icon, label, badge, onTap) in items)
+            Card(
+              margin: EdgeInsets.zero,
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: onTap,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+                  child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Badge(isLabelVisible: badge > 0, label: Text('$badge'), child: Icon(icon, size: 28, color: AppColors.maroon)),
+                    const SizedBox(height: 8),
+                    Flexible(
+                      child: Text(label,
+                          textAlign: TextAlign.center,
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 12.5, height: 1.2, fontWeight: FontWeight.w600)),
+                    ),
+                  ]),
+                ),
+              ),
+            ),
+        ],
+      );
 }
 
 /// Any reply as printable sections: single values as an item/value table, each list as its own table.

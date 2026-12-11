@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/resource.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -47,21 +48,7 @@ class MorePage extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 12),
-        Card(
-          child: Column(children: [
-            for (var i = 0; i < items.length; i++) ...[
-              ListTile(
-                leading: Icon(items[i].$1, color: AppColors.maroon),
-                title: Text(items[i].$2, style: const TextStyle(fontWeight: FontWeight.w600)),
-                trailing: items[i].$4 > 0
-                    ? Badge(label: Text('${items[i].$4}'))
-                    : const Icon(Icons.chevron_right, color: AppColors.muted),
-                onTap: () => context.push(items[i].$3),
-              ),
-              if (i < items.length - 1) const Divider(height: 1, indent: 56),
-            ],
-          ]),
-        ),
+        BoxGrid([for (final (icon, label, path, badge) in items) (icon, label, badge, () => context.push(path))]),
         const SizedBox(height: 12),
         OutlinedButton.icon(
           onPressed: () async {
