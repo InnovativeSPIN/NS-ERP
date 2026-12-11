@@ -4,10 +4,12 @@ import {
   getPendingApprovals,
   getExecutiveCharts,
   getExecutiveActivities,
-  processApproval,
   getDailyAttendanceSummary
 } from '../../controllers/admin/executive.controller.js';
 import { protect, authorize } from '../../middleware/auth.js';
+
+import { updateLeaveStatus } from '../../controllers/leave-attendance/leave.controller.js';
+import ErrorResponse from '../../utils/errorResponse.js';
 
 const router = express.Router();
 
@@ -20,6 +22,12 @@ router.get('/pending-approvals', viewers, getPendingApprovals);
 router.get('/charts', viewers, getExecutiveCharts);
 router.get('/activities', viewers, getExecutiveActivities);
 router.get('/daily-attendance', viewers, getDailyAttendanceSummary);
-router.put('/approve/:type/:id', approvers, processApproval);
+// the app's Pending Approvals buttons: same rules as the Leave Requests page
+router.put('/approve/leave/:id', approvers, (req, res, next) => {
+  const status = { approve: 'approved', reject: 'rejected' }[req.body.action];
+  if (!status) return next(new ErrorResponse('Choose approve or reject', 400));
+  req.body.status = status;
+  return updateLeaveStatus(req, res, next);
+});
 
 export default router;

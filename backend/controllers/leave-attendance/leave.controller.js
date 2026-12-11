@@ -781,6 +781,19 @@ export const getPendingCount = asyncHandler(async (req, res, next) => {
 // @desc      Get pending leaves for approval
 // @route     GET /api/v1/leave/pending-approvals
 // @access    Private/Admin
+// Leave that only needs the final approval: passed by the HOD, or a HOD's own
+export const awaitingFinalApproval = () => ({
+  [Op.or]: [
+    { status: 'hod_approved' },
+    {
+      [Op.and]: [
+        { status: 'pending' },
+        sequelize.literal(`EXISTS (SELECT 1 FROM faculty_profiles WHERE faculty_profiles.faculty_id = Leave.applicantId AND faculty_profiles.role_id = 7)`)
+      ]
+    }
+  ]
+});
+
 export const getPendingLeaves = asyncHandler(async (req, res, next) => {
   try {
     const page = parseInt(req.query.page, 10) || 1;
@@ -825,15 +838,7 @@ export const getPendingLeaves = asyncHandler(async (req, res, next) => {
         },
       ];
     } else if (isHigherAdmin) {
-      where[Op.or] = [
-        { status: 'hod_approved' },
-        {
-          [Op.and]: [
-            { status: 'pending' },
-            sequelize.literal(`EXISTS (SELECT 1 FROM faculty_profiles WHERE faculty_profiles.faculty_id = Leave.applicantId AND faculty_profiles.role_id = 7)`)
-          ]
-        }
-      ];
+      where = awaitingFinalApproval();
     }
 
 

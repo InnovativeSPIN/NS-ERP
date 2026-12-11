@@ -1,5 +1,6 @@
 import { todayLocal, parseDateOnly, weekdayOf } from '../../utils/dates.js';
 import { models, sequelize } from '../../models/index.js';
+import { awaitingFinalApproval } from '../leave-attendance/leave.controller.js';
 
 // @desc    Get executive dashboard statistics
 // @route   GET /api/v1/executive/stats
@@ -47,12 +48,12 @@ export const getPendingApprovals = async (req, res) => {
 
     if (Leave) {
       pendingLeaves = await Leave.findAll({
-        where: { status: 'pending' },
+        where: awaitingFinalApproval(),
         include: [
           ...(Faculty ? [{ model: Faculty, as: 'applicant', attributes: ['faculty_id', 'Name', 'email'] }] : []),
           ...(Department ? [{ model: Department, as: 'department', attributes: ['id', 'short_name', 'full_name'] }] : [])
         ],
-        limit: 10
+        limit: 100
       });
     }
 
@@ -120,30 +121,6 @@ export const getExecutiveActivities = async (req, res) => {
   } catch (error) {
     console.error('[EXECUTIVE ACTIVITIES ERROR]:', error);
     res.status(500).json({ success: false, error: 'Failed to fetch activities' });
-  }
-};
-
-// @desc    Approve/Reject pending request
-// @route   PUT /api/v1/executive/approve/:type/:id
-// @access  Private
-export const processApproval = async (req, res) => {
-  try {
-    const { type, id } = req.params;
-    const { action, remarks } = req.body;
-    const { Leave } = models;
-
-    if (type === 'leave' && Leave) {
-      const leave = await Leave.findByPk(id);
-      if (!leave) return res.status(404).json({ success: false, message: 'Leave request not found' });
-      leave.status = action === 'approve' ? 'approved' : 'rejected';
-      leave.remarks = remarks || `Executive ${action}d`;
-      await leave.save();
-      return res.status(200).json({ success: true, message: `Leave ${action}d successfully` });
-    }
-
-    res.status(200).json({ success: true, message: `Request ${action}d successfully` });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
   }
 };
 
