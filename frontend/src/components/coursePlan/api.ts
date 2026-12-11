@@ -111,6 +111,9 @@ const HOD_BASE = '/api/v1/department-admin/academics/faculty-course-plans';
 /** HOD's read-only calls. */
 export const hodCall = <T,>(path: string) => request<T>(`${HOD_BASE}${path}`);
 
+/** Principal / Vice Principal: every department's course plans. */
+export const collegeCall = <T,>(path: string, method = 'GET') => request<T>(`/api/v1/principal/course-plans${path}`, method);
+
 export const call = <T,>(path: string, method = 'GET', body?: unknown) => request<T>(`${BASE}${path}`, method, body);
 
 async function request<T>(url: string, method = 'GET', body?: unknown): Promise<T> {

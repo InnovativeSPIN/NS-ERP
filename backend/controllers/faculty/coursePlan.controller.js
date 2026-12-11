@@ -2,8 +2,10 @@
 // Every route works from the signed-in person's own active allocation, so nobody can reach another's plan.
 import asyncHandler from '../../middleware/async.js';
 import ErrorResponse from '../../utils/errorResponse.js';
+import { fn, col } from 'sequelize';
 import { models } from '../../models/index.js';
 import { isClosedClass } from '../../utils/pastRecords.js';
+import { CoursePlanVerification } from '../../models/CoursePlanVerification.model.js';
 import { TEMPLATES, SUBJECT_TYPES, SUBJECT_TYPE_LABELS, cleanDetails, cleanField, missingDetails } from '../../utils/coursePlanTemplates.js';
 
 const { FacultySubjectAssignment, Subject, Class: ClassModel, Department, Faculty, Student, CourseLessonPlan, CoursePlanDocument } = models;
@@ -189,6 +191,95 @@ export const getDepartmentCoursePlan = asyncHandler(async (req, res, next) => {
   });
   if (!assignment || await isClosedClass(assignment.class_id)) return next(new ErrorResponse('Course plan not found in your department', 404));
   res.json({ success: true, data: await buildPlan(assignment) });
+});
+
+// ---------------------------------------------------------------------------------------------
+// Principal and Vice Principal: every department's course plans, and their "verified" mark.
+
+const collegeInclude = [
+  ...include,
+  { model: Faculty, as: 'faculty', required: true, attributes: ['faculty_id', 'Name'], include: [{ model: Department, as: 'department', attributes: ['short_name'] }] },
+];
+
+// A topic added or edited after the mark was given takes the mark away (marking hours as taught does not).
+const current = (marks, changedAt) => marks
+  .filter((m) => !changedAt || new Date(m.verified_at) >= new Date(changedAt))
+  .map((m) => ({ role: m.role, by: m.verified_by, at: m.verified_at }));
+
+const lessonStats = async (where = {}) => new Map((await CourseLessonPlan.findAll({
+  where,
+  attributes: ['faculty_id', 'subject_id', 'class_id', [fn('COUNT', col('id')), 'topics'], [fn('SUM', col('is_completed')), 'covered'], [fn('MAX', col('batch_submission_date')), 'changedAt']],
+  group: ['faculty_id', 'subject_id', 'class_id'],
+  raw: true,
+})).map((r) => [`${r.faculty_id}:${r.subject_id}:${r.class_id}`, r]));
+
+const planRole = (user) => {
+  const role = String(user.role?.role_name || user.role || '').toLowerCase().replace(/[-\s]/g, '');
+  return { executiveadmin: 'principal', viceprincipal: 'vice-principal' }[role] || null;
+};
+
+// @route GET /api/v1/principal/course-plans
+export const listCollegeCoursePlans = asyncHandler(async (req, res) => {
+  const [assignments, stats, marks, teachers] = await Promise.all([
+    FacultySubjectAssignment.findAll({ where: { status: 'active' }, include: collegeInclude }),
+    lessonStats(),
+    CoursePlanVerification.findAll({ raw: true }),
+    Faculty.findAll({ where: { status: ['active', 'on_leave'] }, attributes: ['faculty_id', 'Name'], include: [{ model: Department, as: 'department', attributes: ['short_name'] }] }),
+  ]);
+  const plans = assignments.filter((a) => a.class.status !== 'inactive').map((a) => {
+    const lesson = stats.get(`${a.faculty_id}:${a.subject_id}:${a.class_id}`);
+    return {
+      assignmentId: a.id,
+      facultyId: a.faculty_id,
+      facultyName: a.faculty.Name,
+      department: a.faculty.department?.short_name || '-',
+      subjectCode: a.subject.subject_code,
+      subjectName: a.subject.subject_name,
+      className: a.class.name,
+      semester: a.semester || a.class.semester,
+      academicYear: a.academic_year,
+      topics: Number(lesson?.topics || 0),
+      topicsCovered: Number(lesson?.covered || 0),
+      verified: lesson ? current(marks.filter((m) => m.assignment_id === a.id), lesson.changedAt) : [],
+    };
+  }).sort((x, y) => x.department.localeCompare(y.department) || x.facultyName.localeCompare(y.facultyName) || x.subjectCode.localeCompare(y.subjectCode));
+
+  const allotted = new Set(plans.map((p) => p.facultyId));
+  const noSubject = teachers.filter((t) => !allotted.has(t.faculty_id))
+    .map((t) => ({ facultyId: t.faculty_id, facultyName: t.Name, department: t.department?.short_name || '-' }));
+  res.json({ success: true, data: { plans, noSubject, myRole: planRole(req.user) } });
+});
+
+const collegeAssignment = async (req) => {
+  const assignment = await FacultySubjectAssignment.findOne({ where: { id: Number(req.params.assignmentId) || 0, status: 'active' }, include: collegeInclude });
+  if (!assignment) throw new ErrorResponse('Course plan not found', 404);
+  return assignment;
+};
+
+const marksOf = async (assignment) => {
+  const lesson = (await lessonStats(lessonWhere(assignment))).get(`${assignment.faculty_id}:${assignment.subject_id}:${assignment.class_id}`);
+  if (!lesson) return null; // nothing uploaded
+  return current(await CoursePlanVerification.findAll({ where: { assignment_id: assignment.id }, raw: true }), lesson.changedAt);
+};
+
+// @route GET /api/v1/principal/course-plans/:assignmentId
+export const getCollegeCoursePlan = asyncHandler(async (req, res) => {
+  const assignment = await collegeAssignment(req);
+  res.json({ success: true, data: { ...(await buildPlan(assignment)), verified: (await marksOf(assignment)) || [], myRole: planRole(req.user) } });
+});
+
+// @route PUT|DELETE /api/v1/principal/course-plans/:assignmentId/verify
+export const verifyCoursePlan = asyncHandler(async (req, res) => {
+  const role = planRole(req.user);
+  if (!role) throw new ErrorResponse('Only the Principal and the Vice Principal verify course plans', 403);
+  const assignment = await collegeAssignment(req);
+  const key = { assignment_id: assignment.id, role };
+  if (req.method === 'DELETE') await CoursePlanVerification.destroy({ where: key });
+  else {
+    if (!(await marksOf(assignment))) throw new ErrorResponse('No course plan has been uploaded yet', 400);
+    await CoursePlanVerification.upsert({ ...key, verified_by: req.user.name || req.user.Name || req.user.email, verified_at: new Date() });
+  }
+  res.json({ success: true, data: await marksOf(assignment) });
 });
 
 // @route PUT /api/v1/faculty/academics/my-course-plans/:assignmentId/details

@@ -2,6 +2,7 @@
 library;
 
 import 'admin_tools.dart';
+import '../staff/course_plan.dart' show CollegeCoursePlansPage;
 import '../faculty/leave_page.dart' show ApprovedLeavesPage;
 import '../hod/approvals_page.dart';
 import '../staff/first_hour.dart';
@@ -602,6 +603,7 @@ List<(String, List<Entry>)> principalMenu({required bool edit}) => [
         _e(Icons.badge_outlined, 'Faculty Directory', principalFaculty()),
         _e(Icons.groups_outlined, 'Student Directory', principalStudents()),
         _e(Icons.list_alt_outlined, 'Nominal Roll', nominalRoll()),
+        _e(Icons.menu_book_outlined, 'Course Plans', const CollegeCoursePlansPage()),
         _e(Icons.engineering_outlined, 'Support Staff', supportStaff()),
         _e(Icons.event_outlined, 'Planner', planner(edit: edit)),
         _e(Icons.currency_rupee, 'Fees Pending', feesPending),

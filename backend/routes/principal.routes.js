@@ -10,6 +10,8 @@ import { parseDateOnly, todayLocal, weekdayOf } from '../utils/dates.js';
 import { PrincipalEvent, CATEGORIES } from '../services/principalEvents.js';
 import { getDailyAttendanceSummary } from '../controllers/admin/executive.controller.js';
 
+import { listCollegeCoursePlans, getCollegeCoursePlan, verifyCoursePlan } from '../controllers/faculty/coursePlan.controller.js';
+
 const router = express.Router();
 router.use(protect);
 const viewers = authorize('executiveadmin', 'superadmin', 'secretary', 'department-admin');
@@ -45,6 +47,12 @@ const STUDENTS = `
   LEFT JOIN departments d ON d.id = p.departmentId
   LEFT JOIN departments b ON b.id = p.branch_department_id
   LEFT JOIN classes c ON c.id = p.classId`;
+
+// course plans of every department (not for HODs: they have their own page)
+const planViewers = authorize('executiveadmin', 'superadmin', 'secretary');
+router.get('/course-plans', planViewers, listCollegeCoursePlans);
+router.get('/course-plans/:assignmentId', planViewers, getCollegeCoursePlan);
+router.route('/course-plans/:assignmentId/verify').put(planViewers, verifyCoursePlan).delete(planViewers, verifyCoursePlan);
 
 router.get('/students', asyncHandler(async (req, res) => {
   res.json({ success: true, data: await select(`${STUDENTS} ${only(req, 'p.departmentId', 'WHERE')} ORDER BY d.short_name, p.semester, rollNo`, { dept: req.dept }) });

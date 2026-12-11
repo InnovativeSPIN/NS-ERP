@@ -57,6 +57,94 @@ class CoursePlansPage extends ConsumerWidget {
       );
 }
 
+const _college = '/principal/course-plans';
+
+final _report = FutureProvider.autoDispose<Json>((_) async => Map<String, dynamic>.from(await Api.instance.data(_college) as Map));
+
+String _verifiedBy(Json plan) => [
+      for (final m in _rows(plan['verified'])) m['role'] == 'principal' ? 'Principal' : 'Vice Principal'
+    ].join(', ');
+
+/// Principal and Vice Principal: who has uploaded a course plan, department-wise and faculty-wise.
+class CollegeCoursePlansPage extends ConsumerStatefulWidget {
+  const CollegeCoursePlansPage({super.key});
+  @override
+  ConsumerState<CollegeCoursePlansPage> createState() => _CollegeState();
+}
+
+class _CollegeState extends ConsumerState<CollegeCoursePlansPage> {
+  bool _pendingOnly = false;
+
+  Widget _plan(Json p) {
+    final topics = p['topics'] as int, by = _verifiedBy(p);
+    return ListTile(
+      dense: true,
+      title: Text('${p['subjectCode']}  ${p['subjectName']}'),
+      subtitle: Text('${p['className']}  •  ${p['academicYear']}\n'
+          '${topics == 0 ? 'Not uploaded' : 'Uploaded: $topics topics${by.isEmpty ? ', not verified' : ', verified by $by'}'}'),
+      isThreeLine: true,
+      leading: Icon(topics == 0 ? Icons.cancel_outlined : by.isEmpty ? Icons.check_circle_outline : Icons.verified,
+          color: topics == 0 ? AppColors.danger : Colors.green),
+      onTap: topics == 0
+          ? null
+          : () async {
+              await Navigator.of(context)
+                  .push(MaterialPageRoute(builder: (_) => _PlanPage('$_college/${p['assignmentId']}', readOnly: true)));
+              ref.invalidate(_report);
+            },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('Course Plans')),
+        body: AsyncBody<Json>(
+          value: ref.watch(_report),
+          onRefresh: () async => ref.invalidate(_report),
+          builder: (report) {
+            final plans = _rows(report['plans']), idle = _rows(report['noSubject']);
+            final departments = {for (final r in [...plans, ...idle]) '${r['department']}'}.toList()..sort();
+            return ListView(padding: const EdgeInsets.all(12), children: [
+              SwitchListTile(
+                title: const Text('Show only what is not uploaded'),
+                value: _pendingOnly,
+                onChanged: (v) => setState(() => _pendingOnly = v),
+              ),
+              for (final d in departments)
+                Builder(builder: (context) {
+                  final mine = plans.where((p) => p['department'] == d).toList();
+                  final shown = _pendingOnly ? mine.where((p) => p['topics'] == 0).toList() : mine;
+                  final noSubject = _pendingOnly ? const <Json>[] : idle.where((f) => f['department'] == d).toList();
+                  if (shown.isEmpty && noSubject.isEmpty) return const SizedBox.shrink();
+                  final pending = {for (final p in mine) if (p['topics'] == 0) p['facultyId']}.length;
+                  final faculty = <dynamic, List<Json>>{};
+                  for (final p in shown) {
+                    faculty.putIfAbsent(p['facultyId'], () => []).add(p);
+                  }
+                  return Card(
+                    child: ExpansionTile(
+                      title: Text(d, style: const TextStyle(fontWeight: FontWeight.w700)),
+                      subtitle: Text('${mine.where((p) => p['topics'] > 0).length} of ${mine.length} course plans uploaded'
+                          '  •  $pending faculty pending'),
+                      children: [
+                        for (final list in faculty.values)
+                          ExpansionTile(
+                            title: Text('${list.first['facultyName']}'),
+                            subtitle: Text('${list.where((p) => p['topics'] > 0).length} of ${list.length} uploaded'),
+                            children: [for (final p in list) _plan(p)],
+                          ),
+                        for (final f in noSubject)
+                          ListTile(dense: true, title: Text('${f['facultyName']}'), subtitle: const Text('No subject allotted')),
+                      ],
+                    ),
+                  );
+                }),
+            ]);
+          },
+        ),
+      );
+}
+
 class _PlanPage extends StatefulWidget {
   final String path;
   final bool readOnly;
@@ -186,6 +274,23 @@ class _PlanState extends State<_PlanPage> {
     }
   }
 
+  bool get _mine => _rows(_plan!['verified']).any((m) => m['role'] == _plan!['myRole']);
+
+  Future<void> _verify() async {
+    setState(() => _busy = true);
+    try {
+      if (_mine) {
+        await Api.instance.delete('${widget.path}/verify');
+      } else {
+        await Api.instance.put('${widget.path}/verify');
+      }
+      await _load();
+    } on ApiException catch (e) {
+      if (mounted) showSnack(context, e.message, error: true);
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = _plan;
@@ -206,6 +311,15 @@ class _PlanState extends State<_PlanPage> {
       child: Scaffold(
         appBar: AppBar(
           title: Text('${info['subjectCode']}  ${info['className']}'),
+          actions: [
+            // only the Principal and Vice Principal get a role back from the server
+            if (p['myRole'] != null && lessons.isNotEmpty)
+              TextButton.icon(
+                icon: Icon(_mine ? Icons.verified : Icons.verified_outlined, color: Colors.white),
+                label: Text(_mine ? 'Verified' : 'Verify', style: const TextStyle(color: Colors.white)),
+                onPressed: _busy ? null : _verify,
+              ),
+          ],
           bottom: const TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: [
             Tab(text: 'Details'),
             Tab(text: 'Lessons'),

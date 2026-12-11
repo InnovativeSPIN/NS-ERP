@@ -88,6 +88,7 @@ import { AuthSession } from './utils/sessions.js';
 import { PushSubscription, DeviceToken } from './utils/webPush.js';
 import { PasswordResetCode } from './utils/passwordReset.js';
 import { FirstHourPermission, Holiday, PendingHour } from './utils/attendanceHours.js';
+import { CoursePlanVerification } from './models/CoursePlanVerification.model.js';
 import { CollegeSetting, loadSettings } from './utils/collegeSettings.js';
 import collegeSettingsRoutes from './routes/college-settings.routes.js';
 import courseTemplateRoutes from './routes/course-templates.routes.js';
@@ -119,6 +120,7 @@ connectDB().then(async () => {
   await PasswordResetCode.sync();
   await FirstHourPermission.sync();
   await PendingHour.sync();
+  await CoursePlanVerification.sync();
   await InternalExamCycle.sync();
   await InternalExam.sync();
   await CoachingHour.sync();

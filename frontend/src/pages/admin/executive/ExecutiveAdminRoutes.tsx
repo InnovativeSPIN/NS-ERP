@@ -7,6 +7,7 @@ import { NominalRoll, StudentProfiles } from '@/pages/admin/principal/Students';
 import { StudentProfilePage, FacultyProfilePage } from '@/pages/admin/principal/Profiles';
 import FacultyDirectory from '@/pages/admin/principal/FacultyDirectory';
 import Planner from '@/pages/admin/principal/Planner';
+import CoursePlans from '@/pages/admin/principal/CoursePlans';
 import ComingSoon from '@/pages/admin/principal/ComingSoon';
 import ExecutiveLeaveRequests from './LeaveRequests';
 import AcademicPerformance from './AcademicPerformance';
@@ -40,6 +41,7 @@ const ExecutiveAdminRoutes = () => (
       <Route path="semester-results" element={<AdminLayout><ComingSoon page="semester" /></AdminLayout>} />
       <Route path="fees" element={<AdminLayout><ComingSoon page="fees" /></AdminLayout>} />
       <Route path="support-staff" element={<AdminLayout><SupportStaff /></AdminLayout>} />
+      <Route path="course-plans" element={<AdminLayout><CoursePlans /></AdminLayout>} />
       <Route path="leave-requests" element={<ExecutiveLeaveRequests />} />
       <Route path="academic-performance" element={<AcademicPerformance />} />
       <Route path="announcements" element={<ExecutiveAnnouncements />} />
