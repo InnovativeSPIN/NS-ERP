@@ -5,8 +5,8 @@ Replace these everywhere below:
   erp.yourcollege.edu   the address people will open (a domain pointing at the server)
   CHOOSE_DB_PASSWORD    a new strong password for the database user
 
-Starting passwords for sign-in are NOT in this repository. They are in the file
-ACCOUNT-PASSWORDS.txt that was handed over separately.
+Starting passwords for sign-in are in the file ACCOUNT-PASSWORDS.txt. This repository holds
+them and the full database, so it must stay private.
 
 
 1. PREPARE THE SERVER

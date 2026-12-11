@@ -32,7 +32,8 @@ Open http://localhost:8086.
 
 ## Sign in
 
-Starting passwords are handed over separately (`ACCOUNT-PASSWORDS.txt`, not in the repository).
+Starting passwords are in `ACCOUNT-PASSWORDS.txt`. It and `database/nscet_erp.sql` (the full data in
+readable form) hold private data, so this repository must stay private.
 Everyone should change theirs after the first sign-in.
 
 ## Database
