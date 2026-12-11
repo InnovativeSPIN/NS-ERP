@@ -5,6 +5,8 @@ import { linkedRecords, describeLinks } from '../../utils/linkedRecords.js';
 import { Op } from 'sequelize';
 import { pgDepartments } from '../../utils/pgDepartments.js';
 import { setHeadOfDepartment } from '../../utils/staffChanges.js';
+import { awayFaculty } from '../../utils/attendanceHours.js';
+import { todayLocal } from '../../utils/dates.js';
 const { Department, User, Faculty, Student } = models;
 
 // M.E. students carry their department in branch_department_id and are not counted under the parent
@@ -172,36 +174,25 @@ export const getDepartmentStatistics = asyncHandler(async (req, res, next) => {
     // Get department ID from logged in user
     const departmentId = req.user.department_id || req.user.departmentId || (req.user.department && req.user.department.id);
 
-    if (!departmentId) {
-        return res.status(200).json({
-            success: true,
-            data: {
-                totalStudents: 0,
-                totalFaculty: 0,
-                pendingApprovals: 0,
-                averageAttendance: 85,
-                syllabusProgress: 65,
-                facultyOnLeave: 0,
-                activeProjects: 0
-            }
+    // Pending approvals, attendance and syllabus come from the Leave and Reports pages' own endpoints
+    const data = { totalStudents: 0, totalFaculty: 0, facultyOnLeave: 0, activeProjects: 0 };
+    if (departmentId) {
+        const [totalStudents, staff, away, activeProjects] = await Promise.all([
+            Student.count({ where: { departmentId } }),
+            Faculty.findAll({ where: { department_id: departmentId, status: ['active', 'on_leave'] }, attributes: ['faculty_id'], raw: true }),
+            awayFaculty(todayLocal()),
+            models.StudentProject.count({
+                where: { status: 'in-progress', approvalStatus: { [Op.ne]: 'rejected' } },
+                include: [{ model: Student, as: 'student', where: { departmentId }, attributes: [] }],
+            }),
+        ]);
+        Object.assign(data, {
+            totalStudents,
+            totalFaculty: staff.length,
+            facultyOnLeave: staff.filter((f) => away.has(Number(f.faculty_id))).length,
+            activeProjects,
         });
     }
 
-    const [totalStudents, totalFaculty] = await Promise.all([
-        Student.count({ where: { departmentId: departmentId } }).catch(() => 0),
-        Faculty.count({ where: { department_id: departmentId, status: ['active', 'on_leave'] } }).catch(() => 0)
-    ]);
-
-    res.status(200).json({
-        success: true,
-        data: {
-            totalStudents,
-            totalFaculty,
-            pendingApprovals: 5,
-            averageAttendance: 88,
-            syllabusProgress: 72,
-            facultyOnLeave: 2,
-            activeProjects: 12
-        }
-    });
+    res.status(200).json({ success: true, data });
 });

@@ -31,7 +31,7 @@ export default function Dashboard() {
 
   const [currentTime, setCurrentTime] = useState(new Date());
   const [todaySlots, setTodaySlots] = useState<any[]>([]);
-  const [stats, setStats] = useState({ students: 0, faculty: 0, pending: 0, attendance: 0, syllabusProgress: 0, onLeave: 0, projects: 0 });
+  const [stats, setStats] = useState({ students: 0, faculty: 0, pending: 0, attendance: "—", syllabusProgress: 0, onLeave: 0, projects: 0 });
   const [slotStudents, setSlotStudents] = useState<any>({});
   const [loading, setLoading] = useState(true);
   const [selectedSubject, setSelectedSubject] = useState<any>(null);
@@ -61,62 +61,33 @@ export default function Dashboard() {
           setSlotStudents(slotsData.data.studentsByClass || {});
         }
 
-        // Fetch department statistics
-        const statsResponse = await fetch(
-          `/api/v1/departments/statistics`,
-          { headers: { Authorization: `Bearer ${authToken}` } }
-        ).catch(() => null);
+        // Every figure comes from the same place as the page that lists it
+        const get = (url: string) =>
+          fetch(`/api/v1${url}`, { headers: { Authorization: `Bearer ${authToken}` } })
+            .then((r) => (r.ok ? r.json() : null))
+            .catch(() => null);
+        const deptId = (user as any)?.department_id || (user as any)?.departmentId || (user as any)?.department?.id;
+        const [statsData, reports, staffLeaves, studentLeaves, students] = await Promise.all([
+          get("/departments/statistics"),
+          get("/insights/reports"),
+          get("/leave/pending-approvals?limit=1000"),
+          get("/student-leaves/approvals/pending/dept-admin"),
+          deptId ? get(`/students/department/${deptId}`) : null,
+        ]);
 
-        // Fetch and map students and faculty explicitly by department ID as requested
-        let studentCount: number | null = null;
-        let facultyCount: number | null = null;
-        try {
-          const deptId = (user as any)?.department_id || (user as any)?.departmentId || (user as any)?.department?.id;
-          if (deptId) {
-            const [stuRes, facRes] = await Promise.all([
-              fetch(`/api/v1/students/department/${deptId}`, { headers: { Authorization: `Bearer ${authToken}` } }).catch(() => null),
-              fetch(`/api/v1/faculty?department=${deptId}&limit=0`, { headers: { Authorization: `Bearer ${authToken}` } }).catch(() => null)
-            ]);
+        const roll = Array.isArray(students?.data) ? students.data : null;
+        if (roll) setStudentClassIds(roll.map((s: any) => s.classId));
 
-            if (stuRes?.ok) {
-              const stuData = await stuRes.json();
-              if (stuData.success && Array.isArray(stuData.data)) {
-                studentCount = stuData.data.length;
-                setStudentClassIds(stuData.data.map((s: any) => s.classId));
-              }
-            }
-            if (facRes?.ok) {
-              const facData = await facRes.json();
-              if (facData.success && Array.isArray(facData.data)) {
-                facultyCount = facData.data.length;
-              }
-            }
-          }
-        } catch (error) {
-          console.error("Error mapping student/faculty counts:", error);
-        }
-
-        if (statsResponse?.ok) {
-          const statsData = await statsResponse.json();
-          if (statsData.success && statsData.data) {
-            setStats(prev => ({
-              ...prev,
-              students: studentCount !== null ? studentCount : (statsData.data.totalStudents || 0),
-              faculty: facultyCount !== null ? facultyCount : (statsData.data.totalFaculty || 0),
-              pending: statsData.data.pendingApprovals || 0,
-              attendance: statsData.data.averageAttendance || 85,
-              syllabusProgress: statsData.data.syllabusProgress || 92,
-              onLeave: statsData.data.facultyOnLeave || 0,
-              projects: statsData.data.activeProjects || 0,
-            }));
-          }
-        } else if (studentCount !== null || facultyCount !== null) {
-          setStats(prev => ({
-            ...prev,
-            students: studentCount !== null ? studentCount : prev.students,
-            faculty: facultyCount !== null ? facultyCount : prev.faculty,
-          }));
-        }
+        const summary = reports?.data?.summary;
+        setStats({
+          students: roll ? roll.length : statsData?.data?.totalStudents || 0,
+          faculty: statsData?.data?.totalFaculty || 0,
+          pending: (staffLeaves?.data?.length || 0) + (studentLeaves?.data?.length || 0),
+          attendance: summary?.classesConducted ? `${summary.avgAttendance}%` : "—", // no hours marked yet this semester
+          syllabusProgress: summary?.syllabusCoverage || 0,
+          onLeave: statsData?.data?.facultyOnLeave || 0,
+          projects: statsData?.data?.activeProjects || 0,
+        });
       } catch (error) {
         console.error("Error fetching dashboard data:", error);
       } finally {
@@ -292,7 +263,7 @@ export default function Dashboard() {
         <StatCard title="Total Students" value={String(studentClassIds.length ? studentClassIds.filter(inBranch).length : stats.students)} subtitle="In department" icon={Users} variant="secondary" delay={0.1} />
         <StatCard title="Total Faculty" value={stats.faculty.toString()} subtitle="Active staff" icon={GraduationCap} variant="success" delay={0.2} />
         <StatCard title="Pending Approvals" value={stats.pending.toString()} subtitle="Awaiting review" icon={Bell} variant="warning" delay={0.3} />
-        <StatCard title="Avg. Attendance" value={`${stats.attendance}%`} subtitle="Department wide" icon={Clock} variant="primary" delay={0.4} />
+        <StatCard title="Avg. Attendance" value={stats.attendance} subtitle="Department wide" icon={Clock} variant="primary" delay={0.4} />
       </div>
 
       {/* Main Content Section */}
@@ -384,7 +355,7 @@ export default function Dashboard() {
             <h3 className="section-title mb-4">Departmental Status</h3>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <div className="p-4 rounded-2xl bg-secondary/5 border border-secondary/10 text-center">
-                <p className="text-2xl font-black text-secondary">{stats.attendance}%</p>
+                <p className="text-2xl font-black text-secondary">{stats.attendance}</p>
                 <p className="text-[10px] font-bold text-muted-foreground uppercase text-center mt-2">Attendance</p>
               </div>
               <div className="p-4 rounded-2xl bg-success/5 border border-success/10 text-center">
