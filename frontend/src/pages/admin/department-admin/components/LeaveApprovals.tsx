@@ -252,9 +252,9 @@ export function LeaveApprovals() {
                 transition={{ delay: index * 0.05 }}
                 className="bg-card border border-blue-200 rounded-lg p-5 hover:border-blue-400 transition-all"
               >
-                <div className="flex items-start justify-between gap-4 mb-4">
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2 mb-1">
+                <div className="flex flex-wrap items-start justify-between gap-4 mb-4">
+                  <div className="flex-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2 mb-1">
                       <GraduationCap className="w-4 h-4 text-blue-600" />
                       <h3 className="font-bold text-foreground">
                         {leave.student?.firstName} {leave.student?.lastName}
@@ -274,7 +274,7 @@ export function LeaveApprovals() {
                       </p>
                     )}
 
-                    <div className="grid grid-cols-3 gap-3 mb-3 text-sm">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-3 text-sm">
                       <div>
                         <p className="text-xs text-muted-foreground uppercase font-medium mb-0.5">From</p>
                         <p className="font-medium flex items-center gap-1">
@@ -369,9 +369,9 @@ export function LeaveApprovals() {
                 transition={{ delay: index * 0.05 }}
                 className="bg-card border border-border rounded-lg p-5 hover:border-primary/50 transition-all group"
               >
-                <div className="flex items-start justify-between gap-4 mb-4">
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2 mb-2">
+                <div className="flex flex-wrap items-start justify-between gap-4 mb-4">
+                  <div className="flex-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2 mb-2">
                       <User className="w-4 h-4 text-primary" />
                       <h3 className="font-bold text-foreground">{leave.applicant?.name || "Unknown"}</h3>
                       <span className="text-xs bg-secondary/20 text-secondary px-2 py-0.5 rounded">

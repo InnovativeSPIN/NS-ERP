@@ -212,7 +212,7 @@ export function NotificationBell() {
         </Button>
       </DropdownMenuTrigger>
 
-      <DropdownMenuContent align="end" className="w-96 max-h-96 overflow-y-auto">
+      <DropdownMenuContent align="end" className="w-96 max-w-[calc(100vw-1rem)] max-h-96 overflow-y-auto">
         <DropdownMenuLabel className="flex items-center justify-between">
           <span>Portfolio Notifications</span>
           {unreadCount > 0 && (

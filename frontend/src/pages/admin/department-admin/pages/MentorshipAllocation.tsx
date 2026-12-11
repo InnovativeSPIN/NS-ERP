@@ -231,7 +231,7 @@ export default function MentorshipAllocation() {
                     ? `Mentees of ${mentors.find(m => m.faculty_id === activeMentorId)?.Name || 'Selected Mentor'}` 
                     : 'All Students'}
                 </h2>
-                <div className="flex gap-3">
+                <div className="flex flex-wrap gap-3 w-full sm:w-auto">
                   <select
                     value={selectedYearFilter}
                     onChange={e => setSelectedYearFilter(e.target.value)}

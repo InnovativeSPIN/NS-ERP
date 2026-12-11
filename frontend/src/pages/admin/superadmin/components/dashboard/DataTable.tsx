@@ -173,7 +173,7 @@ export function DataTable<T extends { id: string }>({
                 <div key={String(col.key)} className={idx === 0 ? "font-bold text-base text-foreground" : "text-sm text-muted-foreground"}>
                   <div className="flex items-baseline justify-between gap-2">
                     <span className="text-xs uppercase tracking-wider text-muted-foreground/70 font-semibold">{col.label}</span>
-                    <span className="text-foreground font-medium text-right">
+                    <span className="min-w-0 [overflow-wrap:anywhere] text-foreground font-medium text-right">
                       {col.render ? col.render(item, row) : String((item as Record<string, unknown>)[col.key as string] ?? '')}
                     </span>
                   </div>

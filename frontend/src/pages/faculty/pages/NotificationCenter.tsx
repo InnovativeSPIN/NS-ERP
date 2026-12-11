@@ -218,7 +218,7 @@ export default function NotificationCenter() {
         )}
 
         {/* Filter Tabs */}
-        <div className="flex gap-2 border-b border-slate-600">
+        <div className="flex gap-2 overflow-x-auto border-b border-slate-600">
           {(['all', 'pending', 'accepted', 'rejected'] as const).map((status) => (
             <button
               key={status}

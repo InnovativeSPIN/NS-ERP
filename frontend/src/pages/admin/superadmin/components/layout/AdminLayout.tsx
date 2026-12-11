@@ -41,7 +41,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
   return (
     <div className="min-h-screen bg-background flex flex-col lg:flex-row relative overflow-x-hidden">
       {/* Mobile Top Bar */}
-      <div className="lg:hidden flex items-center justify-between px-6 py-4 bg-[#511414] text-white shadow-lg z-[60] sticky top-0 backdrop-blur-md bg-opacity-95">
+      <div className="lg:hidden flex items-center justify-between px-6 py-4 bg-[#511414] text-white shadow-lg z-[44] sticky top-0 backdrop-blur-md bg-opacity-95">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center border border-white/10">
             <GraduationCap className="w-6 h-6 text-white" />

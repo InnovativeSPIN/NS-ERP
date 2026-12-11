@@ -2972,14 +2972,16 @@ export default function Profile() {
           className="widget-card lg:col-span-2"
         >
           <Tabs defaultValue="education" className="w-full">
-            <TabsList className="grid w-full grid-cols-6 mb-6">
-              <TabsTrigger value="education" className="text-xs">Education</TabsTrigger>
-              <TabsTrigger value="experience" className="text-xs">Experience</TabsTrigger>
-              <TabsTrigger value="subjects" className="text-xs">Subjects</TabsTrigger>
-              <TabsTrigger value="events" className="text-xs">Events</TabsTrigger>
-              <TabsTrigger value="research" className="text-xs">Research</TabsTrigger>
-              <TabsTrigger value="phd" className="text-xs">PhD Status</TabsTrigger>
+            <div className="overflow-x-auto pb-2 -mx-2 px-2">
+            <TabsList className="flex w-max lg:grid lg:w-full lg:grid-cols-6 mb-2">
+              <TabsTrigger value="education" className="text-xs min-w-[100px] lg:min-w-0">Education</TabsTrigger>
+              <TabsTrigger value="experience" className="text-xs min-w-[100px] lg:min-w-0">Experience</TabsTrigger>
+              <TabsTrigger value="subjects" className="text-xs min-w-[100px] lg:min-w-0">Subjects</TabsTrigger>
+              <TabsTrigger value="events" className="text-xs min-w-[100px] lg:min-w-0">Events</TabsTrigger>
+              <TabsTrigger value="research" className="text-xs min-w-[100px] lg:min-w-0">Research</TabsTrigger>
+              <TabsTrigger value="phd" className="text-xs min-w-[100px] lg:min-w-0">PhD Status</TabsTrigger>
             </TabsList>
+            </div>
 
             {/* Educational Qualifications */}
             <TabsContent value="education">

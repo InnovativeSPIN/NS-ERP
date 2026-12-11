@@ -27,7 +27,7 @@ export default function MainLayout({ children }: { children?: ReactNode }) {
   return (
     <div className="min-h-screen bg-background flex flex-col lg:flex-row relative overflow-x-hidden">
       {/* Mobile Top Bar */}
-      <div className="lg:hidden flex items-center justify-between px-4 py-3 bg-[#511414] text-white shadow-md z-[60] sticky top-0">
+      <div className="lg:hidden flex items-center justify-between px-4 py-3 bg-[#511414] text-white shadow-md z-[44] sticky top-0">
         <div className="flex items-center gap-2">
           <div className="w-8 h-8 rounded-lg bg-white/20 flex items-center justify-center">
             <GraduationCap className="w-5 h-5 text-white" />

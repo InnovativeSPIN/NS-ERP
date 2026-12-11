@@ -158,7 +158,7 @@ export default function SuperAdminFacultyProfile() {
                     
                     <div className="px-8 pb-8">
                         {/* Profile Header */}
-                        <div className="relative flex items-end justify-between -mt-12 mb-6">
+                        <div className="relative flex flex-wrap items-end justify-between gap-3 -mt-12 mb-6">
                             <div className="flex items-end gap-6">
                                 <div className="h-24 w-24 rounded-2xl bg-background border-4 border-card shadow-md flex items-center justify-center overflow-hidden">
                                     <img
@@ -174,7 +174,7 @@ export default function SuperAdminFacultyProfile() {
                                     </p>
                                 </div>
                             </div>
-                            <div className="flex items-center gap-3">
+                            <div className="flex flex-wrap items-center gap-3">
                                 <Badge 
                                     variant="default"
                                     className={

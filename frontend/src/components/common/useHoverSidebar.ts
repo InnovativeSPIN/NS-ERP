@@ -9,6 +9,14 @@ const subscribe = (listener: () => void) => {
   return () => { listeners.delete(listener); };
 };
 
+// Below the desktop breakpoint the sidebar is a drawer, so it is never the narrow icons-only strip.
+const drawerQuery = '(max-width: 1023px)';
+const subscribeDrawer = (listener: () => void) => {
+  const query = window.matchMedia(drawerQuery);
+  query.addEventListener('change', listener);
+  return () => query.removeEventListener('change', listener);
+};
+
 /** Whether the sidebar is open: layouts use it to move the page content out of its way. */
 export const useSidebarExpanded = () => useSyncExternalStore(subscribe, () => lastExpanded);
 
@@ -19,6 +27,7 @@ export const useSidebarExpanded = () => useSyncExternalStore(subscribe, () => la
 export function useHoverSidebar() {
   const ref = useRef<HTMLElement>(null);
   const expanded = useSidebarExpanded();
+  const drawer = useSyncExternalStore(subscribeDrawer, () => window.matchMedia(drawerQuery).matches);
 
   const set = (value: boolean) => {
     // A dialog opened from the sidebar (the profile photo) lives inside it: closing would lose it
@@ -47,7 +56,7 @@ export function useHoverSidebar() {
   }, [expanded]);
 
   return {
-    collapsed: !expanded,
+    collapsed: !expanded && !drawer,
     hoverProps: {
       ref,
       onMouseEnter: () => set(true),

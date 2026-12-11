@@ -591,7 +591,7 @@ export default function FacultyLeaveManagement() {
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="grid w-full grid-cols-4 mb-5">
+          <TabsList className="grid h-auto w-full grid-cols-2 sm:grid-cols-4 gap-1 mb-5">
             <TabsTrigger value="plan" className="gap-1.5 text-xs">
               <Users className="w-3.5 h-3.5" /> Alteration Faculty
             </TabsTrigger>

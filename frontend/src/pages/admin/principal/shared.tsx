@@ -66,9 +66,9 @@ export const Stat = ({ label, value, hint, onClick, active }: { label: string; v
 };
 
 export const Select = ({ label, value, options, onChange }: { label: string; value: string; options: string[]; onChange: (v: string) => void }) => (
-  <label className="text-xs font-semibold text-gray-600">
+  <label className="min-w-0 max-w-full text-xs font-semibold text-gray-600">
     {label}
-    <select className={`${field} mt-1 block`} value={value} onChange={(e) => onChange(e.target.value)}>
+    <select className={`${field} mt-1 block max-w-full`} value={value} onChange={(e) => onChange(e.target.value)}>
       <option value="">All</option>
       {options.map((o) => <option key={o} value={o}>{o}</option>)}
     </select>

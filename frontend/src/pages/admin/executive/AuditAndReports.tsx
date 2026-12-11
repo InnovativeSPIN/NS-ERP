@@ -271,7 +271,7 @@ export default function AuditAndReports() {
         </div>
 
         {/* Charts Row */}
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3 [&>*]:min-w-0">
           {/* Trend Chart */}
           <div className="col-span-1 border rounded-xl bg-white p-4 shadow-sm flex flex-col">
             <div className="flex justify-between items-center mb-4">

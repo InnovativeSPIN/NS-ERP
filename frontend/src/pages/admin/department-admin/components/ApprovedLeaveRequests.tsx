@@ -112,9 +112,9 @@ export function ApprovedLeaveRequests() {
             transition={{ delay: index * 0.05 }}
             className="bg-card border border-border rounded-lg p-5 hover:border-success/50 transition-all group"
           >
-            <div className="flex items-start justify-between gap-4 mb-4">
-              <div className="flex-1">
-                <div className="flex items-center gap-2 mb-2">
+            <div className="flex flex-wrap items-start justify-between gap-4 mb-4">
+              <div className="flex-1 min-w-0">
+                <div className="flex flex-wrap items-center gap-2 mb-2">
                   {leave.applicantType === 'student' ? (
                      <GraduationCap className="w-4 h-4 text-blue-600" />
                   ) : (

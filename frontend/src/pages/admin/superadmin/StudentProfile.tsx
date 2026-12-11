@@ -408,7 +408,7 @@ export default function SuperAdminStudentProfile() {
                 <div className="bg-card rounded-xl border border-border shadow-sm overflow-hidden">
                     <div className="h-32 bg-primary/10" />
                     <div className="px-8 pb-8">
-                        <div className="relative flex items-end justify-between -mt-12 mb-6">
+                        <div className="relative flex flex-wrap items-end justify-between gap-3 -mt-12 mb-6">
                             <div className="flex items-end gap-6">
                                 <div className="h-24 w-24 rounded-2xl bg-background border-4 border-card shadow-md flex items-center justify-center overflow-hidden">
                                     <img
@@ -427,7 +427,7 @@ export default function SuperAdminStudentProfile() {
                                     </div>
                                 </div>
                             </div>
-                            <div className="flex items-center gap-3">
+                            <div className="flex flex-wrap items-center gap-3">
                                 <Badge variant={student.status === 'active' ? 'default' : 'secondary'} className={student.status === 'active' ? 'bg-success text-white' : ''}>
                                     {student.status}
                                 </Badge>

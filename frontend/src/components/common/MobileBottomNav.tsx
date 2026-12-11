@@ -62,7 +62,7 @@ export function MobileBottomNav(_props: MobileBottomNavProps) {
   }
 
   return (
-    <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-50 bg-background/95 backdrop-blur-md border-t border-border shadow-[0_-4px_16px_rgba(0,0,0,0.06)] px-2 py-1.5 safe-area-bottom">
+    <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-[42] bg-background/95 backdrop-blur-md border-t border-border shadow-[0_-4px_16px_rgba(0,0,0,0.06)] px-2 py-1.5 safe-area-bottom">
       <div className="flex items-center justify-around max-w-lg mx-auto">
         {items.map((item) => {
           const Icon = item.icon;

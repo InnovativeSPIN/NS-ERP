@@ -25,7 +25,7 @@ export function LeaveRequestPopup({ isOpen, onClose, pendingLeaves }: LeaveReque
         <Dialog open={isOpen} onOpenChange={onClose}>
             <DialogContent className="max-w-lg max-h-[80vh] overflow-y-auto">
                 {/* Header Banner */}
-                <div className="border-b border-border pb-4 mb-2 flex items-center gap-3">
+                <div className="border-b border-border pb-4 pr-8 mb-2 flex items-center gap-3">
                     <div className="w-10 h-10 rounded-full bg-warning/15 flex items-center justify-center flex-shrink-0">
                         <Clock className="w-5 h-5 text-warning" />
                     </div>
