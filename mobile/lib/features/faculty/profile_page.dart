@@ -13,6 +13,12 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import 'data.dart';
 
+/// A stored value as the edit form shows it (a date without its time).
+String _day(dynamic v) {
+  final s = '${v ?? ''}'.trim();
+  return RegExp(r'^\d{4}-\d{2}-\d{2}T').hasMatch(s) ? s.substring(0, 10) : s;
+}
+
 class FacultyProfilePage extends ConsumerWidget {
   const FacultyProfilePage({super.key});
 
@@ -40,6 +46,16 @@ class FacultyProfilePage extends ConsumerWidget {
         Field('linkedin_url', 'LinkedIn'),
         Field('AICTE_ID', 'AICTE ID'),
         Field('Anna_University_ID', 'COE (Anna University) ID'),
+        Field('date_of_birth', 'Date of birth', kind: FieldKind.date),
+        Field('date_of_joining', 'Date of joining', kind: FieldKind.date),
+        Field('blood_group', 'Blood group', kind: FieldKind.choice, options: ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-']),
+        Field('aadhar_number', 'Aadhar number'),
+        Field('pan_number', 'PAN number'),
+        Field('orcid_id', 'ORCID iD'),
+        Field('phd_status', 'Ph.D. status', kind: FieldKind.choice, options: ['Yes', 'No', 'Pursuing']),
+        Field('thesis_title', 'Thesis title'),
+        Field('register_no', 'Ph.D. register number'),
+        Field('guide_name', 'Ph.D. guide'),
       ];
       final saved = await FormPage.open(
         context,
@@ -50,7 +66,8 @@ class FacultyProfilePage extends ConsumerWidget {
           onSave: (values, _) => Api.instance.put('/faculty/update-profile', data: {
             // only what was changed
             for (final e in values.entries)
-              if (e.value != '${m[e.key] ?? ''}') e.key: e.value,
+              // a date arrives with a time on it, the form shows the day only
+              if (e.value != _day(m[e.key])) e.key: e.value,
           }),
         ),
       );
@@ -112,6 +129,18 @@ class FacultyProfilePage extends ConsumerWidget {
               row('Ph.D.', m['phd_status']),
             ])),
             const SizedBox(height: 12),
+            SectionCard(title: 'Personal', icon: Icons.person_outline, child: Column(children: [
+              row('Gender', m['gender']),
+              row('Date of birth', date(m['date_of_birth'])),
+              row('Blood group', m['blood_group']),
+              row('Aadhar number', m['aadhar_number']),
+              row('PAN number', m['pan_number']),
+              row('ORCID iD', m['orcid_id']),
+              row('Thesis title', m['thesis_title']),
+              row('Ph.D. register no.', m['register_no']),
+              row('Ph.D. guide', m['guide_name']),
+            ])),
+            const SizedBox(height: 12),
             OutlinedButton.icon(
               onPressed: () => _appraisal(context, m, '${dept ?? ''}'),
               icon: const Icon(Icons.description_outlined),
@@ -122,6 +151,8 @@ class FacultyProfilePage extends ConsumerWidget {
               row('Email', m['email']),
               row('Phone', m['phone_number']),
               row('Address', m['curr_address']),
+              row('Permanent address', m['perm_address']),
+              row('LinkedIn', m['linkedin_url']),
             ])),
             const SizedBox(height: 12),
           ]);

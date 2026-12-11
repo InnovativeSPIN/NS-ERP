@@ -17,7 +17,7 @@ class MorePage extends ConsumerWidget {
     final unread = ref.watch(unreadCountProvider);
     final items = <(IconData, String, String, int)>[
       (Icons.person_outline, 'My Profile', '/student/profile', 0),
-      (Icons.family_restroom_outlined, 'References & Family Photo', '/student/family', 0),
+      (Icons.family_restroom_outlined, 'Family & References', '/student/family', 0),
       (Icons.notifications_outlined, 'Notifications', '/student/notifications', unread),
       (Icons.campaign_outlined, 'Announcements', '/student/announcements', 0),
       (Icons.trending_up, 'Performance', '/student/performance', 0),

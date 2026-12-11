@@ -7,10 +7,12 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../core/api.dart';
 import '../../core/form_page.dart';
+import '../../core/resource.dart' show asRows, fill, fillLine;
 import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import 'data.dart';
+import 'family_page.dart';
 
 const _editable = [
   Field('email', 'Email'),
@@ -155,9 +157,17 @@ class ProfilePage extends ConsumerWidget {
           final dept = d['department'] is Map ? d['department'] as Map : const {};
           final cls = d['class'] is Map ? d['class'] as Map : const {};
           final addr = bio['address'] is Map ? bio['address'] as Map : const {};
-          final parent = bio['parentInfo'] is Map ? bio['parentInfo'] as Map : const {};
-          final father = parent['father'] is Map ? parent['father'] as Map : const {};
-          final mother = parent['mother'] is Map ? parent['mother'] as Map : const {};
+          final parent = parentInfoOf(bio['parentInfo']);
+          final father = parentInfoOf(parent['father']);
+          final mother = parentInfoOf(parent['mother']);
+          Map<String, dynamic> person(String who, Map p) => {
+                who: p['name'],
+                '$who phone': p['phone'],
+                '$who occupation': p['occupation'],
+                '$who qualification': p['qualification'],
+                '$who annual income': p['annualIncome'],
+                '$who email': p['email'],
+              };
 
           return ListView(padding: const EdgeInsets.all(16), children: [
             Center(child: UserAvatar(path: d['photo']?.toString() ?? user.avatar, name: user.name, size: 92)),
@@ -184,13 +194,17 @@ class ProfilePage extends ConsumerWidget {
               'Year / Semester': '${d['year'] ?? '-'} / ${d['semester'] ?? '-'}',
               'Admission No': d['admissionNo'],
               'EMIS No': d['emisNo'],
-              'Admission Type': d['admissionType'],
+              'Admission Type': d['admissionType'] ?? bio['admissionType'],
+              'Admission Date': bio['admissionDate'],
+              'Aadhar Number': bio['aadharNo'],
               'Batch': d['batch'],
             })),
             const SizedBox(height: 12),
             SectionCard(title: 'Personal', icon: Icons.person_outline, child: _rows({
               'Email': d['email'],
               'Phone': d['phone'],
+              'Alternate phone': bio['alternatePhone'],
+              'LinkedIn': bio['linkedinUrl'],
               'Gender': d['gender'],
               'Date of birth': bio['dateOfBirth'],
               'Blood group': bio['bloodGroup'],
@@ -208,12 +222,24 @@ class ProfilePage extends ConsumerWidget {
               'Pincode': addr['pincode'],
             })),
             const SizedBox(height: 12),
-            SectionCard(title: 'Parents', icon: Icons.family_restroom_outlined, child: _rows({
-              'Father': father['name'],
-              'Father phone': father['phone'],
-              'Mother': mother['name'],
-              'Mother phone': mother['phone'],
-            })),
+            SectionCard(title: 'Family', icon: Icons.family_restroom_outlined, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              _rows({
+                ...person('Father', father),
+                ...person('Mother', mother),
+                for (final (i, g) in asRows(parent['guardians']).indexed)
+                  'Guardian ${i + 1}': fillLine('{name} • {relation} • {phone} • {address}', g),
+                for (final (i, s) in asRows(parent['siblings']).indexed)
+                  'Sibling ${i + 1}': '${fill('{name}', s)} • ${fillLine('Age {age} • {education} • {phone}', s)}',
+              }),
+              TextButton.icon(
+                icon: const Icon(Icons.edit_outlined, size: 16),
+                label: const Text('Edit parents, siblings and guardians'),
+                onPressed: () async {
+                  await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FamilyPage()));
+                  ref.invalidate(profileProvider);
+                },
+              ),
+            ])),
           ]);
         },
       ),

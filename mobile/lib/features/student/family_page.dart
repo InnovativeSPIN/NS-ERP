@@ -1,4 +1,4 @@
-/// References and family photo (the website's "Reference" and "Photos" profile tabs).
+/// Parents, guardians, siblings, references and family photo (the website's "Family Info", "Reference" and "Photos" tabs).
 library;
 
 import 'dart:convert';
@@ -27,6 +27,41 @@ const _guardianFields = [
   In('address', 'Address'),
 ];
 
+const _parentFields = [
+  In('name', 'Full name', required: true),
+  In('occupation', 'Occupation'),
+  In('phone', 'Phone'),
+  In('qualification', 'Qualification'),
+  In('annualIncome', 'Annual income'),
+  In('email', 'Email address'),
+];
+
+const _siblingFields = [
+  In('name', 'Name', required: true),
+  In('age', 'Age', number: true),
+  In('education', 'Education'),
+  In('phone', 'Phone number'),
+];
+
+/// parentInfo (and each parent in it) arrives as a map or, on older rows, as JSON text.
+Json parentInfoOf(dynamic v) {
+  if (v is String && v.startsWith('{')) {
+    try {
+      v = jsonDecode(v);
+    } catch (_) {}
+  }
+  final out = v is Map ? Map<String, dynamic>.from(v) : <String, dynamic>{};
+  // older records hold one "guardian" instead of the list
+  if (out['guardians'] == null && out['guardian'] is Map) out['guardians'] = [out['guardian']];
+  // rows the website saved with nothing typed in them are not people
+  for (final k in ['guardians', 'siblings']) {
+    if (out[k] is List) {
+      out[k] = [for (final e in out[k] as List) if (e is! Map || e.values.any((v) => '${v ?? ''}'.trim().isNotEmpty)) e];
+    }
+  }
+  return out;
+}
+
 class FamilyPage extends StatefulWidget {
   const FamilyPage({super.key});
   @override
@@ -54,7 +89,7 @@ class _FamilyState extends State<FamilyPage> {
       if (!mounted) return;
       setState(() {
         _refs = asRows(refs);
-        _parentInfo = parents is Map ? Map<String, dynamic>.from(parents) : {};
+        _parentInfo = parentInfoOf(parents);
         _familyPhoto = dig(bio, 'familyPhoto') as String?;
         _error = null;
       });
@@ -80,15 +115,52 @@ class _FamilyState extends State<FamilyPage> {
     await _save([for (var k = 0; k < _refs!.length; k++) k == i ? entry : _refs![k], if (i == null) entry]);
   }
 
-  Future<void> _saveGuardians(List<Json> guardians) async {
+  Future<void> _saveParentInfo(Json changed) async {
     try {
       await Api.instance.put('/students/me/profile', data: {
-        'parentInfo': {..._parentInfo, 'guardians': guardians}
+        'parentInfo': {..._parentInfo, ...changed}
       });
       await _load();
     } on ApiException catch (e) {
       if (mounted) showSnack(context, e.message, error: true);
     }
+  }
+
+  Future<void> _saveGuardians(List<Json> guardians) => _saveParentInfo({'guardians': guardians});
+
+  Future<void> _editParent(String who, String title) async {
+    final old = parentInfoOf(_parentInfo[who]);
+    Json? typed;
+    if (!await askAndSend(context, title, _parentFields, (b) async => typed = b, initial: old)) return;
+    await _saveParentInfo({who: {...old, for (final f in _parentFields) f.key: typed?[f.key] ?? ''}});
+  }
+
+  Future<void> _editSibling([int? i]) async {
+    final all = asRows(_parentInfo['siblings']);
+    Json? typed;
+    if (!await askAndSend(context, 'Sibling', _siblingFields, (b) async => typed = b, initial: i == null ? const {} : all[i])) return;
+    await _saveParentInfo({'siblings': [for (var k = 0; k < all.length; k++) k == i ? typed! : all[k], if (i == null) typed!]});
+  }
+
+  Widget _parentTile(String who, String title) {
+    final p = parentInfoOf(_parentInfo[who]);
+    final has = '${p['name'] ?? ''}'.isNotEmpty;
+    return ListTile(
+      title: Text(has ? '$title: ${p['name']}' : '$title: not added'),
+      subtitle: has ? Text(fillLine('{occupation} • {phone} • {qualification} • {annualIncome} • {email}', p)) : null,
+      onTap: () => _editParent(who, title),
+      trailing: !has
+          ? const Icon(Icons.add)
+          : IconButton(
+              tooltip: 'Remove ${title.toLowerCase()}',
+              icon: const Icon(Icons.delete_outline),
+              onPressed: () async {
+                if (await confirmDialog(context, 'Remove ${title.toLowerCase()} details?')) {
+                  await _saveParentInfo({who: {for (final f in _parentFields) f.key: ''}});
+                }
+              },
+            ),
+    );
   }
 
   Future<void> _editGuardian([int? i]) async {
@@ -116,7 +188,7 @@ class _FamilyState extends State<FamilyPage> {
   Widget build(BuildContext context) {
     final refs = _refs;
     return Scaffold(
-      appBar: AppBar(title: const Text('References & Family Photo')),
+      appBar: AppBar(title: const Text('Family & References')),
       floatingActionButton: refs == null ? null : FloatingActionButton.extended(onPressed: _edit, icon: const Icon(Icons.add), label: const Text('Reference')),
       body: _error != null
           ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(_error!, textAlign: TextAlign.center)))
@@ -140,6 +212,36 @@ class _FamilyState extends State<FamilyPage> {
                           IconButton(tooltip: 'Upload', icon: const Icon(Icons.upload), onPressed: _familyUpload),
                         ]),
                       ),
+                    ]),
+                  ),
+                  Card(
+                    child: Column(children: [
+                      const ListTile(title: Text('Parents', style: TextStyle(fontWeight: FontWeight.w700))),
+                      _parentTile('father', 'Father'),
+                      _parentTile('mother', 'Mother'),
+                    ]),
+                  ),
+                  Card(
+                    child: Column(children: [
+                      ListTile(
+                        title: Text('Siblings (${asRows(_parentInfo['siblings']).length})', style: const TextStyle(fontWeight: FontWeight.w700)),
+                        trailing: IconButton(tooltip: 'Add sibling', icon: const Icon(Icons.person_add_alt), onPressed: _editSibling),
+                      ),
+                      for (final (i, s) in asRows(_parentInfo['siblings']).indexed)
+                        ListTile(
+                          title: Text(fill('{name}', s)),
+                          subtitle: Text(fillLine('Age {age} • {education} • {phone}', s)),
+                          onTap: () => _editSibling(i),
+                          trailing: IconButton(
+                            tooltip: 'Remove sibling',
+                            icon: const Icon(Icons.delete_outline),
+                            onPressed: () async {
+                              if (await confirmDialog(context, 'Remove this sibling?')) {
+                                await _saveParentInfo({'siblings': asRows(_parentInfo['siblings'])..removeAt(i)});
+                              }
+                            },
+                          ),
+                        ),
                     ]),
                   ),
                   Card(

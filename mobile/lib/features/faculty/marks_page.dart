@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -72,6 +75,26 @@ class _EntryState extends State<_EntryPage> {
   String _status = 'draft';
   String? _rejection, _error;
   bool _busy = false;
+  int _imports = 0; // redraws the boxes after a sheet is loaded
+
+  Future<void> _template() async {
+    final saved = await FilePicker.saveFile(
+        fileName: 'internal-marks-template.csv', bytes: utf8.encode(marksCsv(_students!, _marks)));
+    if (saved != null && mounted) showSnack(context, 'Template saved');
+  }
+
+  Future<void> _import() async {
+    final picked = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['csv']);
+    if (picked.isEmpty) return;
+    final text = utf8.decode(await picked.first.readAsBytes(), allowMalformed: true);
+    if (!mounted) return;
+    final r = importMarksCsv(text, _students!, _marks);
+    if (r.filled > 0) setState(() => _imports++);
+    showSnack(
+        context,
+        r.filled > 0 ? 'Filled marks for ${r.filled} students. Check them, then save.' : 'Nothing was filled in. ${r.problems.take(3).join('; ')}',
+        error: r.filled == 0);
+  }
 
   Map<String, dynamic> get _batch => {
         'subjectId': widget.assignment['subject_id'],
@@ -167,10 +190,17 @@ class _EntryState extends State<_EntryPage> {
                     if (i == 0) {
                       return Padding(
                         padding: const EdgeInsets.only(bottom: 8),
-                        child: Text(
-                          'Status: $_status${_rejection == null || _rejection!.isEmpty ? '' : '\nReturned: $_rejection'}',
-                          style: const TextStyle(color: AppColors.muted),
-                        ),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(
+                            'Status: $_status${_rejection == null || _rejection!.isEmpty ? '' : '\nReturned: $_rejection'}',
+                            style: const TextStyle(color: AppColors.muted),
+                          ),
+                          if (!_readOnly)
+                            Wrap(spacing: 8, children: [
+                              OutlinedButton.icon(onPressed: _template, icon: const Icon(Icons.download_outlined, size: 18), label: const Text('Template')),
+                              OutlinedButton.icon(onPressed: _import, icon: const Icon(Icons.upload_file, size: 18), label: const Text('Import CSV')),
+                            ]),
+                        ]),
                       );
                     }
                     final s = students[i - 1];
@@ -202,7 +232,7 @@ class _EntryState extends State<_EntryPage> {
           child: Padding(
             padding: const EdgeInsets.only(right: 6),
             child: TextFormField(
-              key: ValueKey('${s['id']}-$key'),
+              key: ValueKey('${s['id']}-$key-$_imports'),
               initialValue: m[key],
               enabled: !_readOnly,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),

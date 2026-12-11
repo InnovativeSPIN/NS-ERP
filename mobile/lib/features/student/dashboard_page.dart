@@ -21,6 +21,9 @@ class DashboardPage extends ConsumerWidget {
     final unread = ref.watch(unreadCountProvider);
 
     Future<void> reloadAll() async {
+      for (final p in [marksProvider, projectsProvider, certificationsProvider, sportsProvider, eventsProvider]) {
+        ref.invalidate(p);
+      }
       await Future.wait([
         ref.reload(marksSummaryProvider),
         ref.reload(attendanceProvider),
@@ -101,9 +104,65 @@ class DashboardPage extends ConsumerWidget {
               data: (d) => _GpaChart(semesters: (d['semesters'] as List?) ?? const []),
             ),
           ),
+          const SizedBox(height: 14),
+          SectionCard(
+            title: 'Recent Marks',
+            subtitle: 'Latest examination results',
+            icon: Icons.workspace_premium_outlined,
+            child: _RecentMarks(ref.watch(marksProvider).value),
+          ),
+          const SizedBox(height: 14),
+          SectionCard(
+            title: 'Portfolio Overview',
+            subtitle: 'Approved achievements and activities',
+            icon: Icons.folder_special_outlined,
+            child: Row(children: [
+              for (final (label, rows) in [
+                ('Projects', ref.watch(projectsProvider).value),
+                ('Certifications', ref.watch(certificationsProvider).value),
+                ('Sports', ref.watch(sportsProvider).value),
+                ('Events', ref.watch(eventsProvider).value),
+              ])
+                Expanded(
+                  child: InkWell(
+                    onTap: () => context.push('/student/portfolio'),
+                    child: Column(children: [
+                      Text(rows == null ? '-' : '${rows.where((r) => r['approvalStatus'] == 'approved').length}',
+                          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: AppColors.maroon)),
+                      FittedBox(child: Text(label, style: const TextStyle(fontSize: 12, color: AppColors.muted))),
+                    ]),
+                  ),
+                ),
+            ]),
+          ),
         ]),
       ),
     );
+  }
+}
+
+class _RecentMarks extends StatelessWidget {
+  final List<Map<String, dynamic>>? rows;
+  const _RecentMarks(this.rows);
+
+  @override
+  Widget build(BuildContext context) {
+    final r = rows;
+    if (r == null || r.isEmpty) {
+      return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Text(r == null ? '...' : 'No marks recorded yet', style: const TextStyle(color: AppColors.muted)));
+    }
+    return Column(children: [
+      for (final m in r.take(5))
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          dense: true,
+          title: Text('${(m['subject'] as Map?)?['subject_name'] ?? '-'}', style: const TextStyle(fontWeight: FontWeight.w600)),
+          subtitle: Text('Int ${m['internalMarks'] ?? '-'}  •  Ext ${m['externalMarks'] ?? '-'}  •  Total ${m['totalMarks'] ?? '-'}'),
+          trailing: Text('${m['grade'] ?? '-'}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.maroon)),
+        ),
+    ]);
   }
 }
 

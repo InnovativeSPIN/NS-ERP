@@ -250,6 +250,12 @@ class _State extends ConsumerState<MarkAttendancePage> {
                   icon: const Icon(Icons.done_all),
                   label: const Text('Mark everyone present'),
                 ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: () => _byDigits(students),
+                  icon: const Icon(Icons.dialpad),
+                  label: const Text('Mark by last 2 roll digits'),
+                ),
                 const SizedBox(height: 12),
               ],
               for (final x in students) _studentRow(x),
@@ -291,6 +297,57 @@ class _State extends ConsumerState<MarkAttendancePage> {
               ],
             ]),
     );
+  }
+
+  /// The website's shortcut: type "04, 17" and those get one status, the rest not yet marked are present.
+  Future<void> _byDigits(List<Map<String, dynamic>> students) async {
+    var typed = '', status = 'absent';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => StatefulBuilder(
+        builder: (c, set) => AlertDialog(
+          title: const Text('Last 2 digits of roll numbers'),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextField(
+              autofocus: true,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(hintText: '04, 17, 23'),
+              onChanged: (v) => typed = v,
+            ),
+            const SizedBox(height: 12),
+            SegmentedButton<String>(
+              segments: const [ButtonSegment(value: 'absent', label: Text('Absent')), ButtonSegment(value: 'od', label: Text('OD')), ButtonSegment(value: 'present', label: Text('Present'))],
+              selected: {status},
+              onSelectionChanged: (v) => set(() => status = v.first),
+            ),
+          ]),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+            TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Apply')),
+          ],
+        ),
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final digits = typed.split(RegExp(r'[,\s]+')).where((d) => d.isNotEmpty).toSet();
+    final bad = digits.where((d) => !RegExp(r'^\d{2}$').hasMatch(d)).firstOrNull;
+    if (bad != null) return showSnack(context, '"$bad" is not a 2-digit number', error: true);
+    bool matches(Map x) {
+      final roll = '${x['rollNumber'] ?? ''}';
+      return roll.length >= 2 && digits.contains(roll.substring(roll.length - 2));
+    }
+
+    if (!students.any(matches)) return showSnack(context, 'No matching students found', error: true);
+    setState(() {
+      for (final x in students) {
+        final id = '${x['id']}';
+        if (matches(x)) {
+          _marks[id] = status;
+        } else {
+          _marks[id] ??= 'present';
+        }
+      }
+    });
   }
 
   Widget _studentRow(Map<String, dynamic> x) {

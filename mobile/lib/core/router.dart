@@ -225,6 +225,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/staff/academics', builder: (_, __) => const AcademicsPage()),
       GoRoute(path: '/staff/course-plans', builder: (_, __) => const CoursePlansPage()),
       GoRoute(path: '/staff/department-course-plans', builder: (_, __) => const CoursePlansPage(department: true)),
+      GoRoute(path: '/account/profile', builder: (_, __) => const FacultyProfilePage()),
       GoRoute(path: '/staff/timetable-editor', builder: (_, __) => const TimetableMastersPage()),
       GoRoute(path: '/account/announcements', builder: (_, __) => const AnnouncementsPage()),
       GoRoute(path: '/account/calendar', builder: (_, __) => const CalendarPage()),

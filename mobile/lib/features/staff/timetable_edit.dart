@@ -11,7 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api.dart';
 import '../../core/form_page.dart';
-import '../../core/resource.dart' show openText;
+import '../../core/resource.dart' show openText, BulkButtons;
 import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -104,6 +104,167 @@ String _person(dynamic p) => '${(p as Map?)?['Name'] ?? '-'}';
     });
   }
   return (slots: slots, failed: failed);
+}
+
+String timetableTemplate(
+    String className, List<Json> periods, List<Json> subjects, List<Json> faculty, List<Json> slots, bool Function(dynamic periodId) isBreak) {
+  String cell(Object? c) => '"${'${c ?? ''}'.replaceAll('"', '""').replaceAll(',', ';')}"';
+  final rows = [
+    '# TIMETABLE TEMPLATE FOR: $className',
+    '# Fill Subject Code and Faculty Code; leave them blank for a free period.',
+    '# Period ID: ${periods.map((p) => '${p['id']}=${p['label']}').join('; ')}',
+    '# Subject codes: ${subjects.map((s) => '${s['code']}=${s['name'] ?? s['subject_name'] ?? ''}').join('; ')}',
+    '# Faculty codes: ${faculty.map((f) => '${f['college_code'] ?? f['faculty_id']}=${f['Name']}').join('; ')}',
+    csvHeaders.join(','),
+  ];
+  for (final day in _days) {
+    for (final p in periods) {
+      final there = slots.where((s) => s['day'] == day && s['period_slot_id'] == p['id']);
+      for (final s in there.isEmpty ? [<String, dynamic>{'session_type': isBreak(p['id']) ? 'break' : 'theory'}] : there) {
+        rows.add([
+          day,
+          p['id'],
+          subjects.where((x) => x['id'] == s['subject_id']).firstOrNull?['code'],
+          faculty.where((x) => x['faculty_id'] == s['faculty_id']).firstOrNull?['college_code'],
+          s['session_type'],
+          s['start_time'],
+          s['end_time'],
+          s['room'],
+          s['notes'],
+          s['is_lab_session'] == true ? 'yes' : 'no',
+          s['lab_pair_slot_id'],
+          s['lab_group'],
+        ].map(cell).join(','));
+      }
+    }
+  }
+  return rows.join('\n');
+}
+
+/// The super admin's "Add Timetable": pick a class, create its timetable if it has none,
+/// add periods one by one, then activate it.
+class AddTimetablePage extends StatefulWidget {
+  const AddTimetablePage({super.key});
+  @override
+  State<AddTimetablePage> createState() => _AddTimetableState();
+}
+
+class _AddTimetableState extends State<AddTimetablePage> {
+  static const _admin = '$_base/admin';
+  Json _options = {};
+  Json? _class, _current;
+
+  @override
+  void initState() {
+    super.initState();
+    _try(context, () async {
+      final o = Map<String, dynamic>.from(await Api.instance.data('$_admin/options') as Map);
+      if (mounted) setState(() => _options = o);
+    });
+  }
+
+  Future<void> _load() async {
+    await _try(context, () async {
+      final r = Map<String, dynamic>.from(await Api.instance.data('$_admin/class/${_class!['id']}') as Map);
+      if (mounted) setState(() => _current = r);
+    });
+  }
+
+  Future<void> _addPeriod() async {
+    final periods = _rows(_options['periods']);
+    // the subjects of the class's department and the shared ones, as on the website
+    final subjects = {
+      for (final s in _rows(_options['subjects']))
+        if (s['department_id'] == _class!['department_id'] || '${s['shared']}' == '1') '${s['code']}  ${s['name']}': s['id']
+    };
+    final staff = {for (final f in _rows(_options['faculty'])) '${f['name']}': f['id']};
+    final times = {for (final p in periods) '${p['label']}  (${p['start_time']} - ${p['end_time']})': p['id']};
+    final saved = await FormPage.open(
+      context,
+      FormPage(
+        title: 'Add period',
+        initial: const {'day': 'Monday', 'type': 'theory'},
+        fields: [
+          const Field('day', 'Day', kind: FieldKind.choice, options: _days, required: true),
+          Field('period', 'Period', kind: FieldKind.choice, options: times.keys.toList(), required: true),
+          Field('subject', 'Subject', kind: FieldKind.choice, options: subjects.keys.toList(), required: true),
+          Field('faculty', 'Faculty', kind: FieldKind.choice, options: staff.keys.toList(), required: true),
+          const Field('room', 'Room'),
+          const Field('type', 'Type', kind: FieldKind.choice, options: ['theory', 'lab']),
+        ],
+        onSave: (v, _) => Api.instance.post('$_admin/periods', data: {
+          'class_id': _class!['id'],
+          'day': v['day'],
+          'period_slot_id': times[v['period']],
+          'subject_id': subjects[v['subject']],
+          'faculty_id': staff[v['faculty']],
+          'room': v['room']!.isEmpty ? null : v['room'],
+          'session_type': v['type'],
+          'is_lab_session': v['type'] == 'lab',
+        }),
+      ),
+    );
+    if (saved) await _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final classes = _rows(_options['classes']);
+    final master = _current?['master'] as Map?;
+    final filled = _rows(_current?['filled']);
+    final now = DateTime.now();
+    final start = now.month >= 6 ? now.year : now.year - 1;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Add Timetable')),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        // periods for many classes at once, from a CSV
+        BulkButtons('timetable', onDone: () {
+          if (_class != null) _load();
+        }),
+        const SizedBox(height: 12),
+        DropdownButtonFormField<int>(
+          isExpanded: true,
+          decoration: const InputDecoration(labelText: 'Class'),
+          items: [for (final c in classes) DropdownMenuItem(value: c['id'] as int, child: Text('${c['department']} - ${c['name']}'))],
+          onChanged: (id) {
+            setState(() {
+              _class = classes.firstWhere((c) => c['id'] == id);
+              _current = null;
+            });
+            _load();
+          },
+        ),
+        const SizedBox(height: 16),
+        if (_current != null && master == null) ...[
+          const Text('This class has no timetable yet.'),
+          const SizedBox(height: 8),
+          FilledButton(
+              onPressed: () async {
+                if (await _try(context, () => Api.instance.post('$_admin/class/${_class!['id']}', data: {'academic_year': '$start-${start + 1}'}),
+                    'Timetable created')) {
+                  await _load();
+                }
+              },
+              child: Text('Create timetable for $start-${start + 1}')),
+        ],
+        if (master != null) ...[
+          Text('${master['academic_year']}, semester ${master['semester']}  •  ${master['status']}  •  ${filled.length} periods'),
+          const SizedBox(height: 8),
+          for (final d in _days)
+            if (filled.any((x) => x['day'] == d))
+              Text('$d: periods ${(filled.where((x) => x['day'] == d).map((x) => x['period'] as int).toList()..sort()).join(', ')}'),
+          const SizedBox(height: 12),
+          FilledButton.icon(onPressed: _addPeriod, icon: const Icon(Icons.add), label: const Text('Add period')),
+          if (master['status'] != 'active' && filled.isNotEmpty)
+            OutlinedButton(
+                onPressed: () async {
+                  if (await _try(context, () => Api.instance.patch('$_base/${master['id']}/activate'), 'Timetable activated')) await _load();
+                },
+                child: const Text('Activate')),
+        ],
+      ]),
+    );
+  }
 }
 
 class TimetableMastersPage extends ConsumerWidget {
@@ -451,23 +612,11 @@ class _SlotsState extends State<_Slots> {
     if (done) await _load();
   }
 
-  void _template() {
-    final rows = [
-      '# Period ID: ${_periods.map((p) => '${p['id']}=${p['label']}').join('; ')}',
-      '# Subject codes: ${_subjects.map((s) => s['code']).join('; ')}',
-      '# Faculty codes: ${_faculty.map((f) => '${f['college_code'] ?? f['faculty_id']}=${f['Name']}').join('; ')}',
-      csvHeaders.join(','),
-      for (final s in _slots)
-        [
-          s['day'], s['period_slot_id'],
-          _subjects.where((x) => x['id'] == s['subject_id']).firstOrNull?['code'] ?? '',
-          _faculty.where((x) => x['faculty_id'] == s['faculty_id']).firstOrNull?['college_code'] ?? '',
-          s['session_type'] ?? '', s['start_time'] ?? '', s['end_time'] ?? '', s['room'] ?? '', s['notes'] ?? '',
-          s['is_lab_session'] == true ? 'yes' : 'no', s['lab_pair_slot_id'] ?? '', s['lab_group'] ?? '',
-        ].map((c) => '"${'$c'.replaceAll('"', '""').replaceAll(',', ';')}"').join(','),
-    ];
-    openText(context, 'timetable-${widget.id}.csv', rows.join('\n'));
-  }
+  /// Every day and period of the week, filled in where a lesson exists, as on the website.
+  void _template() => openText(
+      context,
+      'timetable-${widget.className}-template.csv'.replaceAll(RegExp(r'[^A-Za-z0-9._-]+'), '-'),
+      timetableTemplate(widget.className, _periods, _subjects, _faculty, _slots, _isBreak));
 
   Widget _day(String day) => ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
         if (_subjects.isEmpty)
@@ -517,13 +666,10 @@ class _SlotsState extends State<_Slots> {
                 PopupMenuButton<String>(
                   onSelected: (v) => switch (v) {
                     'breaks' => _breakSetup(),
-                    'upload' => _upload(),
-                    _ => Future(_template),
+                    _ => null,
                   },
                   itemBuilder: (_) => const [
                     PopupMenuItem(value: 'breaks', child: Text('Break periods')),
-                    PopupMenuItem(value: 'upload', child: Text('Bulk upload CSV')),
-                    PopupMenuItem(value: 'template', child: Text('Download CSV')),
                   ],
                 ),
             ],
@@ -533,7 +679,16 @@ class _SlotsState extends State<_Slots> {
               ? const Center(child: CircularProgressIndicator())
               : _error != null
                   ? EmptyState(icon: Icons.error_outline, title: _error!)
-                  : TabBarView(children: [for (final d in _days) _day(d)]),
+                  : Column(children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                        child: Wrap(spacing: 8, children: [
+                          OutlinedButton.icon(icon: const Icon(Icons.download_outlined, size: 18), label: const Text('Download template'), onPressed: _template),
+                          OutlinedButton.icon(icon: const Icon(Icons.upload_file, size: 18), label: const Text('Bulk upload'), onPressed: _upload),
+                        ]),
+                      ),
+                      Expanded(child: TabBarView(children: [for (final d in _days) _day(d)])),
+                    ]),
         ),
       );
 }

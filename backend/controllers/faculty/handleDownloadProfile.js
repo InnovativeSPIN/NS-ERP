@@ -46,25 +46,25 @@ export const handleDownloadProfile = async (req, res) => {
                         new Paragraph({
                             children: [
                                 label("Name of the Faculty: "),
-                                new TextRun(facultyData.name),
+                                new TextRun(String(facultyData.name ?? '')),
                             ],
                         }),
                         new Paragraph({
                             children: [
                                 label("Designation: "),
-                                new TextRun(facultyData.designation),
+                                new TextRun(String(facultyData.designation ?? '')),
                             ],
                         }),
                         new Paragraph({
                             children: [
                                 label("Department: "),
-                                new TextRun(facultyData.department),
+                                new TextRun(String(facultyData.department ?? '')),
                             ],
                         }),
                         new Paragraph({
                             children: [
                                 label("Employee ID: "),
-                                new TextRun(facultyData.employeeId),
+                                new TextRun(String(facultyData.employeeId ?? '')),
                             ],
                         }),
 
@@ -89,7 +89,7 @@ export const handleDownloadProfile = async (req, res) => {
                                             eq.year,
                                             eq.percentage,
                                         ].map(val =>
-                                            new TableCell({ children: [new Paragraph(val)] })
+                                            new TableCell({ children: [new Paragraph(String(val ?? ''))] })
                                         ),
                                     })
                                 ) : []),

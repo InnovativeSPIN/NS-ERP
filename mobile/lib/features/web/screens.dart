@@ -2,6 +2,8 @@
 library;
 
 import 'admin_tools.dart';
+import '../faculty/leave_page.dart' show ApprovedLeavesPage;
+import '../hod/approvals_page.dart';
 import '../staff/first_hour.dart';
 import '../staff/attendance_tools.dart' hide Json;
 import 'package:flutter/material.dart';
@@ -38,6 +40,10 @@ const _facultyFields = [
   In('staff_type', 'Staff type', options: ['teaching', 'non_teaching']),
 ];
 
+const _facultySample =
+    'Name,faculty_college_code,email,department_id,department,designation,AICTE_ID,Anna_University_ID,phone_number,gender,date_of_birth,date_of_joining,blood_group,aadhar_number,pan_number,perm_address,curr_address,linkedin_url,password\n'
+    'John Doe,CS001,john.doe@example.com,1,Computer Science,Assistant Professor,,123,456,9876543210,Male,1980-01-01,2010-06-01,O+,123456789012,ABCDE1234F,123 Main St,456 College Rd,,\n';
+
 Widget faculty({bool edit = false, bool upload = false, bool delete = true}) => ResourcePage(Res(
       'Faculty',
       '/faculty',
@@ -51,6 +57,7 @@ Widget faculty({bool edit = false, bool upload = false, bool delete = true}) => 
       edit: edit ? _facultyFields : const [],
       deletePath: edit && delete ? '/faculty/{faculty_id}' : null,
       bulk: null,
+      sample: upload ? ('faculty_upload_sample.csv', _facultySample) : null,
       top: [if (upload) const Act('Upload faculty file', '/faculty/upload', method: 'POST', inputs: [In('file', 'File', kind: _file, required: true)])],
       actions: [
         if (edit) ...const [
@@ -270,6 +277,63 @@ const _subjectFields = [
   In('description', 'Description', kind: _area),
 ];
 
+const _subjectSample = 'code,name,department,credits,type,is_elective,is_laboratory,status\n'
+    'CS101,Programming Fundamentals,CSE,4,Theory,false,false,active\n'
+    'CS201,Database Management,CSE,4,Practical,false,true,active\n'
+    'LIB,Library Services,CSE,0,Seminar,false,false,active\n';
+
+/// Rows of the website's subjects CSV, and one line for each row that cannot be sent.
+({List<Json> rows, List<String> errors}) parseSubjectCsv(String csv, List<Json> departments) {
+  final lines = [for (final l in csv.replaceFirst('\uFEFF', '').split(RegExp(r'\r?\n'))) if (l.trim().isNotEmpty) l];
+  List<String> cells(String l) => [for (final c in l.split(',')) c.trim()];
+  final head = lines.isEmpty ? <String>[] : [for (final h in cells(lines.first)) h.toLowerCase()];
+  if (lines.length < 2 || !head.contains('name') || !head.contains('code') || !(head.contains('department') || head.contains('department_id'))) {
+    return (rows: const [], errors: ['The file needs "code", "name" and "department" columns and at least one subject']);
+  }
+  final rows = <Json>[], errors = <String>[];
+  for (var i = 1; i < lines.length; i++) {
+    final values = cells(lines[i]);
+    final row = <String, dynamic>{
+      for (var k = 0; k < head.length && k < values.length; k++)
+        if (values[k].isNotEmpty) head[k]: values[k],
+    };
+    for (final k in ['is_elective', 'is_laboratory']) {
+      if (row[k] != null) row[k] = ['true', '1'].contains('${row[k]}'.toLowerCase());
+    }
+    final dept = row.remove('department') as String?;
+    if (dept != null) {
+      final found = departments
+          .where((d) => [d['full_name'], d['short_name']].any((n) => '$n'.toLowerCase() == dept.toLowerCase()))
+          .firstOrNull;
+      if (found == null) {
+        errors.add('Row ${i + 1}: department "$dept" not found');
+        continue;
+      }
+      row['department_id'] = found['id'];
+    }
+    final name = '${row['name'] ?? ''}'.toLowerCase();
+    row['code'] ??= name.contains('library') ? 'LIB' : name.contains('sports') ? 'SPT' : name.contains('placement') ? 'PLC' : null;
+    if (row['code'] == null) {
+      errors.add('Row ${i + 1}: subject code is required');
+      continue;
+    }
+    rows.add(row);
+  }
+  return (rows: rows, errors: errors);
+}
+
+Future<String> _uploadSubjects(String csv) async {
+  final parsed = parseSubjectCsv(csv, asRows(await Api.instance.data('/departments')));
+  // like the website, nothing is sent while any row is wrong
+  if (parsed.errors.isNotEmpty) return 'Nothing was uploaded:\n${parsed.errors.join('\n')}';
+  final r = await Api.instance.post('/admin/subjects/bulk', data: {'subjects': parsed.rows});
+  final failed = (dig(r, 'data.failed') as List? ?? []);
+  return [
+    '${(dig(r, 'data.successful') as List? ?? []).length} subjects added',
+    for (final e in failed) e is Map ? 'Row ${e['row']}: ${e['error']}' : '$e',
+  ].join('\n');
+}
+
 const subjects = ResourcePage(Res(
   'Subjects',
   '/admin/subjects',
@@ -279,6 +343,8 @@ const subjects = ResourcePage(Res(
   add: _subjectFields,
   edit: _subjectFields,
   deletePath: '/admin/subjects/{id}',
+  sample: ('subjects_template.csv', _subjectSample),
+  upload: _uploadSubjects,
 ));
 
 // ---------------- records and communication ----------------
@@ -298,6 +364,9 @@ const _announcementFields = [
   In('type', 'Type', options: ['general', 'academic', 'exam', 'event', 'urgent']),
   In('priority', 'Priority', options: ['low', 'medium', 'high']),
   In('targetRole', 'Send to', options: ['all', 'student', 'faculty', 'department-admin'], multi: true, required: true),
+  In('year', 'Year (students only)', options: ['1', '2', '3', '4']),
+  In('semester', 'Semester (students only)', options: ['1', '2', '3', '4', '5', '6', '7', '8']),
+  In('files', 'Attachment (PDF or image)', kind: FieldKind.file),
 ];
 
 Widget announcements({bool post = true, bool all = false}) => ResourcePage(Res(
@@ -351,13 +420,18 @@ class _HourLimitsButton extends StatelessWidget {
       );
 }
 
+const _downloadTemplate = Act('Download', '/course-templates/{key}', method: 'GET', file: true, confirm: false);
+
 const courseTemplates = ResourcePage(Res(
   'Course Plan Templates',
   '/course-templates',
   line: '{label}',
   sub: 'Uploaded {updatedAt}',
-  actions: [Act('Upload new file', '/course-templates/{key}', inputs: [In('file', 'Word or PDF file', kind: _file, required: true)])],
+  actions: [_downloadTemplate, Act('Upload new file', '/course-templates/{key}', inputs: [In('file', 'Word or PDF file', kind: _file, required: true)])],
 ));
+
+const staffCourseTemplates =
+    ResourcePage(Res('Course Plan Templates', '/course-templates', line: '{label}', sub: 'Uploaded {updatedAt}', actions: [_downloadTemplate]));
 
 // ---------------- system ----------------
 
@@ -491,6 +565,7 @@ final superMenu = <(String, List<Entry>)>[
     _e(Icons.meeting_room_outlined, 'Classes', classes(edit: true)),
     _e(Icons.menu_book_outlined, 'Subjects', subjects),
     _e(Icons.calendar_view_week_outlined, 'Class Timetables', const TimetableMastersPage()),
+    _e(Icons.edit_calendar_outlined, 'Add Timetable', const AddTimetablePage()),
     _e(Icons.upgrade, 'Promotion', promotionGroups(superAdmin: true)),
     _e(Icons.keyboard_double_arrow_up, 'Promote All', const PromoteAllPage()),
     _e(Icons.history, 'Promotion History', promotionHistory()),
@@ -526,8 +601,6 @@ List<(String, List<Entry>)> principalMenu({required bool edit}) => [
         _e(Icons.search, 'Search', globalSearch),
         _e(Icons.badge_outlined, 'Faculty Directory', principalFaculty()),
         _e(Icons.groups_outlined, 'Student Directory', principalStudents()),
-    _e(Icons.list_alt_outlined, 'Nominal Roll', nominalRoll()),
-    _e(Icons.grading_outlined, 'IA1 / IA2 Results', iaResults),
         _e(Icons.list_alt_outlined, 'Nominal Roll', nominalRoll()),
         _e(Icons.engineering_outlined, 'Support Staff', supportStaff()),
         _e(Icons.event_outlined, 'Planner', planner(edit: edit)),
@@ -542,9 +615,11 @@ List<(String, List<Entry>)> principalMenu({required bool edit}) => [
         _e(Icons.insights_outlined, 'Academic Performance', academicPerformance),
         _e(Icons.school_outlined, 'Semester Results', semesterResults),
         _e(Icons.show_chart, 'Academic Data', charts),
+        _e(Icons.calendar_view_week_outlined, 'Class Timetables', const ClassTimetableView()),
       ]),
       ('Office', [
         _e(Icons.bar_chart_outlined, 'Reports', reports),
+        _e(Icons.event_available_outlined, 'Staff Leave Approvals', const PrincipalApprovalsPage()),
         _e(Icons.task_alt, 'Pending Approvals', pendingApprovals),
         _e(Icons.history, 'Recent Activity', activities),
         _e(Icons.inventory_2_outlined, 'Past Records', pastRecords),
@@ -652,6 +727,7 @@ final myRecords = <(String, List<Entry>)>[
       In('organizer', 'Organizer'),
       In('event_date', 'Date', kind: _date),
       In('url', 'Link'),
+      In('document', 'Document (PDF or image)', kind: FieldKind.file),
     ]),
     _record(Icons.science_outlined, 'Research', '/faculty/research', '{title}', '{category} • {publisher_organizer} • {publication_date}', const [
       In('category', 'Category', options: ['Conference', 'Journal', 'Patent', 'Book Chapter'], required: true),
@@ -664,6 +740,14 @@ final myRecords = <(String, List<Entry>)>[
       In('issn_isbn', 'ISSN / ISBN'),
       In('volume_issue', 'Volume / issue'),
       In('pages', 'Pages'),
+      In('type', 'Publication type'),
+      In('status', 'Publication status'),
+      In('research_type', 'Research type'),
+      In('impact_factor', 'Impact factor'),
+      In('citations', 'Citations', number: true),
+      In('indexed_in', 'Indexed in (SCI / SCOPUS / WoS)'),
+      In('url', 'Link'),
+      In('document', 'Document (PDF or image)', kind: FieldKind.file),
     ]),
   ]),
 ];
@@ -685,6 +769,7 @@ const subjectClassMappings = ResourcePage(Res(
   edit: [In('is_core', 'Core subject', options: ['true', 'false']), In('status', 'Status', options: ['active', 'inactive'])],
   editPath: '$_mapPath/{id}',
   deletePath: '$_mapPath/{id}',
+  bulk: 'subject-allocations',
 ));
 
 const approvedPlans = DataPage('Approved Lesson Plans', '/department-admin/academics/course-plans/history');
@@ -739,6 +824,132 @@ class StaffTimetablePage extends StatelessWidget {
             ]);
           },
         ),
+      );
+}
+
+/// The website's read-only timetable view: pick a class or a teacher, see the week.
+class ClassTimetableView extends StatelessWidget {
+  const ClassTimetableView({super.key});
+
+  Widget _list(String path, String Function(Json) name, Widget Function(Json) open) => FutureBuilder<dynamic>(
+        future: Api.instance.data(path, query: const {'limit': 2000}),
+        builder: (context, snap) {
+          if (snap.hasError) return Center(child: Text('${snap.error}'));
+          if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+          return ListView(children: [
+            for (final row in asRows(snap.data))
+              ListTile(
+                title: Text(name(row)),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => open(row))),
+              ),
+          ]);
+        },
+      );
+
+  @override
+  Widget build(BuildContext context) => DefaultTabController(
+        length: 2,
+        child: Scaffold(
+          appBar: AppBar(title: const Text('Timetables'), bottom: const TabBar(tabs: [Tab(text: 'Class'), Tab(text: 'Faculty')])),
+          body: TabBarView(children: [
+            _list('/classes', (c) => '${c['name']} ${c['section'] ?? ''}'.trim(),
+                (c) => _ClassWeek('/timetable-display/class/${c['id']}', '${c['name']}')),
+            _list('/faculty', (f) => '${f['Name']}',
+                (f) => _ClassWeek('/timetable-display/faculty/${f['faculty_id']}', '${f['Name']}')),
+          ]),
+        ),
+      );
+}
+
+
+class _ClassWeek extends StatelessWidget {
+  final String path, name;
+  const _ClassWeek(this.path, this.name);
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: Text(name)),
+        body: FutureBuilder<dynamic>(
+          future: Api.instance.get(path),
+          builder: (context, snap) {
+            if (snap.hasError) return Center(child: Text('${snap.error}'));
+            if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+            final body = snap.data;
+            final data = body is Map ? body['data'] ?? body : body;
+            final slots = asRows(data is Map ? data['slots'] ?? data['timetable'] : data);
+            if (slots.isEmpty) return const Center(child: Text('No timetable published'));
+            final days = {for (final s in slots) '${s['day']}'};
+            return ListView(padding: const EdgeInsets.all(12), children: [
+              for (final day in days)
+                Card(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 0), child: Text(day, style: const TextStyle(fontWeight: FontWeight.w800))),
+                    for (final s in slots.where((s) => '${s['day']}' == day))
+                      ListTile(
+                        dense: true,
+                        leading: Text('${dig(s, 'period.id') ?? ''}'),
+                        title: Text('${dig(s, 'subject.code') ?? ''}  ${dig(s, 'subject.name') ?? ''}'.trim()),
+                        subtitle: Text([dig(s, 'faculty.name'), dig(s, 'class.name'), s['room']].where((v) => '${v ?? ''}'.isNotEmpty).join('  •  ')),
+                      ),
+                  ]),
+                ),
+            ]);
+          },
+        ),
+      );
+}
+
+/// Present and absent counts per student, as the website's "attendance report" download.
+List<Json> attendancePivot(List<Json> entries) {
+  final by = <String, Json>{};
+  for (final e in entries) {
+    final s = (e['student'] ?? e['studentData'] ?? {}) as Map;
+    final name = '${s['firstName'] ?? ''} ${s['lastName'] ?? ''}'.trim();
+    final row = by.putIfAbsent(
+        '${s['id'] ?? '${e['student_id']}-${e['rollNumber']}'}',
+        () => {
+              'registerNumber': s['rollNumber'] ?? s['studentId'] ?? 'N/A',
+              'name': name.isEmpty ? 'N/A' : name,
+              'class': s['department'] ?? dig(e, 'class.name') ?? e['class_name'] ?? 'N/A',
+              'present': 0,
+              'absent': 0,
+            });
+    final present = ['present', 'late', 'od'].contains('${e['status']}'.toLowerCase());
+    row[present ? 'present' : 'absent'] = (row[present ? 'present' : 'absent'] as int) + 1;
+  }
+  return [
+    for (final r in by.values)
+      {...r, 'attendancePercentage': '${((r['present'] as int) * 100 / ((r['present'] as int) + (r['absent'] as int))).toStringAsFixed(1)}%'},
+  ];
+}
+
+class AttendanceReportPage extends StatelessWidget {
+  const AttendanceReportPage({super.key});
+
+  Future<void> _make(BuildContext context) async {
+    final now = DateTime.now();
+    String day(DateTime d) => d.toIso8601String().split('T').first;
+    List<Json>? rows;
+    final ok = await askAndSend(context, 'Attendance report', const [
+      In('startDate', 'From', kind: FieldKind.date, required: true),
+      In('endDate', 'To', kind: FieldKind.date, required: true),
+      In('class', 'Class (all if empty)', from: '/classes', show: '{name}', number: true),
+    ], (b) async {
+      final body = await Api.instance.get('/attendance', query: {...b, 'limit': 10000});
+      rows = attendancePivot(asRows(dig(body, 'data')));
+    }, initial: {'startDate': day(now.subtract(const Duration(days: 30))), 'endDate': day(now)});
+    if (!ok || !context.mounted) return;
+    if (rows!.isEmpty) return showSnack(context, 'No attendance in those dates', error: true);
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => DataPage.value('Attendance report', rows)));
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('Attendance Report')),
+        body: Center(
+            child: FilledButton.icon(
+                onPressed: () => _make(context), icon: const Icon(Icons.summarize_outlined), label: const Text('Choose dates and make report'))),
       );
 }
 
@@ -848,7 +1059,10 @@ List<(String, List<Entry>)> teachingExtras({required bool hod}) => [
     _e(Icons.swap_calls, 'Ask a Colleague to Take My Hour', const _AskCover()),
   ]),
   ('Teaching', [
+    if (!hod) _e(Icons.campaign_outlined, 'Post Circulars', announcements()),
     _e(Icons.work_history_outlined, 'Workload', workload),
+    _e(Icons.description_outlined, 'Course Plan Templates', staffCourseTemplates),
+    if (hod) _e(Icons.summarize_outlined, 'Attendance Report Download', const AttendanceReportPage()),
     if (hod) _e(Icons.alarm_on_outlined, 'First Hour & Hours Today', const FirstHourPage()),
     if (hod) _e(Icons.quiz_outlined, 'Internal Exams', internalExamsPage()),
     _e(Icons.event_available_outlined, 'Internal Exam Attendance', examDayPage()),
@@ -871,11 +1085,14 @@ final hodExtras = <(String, List<Entry>)>[
   ('Department', [
     _e(Icons.groups_outlined, 'Student Directory', principalStudents()),
     _e(Icons.badge_outlined, 'Faculty Directory', principalFaculty()),
+    _e(Icons.list_alt_outlined, 'Nominal Roll', nominalRoll()),
+    _e(Icons.grading_outlined, 'IA1 / IA2 Results', iaResults),
     _e(Icons.people_alt_outlined, 'Coordinators', coordinators),
     _e(Icons.link, 'Subjects of Each Class', subjectClassMappings),
     _e(Icons.menu_book_outlined, 'Department Subjects', const DataPage('Department Subjects', '/department-admin/subjects')),
     _e(Icons.calendar_view_week_outlined, 'Staff Timetable', const StaffTimetablePage()),
     _e(Icons.notifications_outlined, 'Department Notifications', const DataPage('Department Notifications', '/department-admin/academics/notifications')),
+    _e(Icons.event_available_outlined, 'Approved Leaves', const ApprovedLeavesPage()),
     _e(Icons.history_edu_outlined, 'Approved Lesson Plans', approvedPlans),
     _e(Icons.monitor_heart_outlined, 'Attendance Monitor', dailyMonitor),
     _e(Icons.table_chart_outlined, 'Department Attendance', attendanceOverview),

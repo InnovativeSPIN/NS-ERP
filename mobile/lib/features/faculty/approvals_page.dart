@@ -161,6 +161,22 @@ Widget studentLeaveQueue(FutureProvider<List<Map<String, dynamic>>> provider, St
       );
     });
 
+/// Everything the student filled in, as the website shows it before approving.
+List<String> portfolioDetails(Map r) {
+  const labels = {
+    'description': 'Description', 'issuer': 'Issued by', 'category': 'Category', 'organizer': 'Organiser',
+    'eventType': 'Type', 'role': 'Role', 'level': 'Level', 'achievement': 'Achievement', 'achievements': 'Achievements',
+    'techStack': 'Tech stack', 'skills': 'Skills', 'status': 'Status', 'credentialId': 'Credential ID',
+    'credentialUrl': 'Credential link', 'repoUrl': 'Source code', 'demoUrl': 'Live demo', 'issueDate': 'Issued',
+    'expiryDate': 'Expires', 'startDate': 'Started', 'endDate': 'Ended', 'joinedDate': 'Joined', 'eventDate': 'Date',
+  };
+  return [
+    for (final e in labels.entries)
+      if ('${r[e.key] ?? ''}'.trim().isNotEmpty && '${r[e.key]}' != '[]')
+        '${e.value}: ${r[e.key] is List ? (r[e.key] as List).join(', ') : e.key.endsWith('Date') ? '${r[e.key]}'.split('T').first : r[e.key]}',
+  ];
+}
+
 /// Student leave and portfolio entries waiting for the class in-charge.
 class ClassInchargePage extends StatelessWidget {
   const ClassInchargePage({super.key});
@@ -175,7 +191,7 @@ class ClassInchargePage extends StatelessWidget {
 
         return _Request(
           title: '${r[titleKey] ?? 'Entry'}',
-          lines: [_student(r), '${r['description'] ?? r['issuer'] ?? r['category'] ?? r['organizer'] ?? ''}'],
+          lines: [_student(r), ...portfolioDetails(r)],
           document: '${r['documentUrl'] ?? r['certificateUrl'] ?? ''}',
           onApprove: (m) => decide('approved', m),
           onReject: (m) => decide('rejected', m),

@@ -27,6 +27,7 @@ class FacultyMorePage extends ConsumerWidget {
         // The server does not give the Vice Principal the announcements list
         if (!user.isReadOnlyPrincipal) (Icons.campaign_outlined, 'Announcements', '/account/announcements', 0),
         if (user.isPrincipal) (Icons.event_outlined, 'Calendar', '/account/calendar', 0),
+        if (user.isPrincipal) (Icons.person_outline, 'My Profile', '/account/profile', 0),
         (Icons.lock_outline, 'Change Password', '/account/change-password', 0),
       ] else ...[
         (Icons.person_outline, 'My Profile', '/faculty/profile', 0),
@@ -76,6 +77,8 @@ class FacultyMorePage extends ConsumerWidget {
         BoxGrid([for (final (icon, label, path, badge) in items) (icon, label, badge, () => context.push(path))]),
         // the rest of this login's website sidebar
         if (user.isPrincipal) MenuList(principalMenu(edit: !user.isReadOnlyPrincipal)),
+        // the website's Principal profile page keeps the same records as a teacher's
+        if (user.isPrincipal && !user.isReadOnlyPrincipal) MenuList(myRecords),
         if (user.isAcademic) MenuList(academicMenu),
         if (user.isFaculty || user.isHod) MenuList(myRecords),
         if (user.isHod) MenuList(hodExtras),

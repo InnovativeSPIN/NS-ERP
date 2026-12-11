@@ -3,16 +3,13 @@
 library;
 
 import 'dart:convert';
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:open_filex/open_filex.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'package:path_provider/path_provider.dart';
 
 import 'api.dart';
 import 'form_page.dart';
@@ -48,8 +45,11 @@ class Act {
   final Map<String, dynamic> body;
   final bool confirm;
   final bool Function(Json row)? when;
+
+  /// The reply is a file to save (a Word or Excel document).
+  final bool file;
   const Act(this.label, this.path,
-      {this.method = 'PUT', this.inputs = const [], this.body = const {}, this.confirm = true, this.when});
+      {this.method = 'PUT', this.inputs = const [], this.body = const {}, this.confirm = true, this.when, this.file = false});
 }
 
 class Res {
@@ -80,6 +80,12 @@ class Res {
   /// Entity name of the website's bulk CSV upload (/bulk/:entity).
   final String? bulk;
 
+  /// The website's ready-made CSV template, for uploads the server has none for: (file name, text).
+  final (String, String)? sample;
+
+  /// A bulk upload that reads the CSV in the app; returns what to tell the user.
+  final Future<String> Function(String csv)? upload;
+
   /// Tapping a row opens this instead of the details page.
   final Widget Function(Json row)? open;
 
@@ -101,6 +107,8 @@ class Res {
       this.actions = const [],
       this.top = const [],
       this.bulk,
+      this.sample,
+      this.upload,
       this.open});
 }
 
@@ -174,6 +182,14 @@ Future<void> showPasswords(BuildContext context, dynamic reply) async {
           walk(e.value);
         }
       }
+    } else if (v is List) {
+      for (final e in v) {
+        if (e is Map && e['password'] is String) {
+          found.add('${e['email'] ?? e['name'] ?? e['faculty_college_code'] ?? e['studentId'] ?? ''}: ${e['password']}');
+        } else {
+          walk(e);
+        }
+      }
     }
   }
 
@@ -183,8 +199,14 @@ Future<void> showPasswords(BuildContext context, dynamic reply) async {
     context: context,
     builder: (c) => AlertDialog(
       title: const Text('Note this down'),
-      content: SelectableText(found.join('\n')),
-      actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('Done'))],
+      content: SingleChildScrollView(child: SelectableText(found.join('\n'))),
+      actions: [
+        TextButton(
+            onPressed: () => openText(context, 'new-account-passwords.csv',
+                ['Account,Password', for (final l in found) l.split(': ').map((c) => '"${c.replaceAll('"', '""')}"').join(',')].join('\r\n')),
+            child: const Text('Save as CSV')),
+        TextButton(onPressed: () => Navigator.pop(c), child: const Text('Done')),
+      ],
     ),
   );
 }
@@ -197,17 +219,110 @@ Future<dynamic> send(String method, String path, [Object? data]) => switch (meth
       _ => Api.instance.put(path, data: data),
     };
 
-/// Writes [content] to a temporary file and opens it with whatever app handles it.
-Future<void> openText(BuildContext context, String name, String content) async {
+/// The phone's "Save to" box, so a download ends up where the user can find it again.
+Future<void> saveFileAs(BuildContext context, String name, Uint8List bytes) async {
   try {
-    final file = File('${(await getTemporaryDirectory()).path}/$name');
-    await file.writeAsString(content);
-    final r = await OpenFilex.open(file.path);
-    if (r.type != ResultType.done && context.mounted) showSnack(context, 'Saved, but no app can open $name', error: true);
+    if (await FilePicker.saveFile(fileName: name, bytes: bytes) != null && context.mounted) showSnack(context, 'Saved $name');
   } catch (e) {
-    if (context.mounted) showSnack(context, '$e', error: true);
+    if (context.mounted) showSnack(context, 'Could not save $name', error: true);
   }
 }
+
+Future<void> openText(BuildContext context, String name, String content) =>
+    saveFileAs(context, name, utf8.encode(content));
+
+/// Everything on a report screen as one CSV: its figures first, then one table per list.
+String csvOfData(dynamic data) {
+  final parts = <String>[];
+  void walk(dynamic v, String title) {
+    if (v is List) {
+      if (v.isEmpty) return;
+      final table = toCsv(asRows(v)).replaceFirst('\uFEFF', '');
+      parts.add(title.isEmpty ? table : '"$title"\r\n$table');
+    } else if (v is Map) {
+      final figures = <Json>[
+        for (final e in v.entries)
+          if (e.value is! Map && e.value is! List && !_hidden('${e.key}')) {'item': humanize('${e.key}'), 'value': e.value}
+      ];
+      if (figures.isNotEmpty) walk(figures, title);
+      for (final e in v.entries) {
+        if (e.value is Map || e.value is List) walk(e.value, title.isEmpty ? humanize('${e.key}') : '$title - ${humanize('${e.key}')}');
+      }
+    }
+  }
+
+  walk(data, '');
+  return parts.isEmpty ? '' : '\uFEFF${parts.join('\r\n\r\n')}';
+}
+
+/// The website's bulk upload for one kind of record (/bulk/:entity).
+Future<void> bulkUpload(BuildContext context, String entity, [Future<String> Function(String csv)? own]) async {
+  final picked = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['csv']);
+  if (picked.isEmpty) return;
+  try {
+    final csv = utf8.decode(await picked.first.readAsBytes(), allowMalformed: true);
+    if (own != null) {
+      final said = await own(csv);
+      if (context.mounted) await _tell(context, said);
+      return;
+    }
+    final r = await Api.instance.post('/bulk/$entity', data: {'csv': csv});
+    if (!context.mounted) return;
+    await showPasswords(context, r);
+    if (!context.mounted) return;
+    final errors = [for (final e in (dig(r, 'errors') as List? ?? [])) e is Map ? 'Row ${e['row']}: ${e['error'] ?? e['message']}' : '$e'];
+    final skipped = (dig(r, 'skipped') as List? ?? []).length;
+    await _tell(context, [
+      '${dig(r, 'created') ?? 0} added',
+      if ((dig(r, 'updated') ?? 0) != 0) '${dig(r, 'updated')} updated',
+      if (skipped > 0) '$skipped left as they were',
+      if (errors.isNotEmpty) '${errors.length} not saved:\n${errors.join('\n')}',
+    ].join('\n'));
+  } on ApiException catch (e) {
+    if (context.mounted) showSnack(context, e.message, error: true);
+  } on FormatException catch (e) {
+    if (context.mounted) showSnack(context, e.message, error: true);
+  }
+}
+
+Future<void> _tell(BuildContext context, String text) => showDialog<void>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Upload result'),
+        content: SingleChildScrollView(child: SelectableText(text)),
+        actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('OK'))],
+      ),
+    );
+
+Future<void> bulkTemplate(BuildContext context, String entity) async {
+  try {
+    final r = await Api.instance.dio.get<String>('/bulk/$entity/template', options: Options(responseType: ResponseType.plain));
+    if (context.mounted) await openText(context, '$entity-template.csv', r.data ?? '');
+  } on DioException {
+    if (context.mounted) showSnack(context, 'Could not download the template', error: true);
+  }
+}
+
+/// The website's "Template" and "Bulk upload" buttons, for screens that are not a [ResourcePage].
+class BulkButtons extends StatelessWidget {
+  final String entity;
+  final VoidCallback? onDone;
+  const BulkButtons(this.entity, {super.key, this.onDone});
+
+  @override
+  Widget build(BuildContext context) => Wrap(spacing: 8, children: [
+        OutlinedButton.icon(
+            icon: const Icon(Icons.download_outlined, size: 18), label: const Text('Template'), onPressed: () => bulkTemplate(context, entity)),
+        OutlinedButton.icon(
+            icon: const Icon(Icons.upload_file, size: 18),
+            label: const Text('Bulk upload'),
+            onPressed: () async {
+              await bulkUpload(context, entity);
+              onDone?.call();
+            }),
+      ]);
+}
+
 
 String toCsv(List<Json> rows) {
   final keys = <String>{for (final r in rows) ...r.keys.where((k) => !_hidden(k))}.toList();
@@ -351,6 +466,12 @@ class _ResourceState extends State<ResourcePage> {
         ? await Api.instance.dio.request<dynamic>(path, data: FormData.fromMap({...a.body, ...body}), options: Options(method: a.method)).then((r) => r.data)
         : await send(a.method, path, {...a.body, ...body});
     try {
+      if (a.file) {
+        final r = await Api.instance.dio.get<List<int>>(path, options: Options(responseType: ResponseType.bytes));
+        final name = RegExp(r'filename="?([^";]+)').firstMatch(r.headers.value('content-disposition') ?? '')?[1];
+        if (mounted) await saveFileAs(context, name ?? '${row['label'] ?? 'download'}.doc', Uint8List.fromList(r.data!));
+        return;
+      }
       if (a.inputs.isNotEmpty) {
         if (!await askAndSend(context, a.label, a.inputs, go, initial: row)) return;
       } else {
@@ -372,8 +493,14 @@ class _ResourceState extends State<ResourcePage> {
     } on ApiException catch (e) {
       _say(e.message, error: true);
     } on DioException catch (e) {
-      final d = e.response?.data;
-      _say(d is Map ? '${d['error'] ?? d['message']}' : 'Could not upload', error: true);
+      var d = e.response?.data;
+      // a file download gets its error as bytes
+      if (d is List<int>) {
+        try {
+          d = jsonDecode(utf8.decode(d));
+        } catch (_) {}
+      }
+      _say(d is Map ? '${d['error'] ?? d['message']}' : a.file ? 'Could not download the file' : 'Could not upload', error: true);
     }
   }
 
@@ -400,28 +527,30 @@ class _ResourceState extends State<ResourcePage> {
     }
   }
 
-  Future<void> _bulkUpload() async {
-    final picked = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['csv']);
-    if (picked.isEmpty) return;
-    try {
-      final csv = utf8.decode(await File(picked.first.path!).readAsBytes(), allowMalformed: true);
-      final r = await Api.instance.post('/bulk/${res.bulk}', data: {'csv': csv});
-      if (!mounted) return;
-      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => DataPage.value('Upload result', dig(r, 'data') ?? r)));
-      await _load();
-    } on ApiException catch (e) {
-      _say(e.message, error: true);
-    }
-  }
+  static bool _isFileAct(Act a) => RegExp('upload|template|download', caseSensitive: false).hasMatch(a.label);
 
-  Future<void> _template() async {
-    try {
-      final r = await Api.instance.dio.get<String>('/bulk/${res.bulk}/template', options: Options(responseType: ResponseType.plain));
-      if (mounted) await openText(context, '${res.bulk}-template.csv', r.data ?? '');
-    } on DioException {
-      _say('Could not download the template', error: true);
-    }
-  }
+  Widget _fileButton(IconData icon, String label, VoidCallback onPressed) =>
+      OutlinedButton.icon(icon: Icon(icon, size: 18), label: Text(label), onPressed: onPressed);
+
+  /// Upload and template buttons, as on the website's page.
+  List<Widget> _fileButtons() => [
+        for (final a in res.top.where(_isFileAct))
+          _fileButton(a.label.toLowerCase().contains('upload') ? Icons.upload_file : Icons.download_outlined, a.label, () => _run(a, const {})),
+        if (res.bulk != null) ...[
+          _fileButton(Icons.download_outlined, 'Template', () => bulkTemplate(context, res.bulk!)),
+          _fileButton(Icons.upload_file, 'Bulk upload', () async {
+            await bulkUpload(context, res.bulk!);
+            await _load();
+          }),
+        ],
+        if (res.sample != null) _fileButton(Icons.download_outlined, 'Template', () => openText(context, res.sample!.$1, res.sample!.$2)),
+        if (res.upload != null)
+          _fileButton(Icons.upload_file, 'Bulk upload', () async {
+            await bulkUpload(context, '', res.upload);
+            await _load();
+          }),
+      ];
+
 
   void _openRow(Json row) {
     final page = res.open != null
@@ -458,17 +587,14 @@ class _ResourceState extends State<ResourcePage> {
           onSelected: (v) {
             if (v == 'export') openText(context, '${res.title.replaceAll(' ', '-').toLowerCase()}.csv', toCsv(shown));
             if (v == 'pdf') openPdf(context, res.title, shown);
-            if (v == 'upload') _bulkUpload();
-            if (v == 'template') _template();
             final i = int.tryParse(v);
             if (i != null) _run(res.top[i], const {});
           },
           itemBuilder: (_) => [
-            for (var i = 0; i < res.top.length; i++) PopupMenuItem(value: '$i', child: Text(res.top[i].label)),
+            for (var i = 0; i < res.top.length; i++)
+              if (!_isFileAct(res.top[i])) PopupMenuItem(value: '$i', child: Text(res.top[i].label)),
             if (shown.isNotEmpty) const PopupMenuItem(value: 'export', child: Text('Export CSV')),
             if (shown.isNotEmpty) const PopupMenuItem(value: 'pdf', child: Text('Download PDF')),
-            if (res.bulk != null) const PopupMenuItem(value: 'upload', child: Text('Bulk upload CSV')),
-            if (res.bulk != null) const PopupMenuItem(value: 'template', child: Text('CSV template')),
           ],
         ),
       ]),
@@ -485,6 +611,11 @@ class _ResourceState extends State<ResourcePage> {
                   ? Center(child: FilledButton(onPressed: _choose, child: const Text('Choose what to show')))
                   : const Center(child: CircularProgressIndicator())
               : Column(children: [
+                  if (_fileButtons().isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                      child: Wrap(spacing: 8, children: _fileButtons()),
+                    ),
                   if (rows.length > 6)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
@@ -705,6 +836,11 @@ class _DataState extends State<DataPage> {
         if (widget.params.isNotEmpty) IconButton(tooltip: 'Change selection', icon: const Icon(Icons.tune), onPressed: _choose),
         if (d is Map || (d is List && d.isNotEmpty))
           IconButton(tooltip: 'Download PDF', icon: const Icon(Icons.picture_as_pdf_outlined), onPressed: () => openPdf(context, widget.title, d)),
+        if (d is Map || (d is List && d.isNotEmpty))
+          IconButton(
+              tooltip: 'Download CSV',
+              icon: const Icon(Icons.table_view_outlined),
+              onPressed: () => openText(context, '${widget.title.replaceAll(RegExp(r'[^A-Za-z0-9]+'), '-').toLowerCase()}.csv', csvOfData(d))),
         if (widget.top.isNotEmpty)
           PopupMenuButton<int>(
             onSelected: (i) => _run(widget.top[i]),
@@ -854,10 +990,8 @@ Future<Uint8List> buildPdf(String title, dynamic data) {
 Future<void> openPdf(BuildContext context, String title, dynamic data) async {
   try {
     final name = '${title.replaceAll(RegExp(r'[^A-Za-z0-9]+'), '-').toLowerCase()}.pdf';
-    final file = File('${(await getTemporaryDirectory()).path}/$name');
-    await file.writeAsBytes(await buildPdf(title, data));
-    final r = await OpenFilex.open(file.path);
-    if (r.type != ResultType.done && context.mounted) showSnack(context, 'Saved, but no app can open $name', error: true);
+    final bytes = await buildPdf(title, data);
+    if (context.mounted) await saveFileAs(context, name, bytes);
   } catch (e) {
     if (context.mounted) showSnack(context, 'Could not make the PDF', error: true);
   }

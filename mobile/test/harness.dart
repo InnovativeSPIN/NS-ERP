@@ -157,7 +157,9 @@ class Harness {
     }
     final tile = find.descendant(of: find.byType(ResourcePage), matching: find.byType(ListTile));
     if (tile.evaluate().isEmpty) return false;
-    await tester.tap(tile.first);
+    // a short list has no search box, so pick the row that shows the token
+    final shown = find.ancestor(of: find.textContaining(token), matching: tile);
+    await tester.tap((shown.evaluate().isEmpty ? tile : shown).first);
     await settle();
     return true;
   }

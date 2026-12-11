@@ -26,6 +26,9 @@ final _credits = FutureProvider.autoDispose<List<Json>>(
     (_) async => _rows((await Api.instance.get('$_base/my-subjects') as Map)['grouped']));
 
 /// The website's course file CSV (unit_label or unit_number, topic, ...) as lesson plan topics.
+const courseCsvTemplate = 'sno,unit_label,topic,co_number,btl,delivery_mode,reference_book,periods_required,tentative_date\n'
+    '1,Unit 1,Introduction to the subject,CO1,BT2,PPT,T1,1,2027-01-11\n';
+
 List<Json> parseCourseCsv(String csv) {
   final lines = const LineSplitter().convert(csv).where((l) => l.trim().isNotEmpty).toList();
   if (lines.length < 2) throw const FormatException('The file needs a header and at least one topic');
@@ -85,6 +88,10 @@ Future<void> _courseFile(BuildContext context, Json c, String action) async {
       if (context.mounted) showSnack(context, 'Course plan deleted');
       return;
     }
+    if (action == 'template') {
+      await openText(context, 'Course-Plan-Template.csv', courseCsvTemplate);
+      return;
+    }
     final picked = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['csv']);
     if (picked.isEmpty) return;
     final topics = parseCourseCsv(utf8.decode(await File(picked.first.path!).readAsBytes(), allowMalformed: true));
@@ -129,6 +136,7 @@ class AcademicsPage extends ConsumerWidget {
                               onSelected: (v) => _courseFile(context, c, v),
                               itemBuilder: (_) => const [
                                 PopupMenuItem(value: 'progress', child: Text('Lesson plan progress')),
+                                PopupMenuItem(value: 'template', child: Text('Download CSV template')),
                                 PopupMenuItem(value: 'upload', child: Text('Upload course file (CSV)')),
                                 PopupMenuItem(value: 'delete', child: Text('Delete course plan')),
                               ],

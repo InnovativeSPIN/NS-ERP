@@ -14,7 +14,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../core/api.dart';
 import '../../core/form_page.dart';
-import '../../core/resource.dart' show openPdf;
+import '../../core/resource.dart' show openPdf, BulkButtons;
 import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -477,6 +477,7 @@ class MentorAllocationPage extends ConsumerWidget {
             final free = students.where((s) => s['mentor_id'] == null).length;
             return ListView(padding: _pad, children: [
               Padding(padding: const EdgeInsets.all(8), child: Text('${d['year']}  •  $free of ${students.length} students have no mentor')),
+              BulkButtons('mentorship', onDone: () => ref.invalidate(_mentorship)),
               for (final m in _rows(d['mentors']))
                 Card(
                   child: ListTile(

@@ -89,14 +89,28 @@ class _TimetablePageState extends ConsumerState<TimetablePage> {
               ),
             ),
             Expanded(
-              child: today.isEmpty
-                  ? const Center(child: Text('No classes', style: TextStyle(color: AppColors.muted)))
-                  : ListView.separated(
-                      padding: const EdgeInsets.all(16),
-                      itemCount: today.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 10),
-                      itemBuilder: (_, i) => _SlotCard(slot: today[i]),
-                    ),
+              child: ListView(padding: const EdgeInsets.all(16), children: [
+                if (today.isEmpty)
+                  const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 24),
+                      child: Center(child: Text('No classes', style: TextStyle(color: AppColors.muted)))),
+                for (final s in today) Padding(padding: const EdgeInsets.only(bottom: 10), child: _SlotCard(slot: s)),
+                Card(
+                  child: Column(children: [
+                    const ListTile(title: Text('Class Administration', style: TextStyle(fontWeight: FontWeight.w700))),
+                    for (final (role, who) in [
+                      ('Class Coordinator', master['classCoordinator']),
+                      ('Assistant Coordinator', master['assistantCoordinator']),
+                    ])
+                      if (who != null || role == 'Class Coordinator')
+                        ListTile(
+                          leading: const Icon(Icons.person_outline, color: AppColors.maroon),
+                          title: Text(_personName(who)),
+                          subtitle: Text([role, if (who is Map && who['email'] != null) '${who['email']}'].join('  •  ')),
+                        ),
+                  ]),
+                ),
+              ]),
             ),
           ]);
         },
@@ -106,6 +120,14 @@ class _TimetablePageState extends ConsumerState<TimetablePage> {
 
   Map<String, dynamic> _p(Map s) =>
       s['period'] is Map ? Map<String, dynamic>.from(s['period'] as Map) : {'id': 0};
+}
+
+String _personName(dynamic p) {
+  if (p is String) return p;
+  if (p is! Map) return 'Not assigned';
+  final full = '${p['firstName'] ?? ''} ${p['lastName'] ?? ''}'.trim();
+  final name = '${p['name'] ?? p['Name'] ?? p['full_name'] ?? full}';
+  return name.isEmpty ? 'Not assigned' : name;
 }
 
 class _SlotCard extends StatelessWidget {

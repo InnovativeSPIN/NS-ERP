@@ -35,3 +35,61 @@ Map<String, String> computeMarks(Map<String, String> m) {
     'totalMarks': out60 == null ? '' : show(out60 + assignments),
   };
 }
+
+// ---------------- the website's CSV template and import ----------------
+
+const markColumns = ['Roll number', 'Name', 'Internal (100)', 'Assignment 1', 'Assignment 2', 'Working hours', 'Present hours'];
+
+// the order the columns above hold the typed values in
+const _csvKeys = ['internal100', 'assignment1', 'assignment2', 'workingHours', 'presentHours'];
+
+/// A sheet to fill in: one row per student with what is typed so far.
+String marksCsv(List<Map<String, dynamic>> students, Map<dynamic, Map<String, String>> marks) {
+  String cell(Object? v) {
+    var text = '${v ?? ''}';
+    if (RegExp(r'^[=+\-@]').hasMatch(text)) text = "'$text";
+    return RegExp('[",\n]').hasMatch(text) ? '"${text.replaceAll('"', '""')}"' : text;
+  }
+
+  return '\uFEFF${[
+    markColumns,
+    for (final s in students) [s['regNo'], s['name'], for (final k in _csvKeys) marks[s['id']]?[k]],
+  ].map((r) => r.map(cell).join(',')).join('\r\n')}';
+}
+
+/// Fills [marks] from a filled sheet, matched on roll number; an empty cell keeps the typed value.
+/// Nothing is changed when any row is wrong: the problems come back instead.
+({int filled, List<String> problems}) importMarksCsv(
+    String text, List<Map<String, dynamic>> students, Map<dynamic, Map<String, String>> marks) {
+  // roll numbers and marks hold no commas; only the name column may be quoted
+  final table = [
+    for (final line in text.replaceFirst('\uFEFF', '').split(RegExp(r'\r?\n')))
+      if (line.trim().isNotEmpty)
+        [for (final m in RegExp(r'("(?:[^"]|"")*"|[^,]*)(,|$)').allMatches(line)) m[1]!.replaceAll(RegExp(r'^"|"$'), '').trim()],
+  ];
+  final headings = table.isEmpty ? <String>[] : [for (final h in table.first) h.toLowerCase()];
+  final at = [for (final c in markColumns) headings.indexOf(c.toLowerCase())];
+  if (at.first < 0) return (filled: 0, problems: ['Roll number column is missing. Use the downloaded template.']);
+
+  final problems = <String>[];
+  final changes = <dynamic, Map<String, String>>{};
+  for (var i = 1; i < table.length; i++) {
+    final row = table[i];
+    String get(int n) => at[n] < 0 || at[n] >= row.length ? '' : row[at[n]];
+    final student = students.where((s) => '${s['regNo']}'.toLowerCase() == get(0).toLowerCase()).firstOrNull;
+    if (student == null) {
+      problems.add('Row ${i + 1}: roll number "${get(0)}" is not in this class');
+      continue;
+    }
+    final next = {...?marks[student['id']], for (var k = 0; k < _csvKeys.length; k++) if (get(k + 2).isNotEmpty) _csvKeys[k]: get(k + 2)};
+    final problem = markProblem(next);
+    if (problem != null) {
+      problems.add('Row ${i + 1}: $problem');
+    } else {
+      changes[student['id']] = next;
+    }
+  }
+  if (problems.isNotEmpty) return (filled: 0, problems: problems);
+  changes.forEach((id, m) => marks[id] = m);
+  return (filled: changes.length, problems: [if (changes.isEmpty) 'The file has no rows.']);
+}

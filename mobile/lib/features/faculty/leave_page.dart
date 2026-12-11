@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/api.dart';
+import '../../core/resource.dart' show openPdf;
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import 'data.dart';
@@ -125,6 +126,8 @@ class FacultyLeavePage extends ConsumerWidget {
                       const SizedBox(height: 6),
                       Text('${l['reason']}'),
                     ],
+                    TextButton.icon(
+                        icon: const Icon(Icons.download_outlined, size: 18), label: const Text('Download report'), onPressed: () => leaveReport(context, l)),
                     if ('${l['status']}'.toLowerCase().contains('pending'))
                       Align(
                         alignment: Alignment.centerRight,
@@ -137,6 +140,51 @@ class FacultyLeavePage extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// The website's "Leave Application Report" PDF.
+Future<void> leaveReport(BuildContext context, Map l) => openPdf(context, 'Leave Application Report', {
+      'applicantName': l['applicantName'] ?? (l['applicant'] as Map?)?['name'] ?? (l['applicant'] as Map?)?['Name'],
+      'leaveType': l['leaveType'],
+      'status': l['status'],
+      'startDate': _d(l['startDate']),
+      'endDate': _d(l['endDate']),
+      'totalDays': l['totalDays'],
+      'reason': l['reason'],
+      'substituteFaculty': l['reassignFacultyName'] ?? l['substituteFacultyName'] ?? (l['substituteFaculty'] as Map?)?['Name'],
+      'approverRemarks': l['approvalRemarks'],
+      'applicationDate': _d(l['createdAt']),
+    }..removeWhere((k, v) => v == null || '$v'.isEmpty));
+
+/// Leave the HOD has already approved, each with its report.
+class ApprovedLeavesPage extends StatelessWidget {
+  const ApprovedLeavesPage({super.key});
+
+  Future<List<Map>> _load() async => [
+        for (final status in ['hod_approved', 'approved'])
+          ...(await Api.instance.data('/leave', query: {'status': status}) as List? ?? []).cast<Map>()
+      ];
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('Approved Leaves')),
+        body: FutureBuilder<List<Map>>(
+          future: _load(),
+          builder: (context, snap) {
+            if (snap.hasError) return Center(child: Text('${snap.error}'));
+            if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+            if (snap.data!.isEmpty) return const Center(child: Text('No approved leave'));
+            return ListView(children: [
+              for (final l in snap.data!)
+                ListTile(
+                  title: Text('${l['applicantName'] ?? (l['applicant'] as Map?)?['name'] ?? ''}  •  ${l['leaveType']}'),
+                  subtitle: Text('${_d(l['startDate'])} - ${_d(l['endDate'])}'),
+                  trailing: IconButton(tooltip: 'Download report', icon: const Icon(Icons.download_outlined), onPressed: () => leaveReport(context, l)),
+                ),
+            ]);
+          },
+        ),
+      );
 }
 
 class _ApplySheet extends ConsumerStatefulWidget {

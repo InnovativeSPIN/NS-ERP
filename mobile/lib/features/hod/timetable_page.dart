@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/theme.dart';
 import '../faculty/timetable_page.dart';
@@ -21,10 +22,10 @@ class _State extends ConsumerState<HodTimetablePage> {
     return FacultyTimetablePage(
       source: _classId == 0 ? null : classTimetableProvider(_classId),
       header: PreferredSize(
-        preferredSize: const Size.fromHeight(56),
+        preferredSize: const Size.fromHeight(104),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-          child: DropdownButton<int>(
+          child: Column(children: [DropdownButton<int>(
             value: _classId,
             isExpanded: true,
             style: const TextStyle(color: AppColors.maroon, fontWeight: FontWeight.w700, fontSize: 15),
@@ -34,6 +35,16 @@ class _State extends ConsumerState<HodTimetablePage> {
             ],
             onChanged: (v) => setState(() => _classId = v ?? 0),
           ),
+          // assigning hours, the CSV template and bulk upload live in the editor
+          SizedBox(
+            width: double.infinity,
+            height: 40,
+            child: OutlinedButton.icon(
+                icon: const Icon(Icons.edit_calendar_outlined, size: 18),
+                label: const Text('Assign timetable / bulk upload'),
+                onPressed: () => context.push('/staff/timetable-editor')),
+          ),
+          ]),
         ),
       ),
     );
