@@ -111,6 +111,7 @@ import pastAccessRoutes from './routes/pastAccess.routes.js';
 import { PastAccessRequest } from './utils/pastAccess.js';
 import addMissingColumns from './utils/addMissingColumns.js';
 import { ensureRecordLock } from './utils/recordLock.js';
+import { archiveExistingSubjectsOnce } from './utils/archiveSubjects.js';
 initModels();
 
 // Connect to database
@@ -133,6 +134,7 @@ connectDB().then(async () => {
   await PastAccessRequest.sync();
   await addMissingColumns();
   await ensureRecordLock(); // promoted semesters are view-only
+  await archiveExistingSubjectsOnce();
   console.log('Database connected successfully');
   startScheduler();
   startAttendanceWatch();

@@ -7,6 +7,7 @@ import { latestAttempts } from './performance.js';
 import { writeBackup } from './backup.js';
 import { usualBreakIds } from '../utils/hourLabels.js';
 import { shDepartments } from '../utils/firstYear.js';
+import { archiveClosedSubjects } from '../utils/archiveSubjects.js';
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'];
 const yearOf = (semester) => Math.ceil(semester / 2);
@@ -133,6 +134,7 @@ async function closeClasses(runId, classIds, transaction) {
     closed[name] = rows.map((r) => r.id);
     if (rows.length) await models[name].update({ status: 'inactive' }, { where: { id: closed[name] }, transaction, hooks: false });
   }
+  closed.Subject = await archiveClosedSubjects(transaction); // their subjects go to the past records
   await models.SystemSetting.upsert({ key: closedKey(runId), value: closed }, { transaction });
 }
 
@@ -140,6 +142,7 @@ async function reopenClasses(runId, classIds, transaction) {
   const closed = (await models.SystemSetting.findByPk(closedKey(runId), { transaction }))?.value;
   if (!closed || !classIds.length) return;
   const saved = typeof closed === 'string' ? JSON.parse(closed) : closed;
+  if (saved.Subject?.length) await models.Subject.update({ status: 'active' }, { where: { id: saved.Subject, status: 'archived' }, transaction, hooks: false });
   for (const name of CLOSING) {
     if (saved[name]?.length) await models[name].update({ status: 'active' }, { where: { id: saved[name], class_id: classIds }, transaction, hooks: false });
   }
