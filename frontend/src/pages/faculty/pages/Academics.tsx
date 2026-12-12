@@ -165,6 +165,7 @@ export default function Academics() {
   const [fetchedCreditsData, setFetchedCreditsData] = useState<SemesterCredits[]>([]);
   const [fetchedClassesHandled, setFetchedClassesHandled] = useState<ClassSubject[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [showEarlier, setShowEarlier] = useState(false); // also list subjects and classes of earlier semesters
 
 
   // Fetch faculty's assigned subjects and classes
@@ -174,8 +175,8 @@ export default function Academics() {
         setIsLoading(true);
         // Fetch subjects and classes data
         const [subjectsRes, classesRes] = await Promise.all([
-          apiFetch('/api/v1/faculty/academics/my-subjects'),
-          apiFetch('/api/v1/faculty/academics/my-classes')
+          apiFetch(`/api/v1/faculty/academics/my-subjects${showEarlier ? '?status=all' : ''}`),
+          apiFetch(`/api/v1/faculty/academics/my-classes${showEarlier ? '?status=all' : ''}`)
         ]);
 
         if (subjectsRes.success && subjectsRes.grouped) {
@@ -196,7 +197,7 @@ export default function Academics() {
     };
 
     fetchAcademicsData();
-  }, []);
+  }, [showEarlier]);
 
   useEffect(() => {
     const timer = setInterval(() => setCurrentTime(new Date()), 1000);
@@ -2314,6 +2315,10 @@ export default function Academics() {
                   <p className="font-semibold text-foreground">Select Department, Year & Semester</p>
                 </div>
               </div>
+              <label className="flex items-center gap-2 text-sm text-foreground">
+                <input type="checkbox" checked={showEarlier} onChange={(e) => setShowEarlier(e.target.checked)} />
+                Include earlier semesters
+              </label>
               <div className="flex flex-1 gap-3 flex-wrap md:flex-nowrap">
                 <Select value={creditsDepartment} onValueChange={setCreditsDepartment}>
                   <SelectTrigger className="w-full md:w-40">

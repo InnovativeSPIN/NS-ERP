@@ -217,7 +217,8 @@ export const getFacultyAllocations = asyncHandler(async (req, res, next) => {
       }
     }
     if (semester) where.semester = parseInt(semester);
-    if (status) where.status = status;
+    if (status === 'all') delete where.status;
+    else if (status) where.status = status;
     if (faculty_id) where.faculty_id = parseInt(faculty_id);
     if (class_id) where.class_id = parseInt(class_id);
 

@@ -4,6 +4,7 @@ import ErrorResponse from '../../utils/errorResponse.js';
 import asyncHandler from '../../middleware/async.js';
 import { models, sequelize } from '../../models/index.js';
 import { Op } from 'sequelize';
+import { subjectPeriod } from '../../utils/pastRecords.js';
 
 const { Subject, Department, Class, Student } = models;
 
@@ -20,7 +21,7 @@ async function placeSubject(departmentId, branch) {
 // @access    Private/SuperAdmin
 export const getSubjects = asyncHandler(async (req, res, next) => {
   try {
-    const { department_id, semester, sem_type, status, is_elective } = req.query;
+    const { department_id, semester, sem_type, status, is_elective, search, academic_year, period } = req.query;
     const where = {};
 
     if (department_id) {
@@ -38,6 +39,11 @@ export const getSubjects = asyncHandler(async (req, res, next) => {
     if (sem_type) where.sem_type = sem_type;
     if (status) where.status = status;
     if (is_elective !== undefined) where.is_elective = is_elective === 'true';
+    if (academic_year) where.academic_year = academic_year;
+    const timing = subjectPeriod(period); // subjects of promoted (closed) classes are hidden unless asked for
+    if (timing) where[Op.and] = [timing];
+    const term = String(search || '').trim();
+    if (term) where[Op.and] = [...(where[Op.and] || []), { [Op.or]: ['subject_code', 'subject_name', 'lab_name'].map((c) => ({ [c]: { [Op.like]: `%${term}%` } })) }];
 
     const subjects = await Subject.findAll({
       where,

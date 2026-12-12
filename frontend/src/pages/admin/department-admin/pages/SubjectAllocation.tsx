@@ -124,8 +124,8 @@ export default function SubjectAllocation() {
   const [editingMapping, setEditingMapping] = useState<any>(null);
 
   // Filters
-  const [subjectFilters, setSubjectFilters] = useState({ semester: '', status: 'active', search: '' });
-  const [allocFilters, setAllocFilters] = useState({ semester: '', academic_year: '', class_id: '' });
+  const [subjectFilters, setSubjectFilters] = useState({ semester: '', status: 'active', search: '', period: 'current' });
+  const [allocFilters, setAllocFilters] = useState({ semester: '', academic_year: '', class_id: '', status: '' });
 
   // Modals
   const [showAllocModal, setShowAllocModal] = useState(false);
@@ -167,6 +167,7 @@ export default function SubjectAllocation() {
       const params = new URLSearchParams();
       if (subjectFilters.semester) params.append('semester', subjectFilters.semester);
       if (subjectFilters.status) params.append('status', subjectFilters.status);
+      params.append('period', subjectFilters.period);
       const data = await apiFetch(`/api/v1/department-admin/subjects?${params}`);
       if (data.success) {
         setSubjects(data.data);
@@ -186,6 +187,7 @@ export default function SubjectAllocation() {
       if (allocFilters.semester) params.append('semester', allocFilters.semester);
       if (allocFilters.academic_year) params.append('academic_year', allocFilters.academic_year);
       if (allocFilters.class_id) params.append('class_id', allocFilters.class_id);
+      if (allocFilters.status) params.append('status', allocFilters.status);
       const data = await apiFetch(`/api/v1/department-admin/faculty-allocations?${params}`);
       if (data.success) {
         setAllocations(data.data);
@@ -272,7 +274,7 @@ export default function SubjectAllocation() {
     }
   };
 
-  useEffect(() => { fetchSubjects(); }, [subjectFilters.semester, subjectFilters.status]);
+  useEffect(() => { fetchSubjects(); }, [subjectFilters.semester, subjectFilters.status, subjectFilters.period]);
   useEffect(() => { fetchAllocations(); }, [allocFilters]);
   useEffect(() => { fetchMappings(); }, [allocFilters]);
   useEffect(() => { fetchDepartments(); fetchFaculty('all'); fetchClasses(); }, []);
@@ -936,6 +938,15 @@ export default function SubjectAllocation() {
               {/* Filters */}
               <div className="bg-white rounded-lg shadow p-4 mb-4 flex flex-wrap gap-3 items-center">
                 <select
+                  value={subjectFilters.period}
+                  onChange={e => setSubjectFilters(f => ({ ...f, period: e.target.value }))}
+                  className="border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#511414]/20"
+                >
+                  <option value="current">Current subjects</option>
+                  <option value="earlier">Earlier semesters (promoted)</option>
+                  <option value="all">All subjects</option>
+                </select>
+                <select
                   value={allocFilters.semester}
                   onChange={e => setAllocFilters(f => ({ ...f, semester: e.target.value }))}
                   className="border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#511414]/20"
@@ -959,6 +970,15 @@ export default function SubjectAllocation() {
                   ))}
                 </select>
 
+                <select
+                  value={allocFilters.status}
+                  onChange={e => setAllocFilters(f => ({ ...f, status: e.target.value }))}
+                  className="border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#511414]/20"
+                >
+                  <option value="">Current semester</option>
+                  <option value="inactive">Earlier semesters</option>
+                  <option value="all">Current and earlier</option>
+                </select>
                 <input
                   type="text"
                   placeholder="Academic year (e.g. 2025-2026)"
@@ -980,7 +1000,7 @@ export default function SubjectAllocation() {
                   Refresh
                 </button>
                 <button
-                  onClick={() => setAllocFilters({ semester: '', academic_year: '', class_id: '' })}
+                  onClick={() => setAllocFilters({ semester: '', academic_year: '', class_id: '', status: '' })}
                   className="text-sm text-gray-500 underline hover:text-gray-700"
                 >
                   Clear Filters
@@ -1148,7 +1168,7 @@ export default function SubjectAllocation() {
                   className="w-full sm:w-52 border rounded-lg px-3 py-2 text-sm"
                 />
                 <button
-                  onClick={() => setAllocFilters({ semester: '', academic_year: '', class_id: '' })}
+                  onClick={() => setAllocFilters({ semester: '', academic_year: '', class_id: '', status: '' })}
                   className="text-sm text-gray-500 underline"
                 >
                   Clear

@@ -1192,10 +1192,17 @@ export const getStudentSyllabus = asyncHandler(async (req, res, next) => {
     // Determine which semester to fetch
     const semesterVal = querySemester ? parseInt(querySemester, 10) : student.class.semester || 6;
 
+    // An earlier semester was taught to the class the student was in then (kept by promotion)
+    const earlier = await models.StudentSemesterHistory.findOne({
+      where: { studentId, fromSemester: semesterVal, undoneAt: null, fromClassId: { [Op.ne]: null } },
+      order: [['id', 'DESC']], raw: true
+    });
+    const classIdForSemester = earlier?.fromClassId || student.class.id;
+
     // Get approved course plans for the student's class and semester
     const coursePlans = await CourseLessonPlan.findAll({
       where: {
-        class_id: student.class.id,
+        class_id: classIdForSemester,
         semester: semesterVal,
         approval_status: 'approved' // Only approved topics
       },

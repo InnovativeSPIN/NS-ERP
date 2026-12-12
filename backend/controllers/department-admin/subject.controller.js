@@ -2,6 +2,7 @@ import asyncHandler from '../../middleware/async.js';
 import ErrorResponse from '../../utils/errorResponse.js';
 import { models } from '../../models/index.js';
 import { Op } from 'sequelize';
+import { subjectPeriod } from '../../utils/pastRecords.js';
 
 const { Subject, Department, Faculty, FacultySubjectAssignment, User } = models;
 
@@ -10,7 +11,7 @@ const { Subject, Department, Faculty, FacultySubjectAssignment, User } = models;
 // @access  Private (Department Admin)
 export const getDepartmentSubjects = asyncHandler(async (req, res, next) => {
   const departmentId = req.user.department_id;
-  const { semester, status, academic_year, programme } = req.query;
+  const { semester, status, academic_year, programme, period } = req.query;
 
   // Show subjects that are either:
   // 1. Specific to this department, OR
@@ -25,6 +26,8 @@ export const getDepartmentSubjects = asyncHandler(async (req, res, next) => {
   if (semester) where.semester = semester;
   if (status) where.status = status;
   if (['UG', 'PG'].includes(programme)) where.programme = programme;
+  const timing = subjectPeriod(period); // subjects of promoted (closed) classes are hidden unless asked for
+  if (timing) where[Op.and] = [timing];
 
   const includeOptions = [
     {

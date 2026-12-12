@@ -42,3 +42,10 @@ export const floorOf = (student) => Number(student.semester) + (student.status =
 
 const first = async (sql, id) => (await sequelize.query(sql, { replacements: { id }, type: sequelize.QueryTypes.SELECT }))[0];
 export const leaveVisible = async (user, leaveId) => seesPast(user) || Boolean(await first(`SELECT l.id FROM student_leaves l WHERE l.id = :id AND ${leaveSql('l')}`, leaveId));
+
+/** A subject archived by the admin, or taught only to classes that promotion has closed: kept, but not listed as current. */
+export const oldSubjectSql = (alias = 'Subject') => `(${alias}.status = 'archived' OR (EXISTS (SELECT 1 FROM subject_class_mappings m WHERE m.subject_id = ${alias}.id)
+  AND NOT EXISTS (SELECT 1 FROM subject_class_mappings m JOIN classes c ON c.id = m.class_id WHERE m.subject_id = ${alias}.id AND c.status = 'active')))`;
+/** `period` is 'current' (default), 'earlier' or 'all'; returns the condition to add to a Subject query, or null. */
+export const subjectPeriod = (period) => (period === 'all' ? null
+  : literal(period === 'earlier' ? oldSubjectSql() : `NOT ${oldSubjectSql()}`));

@@ -35,7 +35,9 @@ export const getMyAssignedSubjects = asyncHandler(async (req, res, next) => {
 
   if (academic_year) where.academic_year = academic_year;
   if (semester) where.semester = semester;
-  if (status) where.status = status || 'active';
+  // status: 'active' (current, default), 'inactive' (earlier semesters, closed by promotion) or 'all'
+  if (status === 'all') delete where.status;
+  else if (status) where.status = status;
 
   const assignments = await FacultySubjectAssignment.findAll({
     where,
@@ -176,13 +178,16 @@ export const getMyAssignedClasses = asyncHandler(async (req, res, next) => {
   const facultyId = req.user.faculty_id || req.user.id;
   const departmentId = req.user.department_id;
   const userRole = req.user.role;
-  const { academic_year } = req.query;
+  const { academic_year, status } = req.query;
 
   // For department-admin, we'll filter via the include where clause below.
   // For faculty, filter by their faculty_id
   // Always filter by faculty_id to show only assigned classes for the logged-in user
   const where = { faculty_id: facultyId, status: 'active' };
   if (academic_year) where.academic_year = academic_year;
+  // 'all' also lists earlier semesters, whose classes were closed by promotion
+  if (status === 'all') delete where.status;
+  else if (status === 'inactive') where.status = 'inactive';
 
   const assignments = await FacultySubjectAssignment.findAll({
     where,

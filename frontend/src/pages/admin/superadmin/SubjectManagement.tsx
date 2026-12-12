@@ -55,8 +55,13 @@ export default function SuperAdminSubjectManagement() {
   const [loading, setLoading] = useState(true);
   const [filters, setFilters] = useState({
     department_id: '',
-    status: ''
+    status: '',
+    semester: '',
+    academic_year: '',
+    period: 'current',
+    search: ''
   });
+  const [years, setYears] = useState<string[]>([]);
 
   const [formModal, setFormModal] = useState<{
     open: boolean;
@@ -144,11 +149,17 @@ export default function SuperAdminSubjectManagement() {
       if (filters.department_id) params.append('department_id', filters.department_id);
       if (filters.department_id === String(shId) && filterBranch !== 'all') params.append('branch_department_id', filterBranch);
       if (filters.status) params.append('status', filters.status);
+      if (filters.semester) params.append('semester', filters.semester);
+      params.append('period', filters.period);
+      if (filters.academic_year) params.append('academic_year', filters.academic_year);
+      if (filters.search.trim()) params.append('search', filters.search.trim());
 
       const response = await fetch(`/api/v1/admin/subjects?${params}`);
       const result = await response.json();
       if (result.success) {
         setSubjects(result.data);
+        // remember every academic year seen so the filter keeps its options once one is chosen
+        setYears((old) => [...new Set([...old, ...result.data.map((x: Subject) => x.academic_year).filter(Boolean)])].sort().reverse());
       }
     } catch (error) {
       console.error('Error fetching subjects:', error);
@@ -510,14 +521,22 @@ PLC,Placement Drive,Computer Science,0,Seminar,false,false,active`;
 
           {/* Filters */}
           <div className="bg-white rounded-lg shadow p-4 mb-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="mb-4">
+              <Input
+                value={filters.search}
+                onChange={(e) => setFilters({ ...filters, search: e.target.value })}
+                placeholder="Search by subject code, name or lab name"
+              />
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">Department</label>
-                <Select value={filters.department_id} onValueChange={(value) => setFilters({ ...filters, department_id: value })}>
+                <Select value={filters.department_id} onValueChange={(value) => setFilters({ ...filters, department_id: value === 'all' ? '' : value })}>
                   <SelectTrigger>
                     <SelectValue placeholder="Select Department" />
                   </SelectTrigger>
                   <SelectContent>
+                    <SelectItem value="all">All departments</SelectItem>
                     {departments.map(dept => (
                       <SelectItem key={dept.id} value={dept.id.toString()}>
                         {dept.short_name}
@@ -540,6 +559,40 @@ PLC,Placement Drive,Computer Science,0,Seminar,false,false,active`;
                     <SelectItem value="active">Active</SelectItem>
                     <SelectItem value="inactive">Inactive</SelectItem>
                     <SelectItem value="archived">Archived</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Show</label>
+                <Select value={filters.period} onValueChange={(value) => setFilters({ ...filters, period: value })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="current">Current subjects</SelectItem>
+                    <SelectItem value="earlier">Earlier semesters (promoted)</SelectItem>
+                    <SelectItem value="all">All subjects</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Semester</label>
+                <Select value={filters.semester || 'all'} onValueChange={(value) => setFilters({ ...filters, semester: value === 'all' ? '' : value })}>
+                  <SelectTrigger><SelectValue placeholder="All semesters" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All semesters</SelectItem>
+                    {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => <SelectItem key={n} value={String(n)}>Semester {n}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Academic year</label>
+                <Select value={filters.academic_year || 'all'} onValueChange={(value) => setFilters({ ...filters, academic_year: value === 'all' ? '' : value })}>
+                  <SelectTrigger><SelectValue placeholder="All years" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All years (including earlier)</SelectItem>
+                    {years.map((y) => <SelectItem key={y} value={y}>{y}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </div>
