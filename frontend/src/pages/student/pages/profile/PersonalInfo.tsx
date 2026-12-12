@@ -184,8 +184,8 @@ export default function PersonalInfo() {
         errors.alternatePhone = 'Alternate phone must be 10 digits';
       }
       
-      if (formValues.linkedinUrl && !formValues.linkedinUrl.startsWith('http')) {
-        errors.linkedinUrl = 'LinkedIn URL must start with http/https';
+      if (formValues.linkedinUrl && !/linkedin\.com\//i.test(formValues.linkedinUrl)) {
+        errors.linkedinUrl = 'Enter your LinkedIn link, e.g. linkedin.com/in/yourname';
       }
     } else if (editSection === 'academic') {
       if (!formValues.dob) errors.dob = 'Date of Birth is required';
@@ -238,7 +238,8 @@ export default function PersonalInfo() {
       if (editSection === 'contact') {
         payload.email = formValues.email;
         payload.phone = formValues.phone;
-        payload.linkedinUrl = formValues.linkedinUrl;
+        // saved with https:// so the link opens
+        payload.linkedinUrl = formValues.linkedinUrl && !/^https?:\/\//i.test(formValues.linkedinUrl) ? `https://${formValues.linkedinUrl.trim()}` : formValues.linkedinUrl;
         payload.alternatePhone = formValues.alternatePhone;
       } else if (editSection === 'academic') {
         payload.bloodGroup = formValues.bloodGroup;
@@ -452,8 +453,23 @@ export default function PersonalInfo() {
               <div className="min-w-0 flex-1">
                 <p className="text-[10px] text-accent uppercase font-bold tracking-widest mb-0.5 sm:mb-1">LinkedIn Profile</p>
                 <p className="font-bold text-primary truncate text-xs sm:text-sm lg:text-base">
-                  {personalData.linkedinUrl ? <a href={personalData.linkedinUrl} target="_blank" rel="noreferrer" className="hover:underline">Visit Profile</a> : 'Not Linked'}
+                  {personalData.linkedinUrl ? <a href={/^https?:\/\//i.test(personalData.linkedinUrl) ? personalData.linkedinUrl : `https://${personalData.linkedinUrl}`} target="_blank" rel="noopener noreferrer" className="hover:underline">Visit Profile</a> : 'Not Linked'}
                 </p>
+                {personalData.linkedinUrl && (
+                  <div className="flex items-center gap-2 mt-1 min-w-0">
+                    <span className="text-xs text-muted-foreground truncate select-all">{personalData.linkedinUrl}</span>
+                    <button
+                      type="button"
+                      className="text-xs text-primary hover:underline flex-shrink-0"
+                      onClick={() => {
+                        const link = /^https?:\/\//i.test(personalData.linkedinUrl) ? personalData.linkedinUrl : `https://${personalData.linkedinUrl}`;
+                        navigator.clipboard?.writeText(link).then(() => toast({ title: 'Link copied' })).catch(() => toast({ title: 'Could not copy the link', variant: 'destructive' }));
+                      }}
+                    >
+                      Copy link
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           </div>

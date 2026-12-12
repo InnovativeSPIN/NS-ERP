@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/resource.dart';
 import '../../core/session.dart';
 import 'screens.dart';
+import 'super_dashboard.dart';
 
 class SuperHome extends ConsumerWidget {
   const SuperHome({super.key});
@@ -16,6 +17,8 @@ class SuperHome extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => Scaffold(
         appBar: AppBar(title: Text(ref.watch(sessionProvider).user?.name ?? 'Super Admin')),
         body: ListView(padding: const EdgeInsets.all(16), children: [
+          const SuperDashboard(),
+          const SizedBox(height: 12),
           MenuList(superMenu),
           const SizedBox(height: 12),
           Card(

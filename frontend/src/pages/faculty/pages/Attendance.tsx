@@ -1,6 +1,6 @@
 import { recordDownload } from '@/utils/recordDownload';
 import jsPDF from 'jspdf';
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import headerImage from "@/assets/NSCET New College header 2026.png";
 import { MainLayout } from "@/pages/faculty/components/layout/MainLayout";
 import { motion } from "framer-motion";
@@ -541,17 +541,20 @@ export default function Attendance() {
     }
   };
 
+  // Marking everyone present can be undone: the marks from before come back, so a few absentees can be set after it
+  const beforeMarkAll = useRef<Record<string, string>>({});
   const handleMarkAll = (checked: boolean) => {
     if (locked) return;
     setMarkAllPresent(checked);
     if (checked) {
+      beforeMarkAll.current = attendanceData;
       const allPresent: Record<string, string> = {};
       slotStudents.forEach((s) => {
         allPresent[s.id] = "present";
       });
       setAttendanceData(allPresent);
     } else {
-      setAttendanceData({});
+      setAttendanceData(beforeMarkAll.current);
     }
   };
 

@@ -8,29 +8,45 @@ import '../../core/widgets.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
 
-/// The website's three steps: email, the 6-digit code mailed to it, then a new password.
+/// The website's steps: register number or email, (an email and phone if the account has none), the 6-digit code, then a new password.
 Future<void> _forgot(BuildContext context) async {
-  var email = '', code = '';
+  var who = '', newEmail = '', phone = '', code = '', sentTo = '';
+  var needsEmail = false;
   Future<bool> step(String title, List<Field> fields, Future<void> Function(Map<String, String> v) send) =>
       FormPage.open(context, FormPage(title: title, fields: fields, onSave: (v, _) => send(v)));
+  Future<bool> ask(String title, List<Field> fields) => step(title, fields, (v) async {
+        if (v.containsKey('who')) who = v['who']!.trim();
+        if (v.containsKey('newEmail')) {
+          newEmail = v['newEmail']!.trim();
+          phone = v['phone']!.trim();
+        }
+        final r = await Api.instance.post('/auth/forgotpassword', data: {'identifier': who, 'newEmail': newEmail, 'phone': phone}) as Map;
+        needsEmail = r['step'] == 'email';
+        sentTo = '${r['sentTo'] ?? who}';
+      });
 
-  if (!await step('Forgot password', const [Field('email', 'Email of your account', required: true)], (v) async {
-    email = v['email']!;
-    await Api.instance.post('/auth/forgotpassword', data: {'email': email});
-  })) {
-    return;
+  if (!await ask('Forgot password', const [Field('who', 'Register number or email', required: true)])) return;
+  if (needsEmail) {
+    if (!context.mounted) return;
+    // the account has no email yet: add one, proved by the phone number the college holds
+    if (!await ask('Add your email', const [
+      Field('newEmail', 'Your email', required: true),
+      Field('phone', 'Phone number registered with the college', required: true),
+    ])) {
+      return;
+    }
   }
   if (!context.mounted) return;
-  if (!await step('Code sent to $email', const [Field('code', '6-digit code (works for 10 minutes)', required: true)], (v) async {
+  if (!await step('Code sent to $sentTo', const [Field('code', '6-digit code (works for 10 minutes)', required: true)], (v) async {
     code = v['code']!;
-    await Api.instance.post('/auth/verify-reset-code', data: {'email': email, 'code': code});
+    await Api.instance.post('/auth/verify-reset-code', data: {'identifier': who, 'newEmail': newEmail, 'code': code});
   })) {
     return;
   }
   if (!context.mounted) return;
   if (await step('New password', const [Field('password', 'New password', required: true), Field('again', 'Type it again', required: true)], (v) async {
         if (v['password'] != v['again']) throw 'The two passwords do not match';
-        await Api.instance.put('/auth/resetpassword', data: {'email': email, 'code': code, 'password': v['password']});
+        await Api.instance.put('/auth/resetpassword', data: {'identifier': who, 'newEmail': newEmail, 'code': code, 'password': v['password']});
       }) &&
       context.mounted) {
     showSnack(context, 'Password changed. Sign in with the new one.');

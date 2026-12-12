@@ -20,6 +20,7 @@ class MarkAttendancePage extends ConsumerStatefulWidget {
 
 class _State extends ConsumerState<MarkAttendancePage> {
   final Map<String, String> _marks = {};
+  Map<String, String>? _beforeAll; // the marks from before "Mark everyone present"
   String _status = ''; // '' = nothing saved yet, else draft / submitted / ...
   bool _loaded = false, _busy = false;
   String? _topicId;
@@ -241,15 +242,34 @@ class _State extends ConsumerState<MarkAttendancePage> {
               ])),
               const SizedBox(height: 12),
               if (!_locked) ...[
-                OutlinedButton.icon(
-                  onPressed: () => setState(() {
-                    for (final x in students) {
-                      _marks['${x['id']}'] = 'present';
-                    }
-                  }),
-                  icon: const Icon(Icons.done_all),
-                  label: const Text('Mark everyone present'),
-                ),
+                Row(children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => setState(() {
+                        _beforeAll = Map.of(_marks);
+                        for (final x in students) {
+                          _marks['${x['id']}'] = 'present';
+                        }
+                      }),
+                      icon: const Icon(Icons.done_all),
+                      label: const Text('Mark everyone present'),
+                    ),
+                  ),
+                  // brings back the marks from before, so only the absentees need setting after it
+                  if (_beforeAll != null) ...[
+                    const SizedBox(width: 8),
+                    OutlinedButton.icon(
+                      onPressed: () => setState(() {
+                        _marks
+                          ..clear()
+                          ..addAll(_beforeAll!);
+                        _beforeAll = null;
+                      }),
+                      icon: const Icon(Icons.undo),
+                      label: const Text('Undo'),
+                    ),
+                  ],
+                ]),
                 const SizedBox(height: 8),
                 OutlinedButton.icon(
                   onPressed: () => _byDigits(students),
@@ -370,7 +390,10 @@ class _State extends ConsumerState<MarkAttendancePage> {
         );
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
-      child: Padding(
+      // one tap on the student flips present and absent; OD stays on its own button
+      child: InkWell(
+        onTap: _readOnly ? null : () => setState(() => _marks[id] = cur == 'present' ? 'absent' : 'present'),
+        child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         child: Row(children: [
           UserAvatar(path: photo.isEmpty || photo.contains('default') ? null : photo, name: name, size: 38),
@@ -385,6 +408,7 @@ class _State extends ConsumerState<MarkAttendancePage> {
           chip('absent', 'A', AppColors.danger),
           chip('od', 'OD', AppColors.maroon),
         ]),
+      ),
       ),
     );
   }

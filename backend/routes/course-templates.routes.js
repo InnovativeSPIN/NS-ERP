@@ -7,20 +7,22 @@ import { fileURLToPath } from 'url';
 import { protect, authorize } from '../middleware/auth.js';
 import asyncHandler from '../middleware/async.js';
 import ErrorResponse from '../utils/errorResponse.js';
+import { blankCourseFile } from '../utils/blankCourseFile.js';
 
 // Not under public/: these are only handed out through the checks below
 const FOLDER = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'private_uploads', 'course-templates');
 const KINDS = {
-  theory: { label: 'Theory', fileName: 'Theory Course File' },
-  theory_lab: { label: 'Theory cum Lab', fileName: 'Theory cum Lab Course File' },
-  project: { label: 'Project', fileName: 'Project Course File' },
+  theory: { label: 'Theory', fileName: 'Theory Course File', blank: 'theory' },
+  theory_lab: { label: 'Theory cum Lab', fileName: 'Theory cum Lab Course File', blank: 'theorylab' },
+  project: { label: 'Project', fileName: 'Project Course File', blank: 'project' },
 };
 const EXTENSIONS = ['.docx', '.doc', '.pdf'];
 
 const fileOf = (key) => EXTENSIONS.map((ext) => path.join(FOLDER, key + ext)).find((file) => fs.existsSync(file));
 const list = () => Object.entries(KINDS).map(([key, { label }]) => {
   const file = fileOf(key);
-  return { key, label, available: Boolean(file), updatedAt: file ? fs.statSync(file).mtime : null };
+  // with no uploaded file, a blank one built from the course plan template is handed out
+  return { key, label, available: true, uploaded: Boolean(file), updatedAt: file ? fs.statSync(file).mtime : null };
 });
 const kindOf = (req) => {
   if (!Object.hasOwn(KINDS, req.params.key)) throw new ErrorResponse('Unknown template', 404);
@@ -36,7 +38,13 @@ router.get('/', (req, res) => res.json({ success: true, data: list() }));
 router.get('/:key', asyncHandler(async (req, res) => {
   const key = kindOf(req);
   const file = fileOf(key);
-  if (!file) throw new ErrorResponse('This template has not been uploaded yet. Ask the super admin to add it.', 404);
+  if (!file) {
+    res.set({
+      'Content-Type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'Content-Disposition': `attachment; filename="${KINDS[key].fileName}.docx"`,
+    });
+    return res.send(await blankCourseFile(KINDS[key].blank));
+  }
   res.download(file, KINDS[key].fileName + path.extname(file));
 }));
 

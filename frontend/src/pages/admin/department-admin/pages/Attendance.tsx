@@ -902,17 +902,20 @@ export default function Attendance() {  const { authToken, user } = useAuth();
     }
   };
 
+  // Marking everyone present can be undone: the marks from before come back, so a few absentees can be set after it
+  const beforeMarkAll = useRef<Record<string, string>>({});
   const handleMarkAll = (checked: boolean) => {
     if (locked) return;
     setMarkAllPresent(checked);
     if (checked) {
+      beforeMarkAll.current = attendanceData;
       const allPresent: Record<string, string> = {};
       slotStudents.forEach((s) => {
         allPresent[s.id] = "present";
       });
       setAttendanceData(allPresent);
     } else {
-      setAttendanceData({});
+      setAttendanceData(beforeMarkAll.current);
     }
   };
 

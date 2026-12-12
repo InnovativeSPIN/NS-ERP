@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Download, Upload } from 'lucide-react';
 import { toast } from '@/components/ui/sonner';
 
-interface Template { key: string; label: string; available: boolean; updatedAt: string | null }
+interface Template { key: string; label: string; available: boolean; uploaded?: boolean; updatedAt: string | null }
 
 const auth = (): Record<string, string> => {
   const token = localStorage.getItem('authToken');
@@ -70,7 +70,7 @@ export function CourseTemplates({ canReplace = false }: { canReplace?: boolean }
           </button>
           {canReplace && (
             <label className="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1.5 text-primary hover:bg-muted">
-              <Upload className="h-4 w-4" /> {template.available ? 'Replace' : 'Add'}
+              <Upload className="h-4 w-4" /> {template.uploaded ? 'Replace' : 'Upload college file'}
               <input
                 type="file"
                 accept=".doc,.docx,.pdf"

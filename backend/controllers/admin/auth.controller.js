@@ -7,7 +7,7 @@ import sendEmail, { isEmailConfigured } from '../../utils/sendEmail.js';
 import sendTokenResponse from '../../utils/sendTokenResponse.js';
 import { isRealImage } from '../../utils/uploadSafety.js';
 import { selfRecord, endSessionForToken } from '../../utils/sessions.js';
-import { CODE_MINUTES, findAccountsByEmail, createResetCode, isResetCodeValid, spendResetCode } from '../../utils/passwordReset.js';
+import { CODE_MINUTES, findAccountsByEmail, findAccountForReset, phoneMatches, createResetCode, isResetCodeValid, spendResetCode } from '../../utils/passwordReset.js';
 import { clearLoginFailures } from '../../utils/loginGuard.js';
 import { models } from '../../models/index.js';
 import { Op } from 'sequelize';
@@ -506,8 +506,8 @@ const BAD_CODE = 'That code is wrong or has expired';
 // @route     POST /api/v1/auth/forgotpassword
 // @access    Public
 export const forgotPassword = asyncHandler(async (req, res, next) => {
-  const email = text(req.body.email).toLowerCase();
-  if (!email) return next(new ErrorResponse('Please provide an email', 400));
+  const identifier = text(req.body.identifier ?? req.body.email);
+  if (!identifier) return next(new ErrorResponse('Please enter your register number or email', 400));
   // Said before looking up the account, so it tells nothing about who has one
   if (!isEmailConfigured()) {
     res.locals.publicMessage = true; // server-side error wording is hidden otherwise
@@ -515,30 +515,50 @@ export const forgotPassword = asyncHandler(async (req, res, next) => {
     return res.status(503).json({ success: false, error: message, message });
   }
 
-  const accounts = await findAccountsByEmail(email);
-  if (!accounts.length) {
+  const found = await findAccountForReset(identifier);
+  if (!found) {
     res.locals.publicMessage = true;
-    return next(new ErrorResponse('This email is not registered. Please check it or contact the administrator.', 404));
+    return next(new ErrorResponse('No account was found for that register number or email. Check it or contact the administrator.', 404));
   }
-  const code = await createResetCode(email);
+
+  // The code goes to the email on the account. An account with none adds one first,
+  // and proves it is theirs with the phone number the college holds.
+  let sendTo = found.email;
+  let added = '';
+  if (!sendTo) {
+    const newEmail = text(req.body.newEmail).toLowerCase();
+    if (!newEmail) {
+      return res.status(200).json({ success: true, step: 'email', data: 'This account has no email yet. Enter your email and the phone number registered with the college.' });
+    }
+    res.locals.publicMessage = true;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail)) return next(new ErrorResponse('Please enter a valid email', 400));
+    const phoneOk = phoneMatches(found, req.body.phone);
+    if (phoneOk === null) return next(new ErrorResponse('Too many wrong tries. Try again after 15 minutes.', 429));
+    if (!phoneOk) return next(new ErrorResponse('That phone number does not match the one the college holds for this account', 400));
+    if ((await findAccountsByEmail(newEmail)).length) return next(new ErrorResponse('That email already belongs to another account. Use a different one', 409));
+    sendTo = added = newEmail;
+  }
+
+  const code = await createResetCode(found.key, added);
   if (code) {
     // Not awaited, so a slow mail server does not hold up the page
     sendEmail({
-      email,
+      email: sendTo,
       subject: 'Your password reset code',
       message: `Your password reset code is ${code}\n\nIt works for ${CODE_MINUTES} minutes. If you did not ask for it, ignore this email: your password has not changed.`
     }).catch((err) => console.error('[forgotPassword] email not sent:', err.message));
   }
 
-  res.status(200).json({ success: true, data: 'A code has been sent to your email.' });
+  const [name, domain] = sendTo.split('@');
+  res.status(200).json({ success: true, step: 'code', sentTo: `${name.slice(0, 2)}***@${domain}`, data: 'A code has been sent to your email.' });
 });
 
 // @desc      Check the emailed code
 // @route     POST /api/v1/auth/verify-reset-code
 // @access    Public
 export const verifyResetCode = asyncHandler(async (req, res, next) => {
-  const email = text(req.body.email).toLowerCase();
-  if (!email || !(await isResetCodeValid(email, text(req.body.code)))) {
+  const found = await findAccountForReset(text(req.body.identifier ?? req.body.email));
+  if (!found || !(await isResetCodeValid(found.key, text(req.body.code), text(req.body.newEmail).toLowerCase()))) {
     return next(new ErrorResponse(BAD_CODE, 400));
   }
   res.status(200).json({ success: true });
@@ -548,17 +568,22 @@ export const verifyResetCode = asyncHandler(async (req, res, next) => {
 // @route     PUT /api/v1/auth/resetpassword
 // @access    Public
 export const resetPassword = asyncHandler(async (req, res, next) => {
-  const email = text(req.body.email).toLowerCase();
+  const found = await findAccountForReset(text(req.body.identifier ?? req.body.email));
   const code = text(req.body.code);
-  if (!email || !(await isResetCodeValid(email, code)) || !(await spendResetCode(email, code))) {
+  const added = found && !found.email ? text(req.body.newEmail).toLowerCase() : '';
+  if (!found || !(await isResetCodeValid(found.key, code, added)) || !(await spendResetCode(found.key, code, added))) {
     return next(new ErrorResponse(BAD_CODE, 400));
   }
 
-  for (const account of await findAccountsByEmail(email)) {
+  for (const account of found.accounts) {
     account.password = req.body.password;
+    if (added) account.email = added; // the code reached it, so it is theirs
     await account.save(); // also signs that account out everywhere
   }
-  clearLoginFailures(email);
+  // Wrong tries made before the reset no longer count, under every name the person signs in with
+  for (const name of [found.key, found.accounts[0].studentId, found.accounts[0].rollNumber, found.accounts[0].email, added, text(req.body.identifier ?? req.body.email)]) {
+    if (name) clearLoginFailures(String(name));
+  }
 
   res.status(200).json({ success: true, data: 'Password changed. Please sign in.' });
 });

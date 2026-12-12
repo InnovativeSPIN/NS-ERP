@@ -86,6 +86,16 @@ class FacultyProfilePage extends ConsumerWidget {
       }
     }
 
+    Future<void> removePhoto() async {
+      try {
+        await Api.instance.delete('/auth/avatar');
+        ref.invalidate(facultyProfileProvider);
+        if (context.mounted) showSnack(context, 'Photo removed');
+      } on ApiException catch (e) {
+        if (context.mounted) showSnack(context, e.message, error: true);
+      }
+    }
+
     return Scaffold(
       appBar: AppBar(title: const Text('My Profile')),
       body: AsyncBody(
@@ -113,10 +123,11 @@ class FacultyProfilePage extends ConsumerWidget {
               ]),
             ),
             const SizedBox(height: 12),
-            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 4, children: [
               OutlinedButton.icon(onPressed: () => edit(m), icon: const Icon(Icons.edit_outlined, size: 16), label: const Text('Edit')),
-              const SizedBox(width: 8),
               OutlinedButton.icon(onPressed: photo, icon: const Icon(Icons.photo_camera_outlined, size: 16), label: const Text('Change photo')),
+              if ('${m['profile_image_url'] ?? ''}'.isNotEmpty)
+                OutlinedButton.icon(onPressed: removePhoto, icon: const Icon(Icons.delete_outline, size: 16), label: const Text('Remove')),
             ]),
             const SizedBox(height: 16),
             SectionCard(title: 'Work', icon: Icons.badge_outlined, child: Column(children: [

@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -121,6 +123,17 @@ Future<void> _changePhoto(BuildContext context, WidgetRef ref) async {
   }
 }
 
+Future<void> _removePhoto(BuildContext context, WidgetRef ref) async {
+  try {
+    await Api.instance.delete('/auth/avatar');
+    ref.invalidate(profileProvider);
+    ref.read(sessionProvider.notifier).updateAvatar(null);
+    if (context.mounted) showSnack(context, 'Photo removed');
+  } catch (e) {
+    if (context.mounted) showSnack(context, '$e', error: true);
+  }
+}
+
 /// The photo the website keeps for attendance verification (Reference Information page).
 Future<void> _referencePhoto(BuildContext context) async {
   final picked = await ImagePicker().pickImage(source: ImageSource.camera, preferredCameraDevice: CameraDevice.front, maxWidth: 1000, imageQuality: 85);
@@ -176,6 +189,12 @@ class ProfilePage extends ConsumerWidget {
                     onPressed: () => _changePhoto(context, ref),
                     icon: const Icon(Icons.photo_camera_outlined, size: 16),
                     label: const Text('Change photo'))),
+            if ('${d['photo'] ?? ''}'.isNotEmpty)
+              Center(
+                  child: TextButton.icon(
+                      onPressed: () => _removePhoto(context, ref),
+                      icon: const Icon(Icons.delete_outline, size: 16),
+                      label: const Text('Remove photo'))),
             Center(
                 child: TextButton.icon(
                     onPressed: () => _referencePhoto(context),
@@ -260,10 +279,39 @@ class ProfilePage extends ConsumerWidget {
                 width: 120,
                 child: Text(e.key, style: const TextStyle(color: AppColors.muted, fontSize: 13))),
             Expanded(
-                child: Text('${e.value}',
-                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14))),
+                child: e.key == 'LinkedIn'
+                    ? _link('${e.value}')
+                    : SelectableText('${e.value}', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14))),
           ]),
         ),
     ]);
+  }
+  /// A link that opens in the browser, with a button to copy it. A link saved without https:// still opens.
+  Widget _link(String raw) {
+    final text = raw.trim();
+    final url = text.startsWith(RegExp('https?://', caseSensitive: false)) ? text : 'https://$text';
+    return Builder(
+      builder: (context) => Row(children: [
+        Expanded(
+          child: InkWell(
+            onTap: () async {
+              final ok = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+              if (!ok && context.mounted) showSnack(context, 'Could not open the link', error: true);
+            },
+            child: Text(text,
+                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: AppColors.maroon, decoration: TextDecoration.underline)),
+          ),
+        ),
+        IconButton(
+          tooltip: 'Copy link',
+          visualDensity: VisualDensity.compact,
+          icon: const Icon(Icons.copy, size: 18),
+          onPressed: () async {
+            await Clipboard.setData(ClipboardData(text: url));
+            if (context.mounted) showSnack(context, 'Link copied');
+          },
+        ),
+      ]),
+    );
   }
 }
