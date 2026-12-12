@@ -1,4 +1,4 @@
-import { DataTypes } from 'sequelize';
+import { DataTypes, Op } from 'sequelize';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 
@@ -113,6 +113,8 @@ const Student = (sequelize) => {
     },
   }, {
     tableName: 'student_profile',
+    // a student who got a Transfer Certificate is 'inactive' and drops out of every roster, count and login
+    defaultScope: { where: { status: { [Op.ne]: 'inactive' } } },
     timestamps: true,
     createdAt: 'createdAt',
     updatedAt: 'updatedAt',

@@ -89,6 +89,8 @@ import { PushSubscription, DeviceToken } from './utils/webPush.js';
 import { PasswordResetCode } from './utils/passwordReset.js';
 import { FirstHourPermission, Holiday, PendingHour } from './utils/attendanceHours.js';
 import { CoursePlanVerification } from './models/CoursePlanVerification.model.js';
+import { StudentTransferHistory } from './models/StudentTransferHistory.model.js';
+import transferCertificateRoutes from './routes/transfer-certificate.routes.js';
 import { CollegeSetting, loadSettings } from './utils/collegeSettings.js';
 import collegeSettingsRoutes from './routes/college-settings.routes.js';
 import courseTemplateRoutes from './routes/course-templates.routes.js';
@@ -121,6 +123,7 @@ connectDB().then(async () => {
   await FirstHourPermission.sync();
   await PendingHour.sync();
   await CoursePlanVerification.sync();
+  await StudentTransferHistory.sync();
   await InternalExamCycle.sync();
   await InternalExam.sync();
   await CoachingHour.sync();
@@ -336,6 +339,7 @@ const startServer = () => {
   app.use('/api/v1/classes', classRoutes);
   app.use('/api/v1/support-staff', supportStaffRoutes);
   app.use('/api/v1/principal', principalRoutes);
+  app.use('/api/v1/transfer-certificates', transferCertificateRoutes);
   app.use('/api/v1/timetable', timetableRoutes);
   app.use('/api/v1/timetable-display', timetableDisplayRoutes);
   app.use('/api/v1/timetable-master', timetableMasterRoutes);

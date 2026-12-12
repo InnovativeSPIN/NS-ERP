@@ -482,6 +482,14 @@ const pendingApprovals = ResourcePage(Res(
     Act('Reject', '/executive/approve/leave/{id}', body: {'action': 'reject'}),
   ],
 ));
+// students who left with a Transfer Certificate; issuing one removes the student from every list
+ResourcePage transferCertificates({bool issue = true}) => ResourcePage(Res(
+  'Transfer Certificates',
+  '/transfer-certificates',
+  line: '{name}  •  {register_no}',
+  sub: '{department} • {class_name} • {tc_date} • {reason}',
+  add: issue ? const [In('registerNo', 'Register number', required: true), In('reason', 'Reason')] : const [],
+));
 const reports = DataPage('Reports', '/insights/reports', footer: _ReportDownloads());
 
 /// The website's Reports page downloads.
@@ -571,6 +579,7 @@ final superMenu = <(String, List<Entry>)>[
     _e(Icons.keyboard_double_arrow_up, 'Promote All', const PromoteAllPage()),
     _e(Icons.history, 'Promotion History', promotionHistory()),
     _e(Icons.description_outlined, 'Course Plan Templates', courseTemplates),
+    _e(Icons.logout, 'Transfer Certificates', transferCertificates()),
   ]),
   ('Attendance and results', [
     _e(Icons.fact_check_outlined, 'Daily Attendance', dailyAttendance),
@@ -604,6 +613,7 @@ List<(String, List<Entry>)> principalMenu({required bool edit}) => [
         _e(Icons.groups_outlined, 'Student Directory', principalStudents()),
         _e(Icons.list_alt_outlined, 'Nominal Roll', nominalRoll()),
         _e(Icons.menu_book_outlined, 'Course Plans', const CollegeCoursePlansPage()),
+        _e(Icons.logout, 'Transfer Certificates', transferCertificates(issue: edit)),
         _e(Icons.engineering_outlined, 'Support Staff', supportStaff()),
         _e(Icons.event_outlined, 'Planner', planner(edit: edit)),
         _e(Icons.currency_rupee, 'Fees Pending', feesPending),

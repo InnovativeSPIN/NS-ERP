@@ -51,6 +51,7 @@ export function AppSidebar({
     { label: 'Departments', path: '/admin/superadmin/departments', icon: <Building2 className="w-5 h-5" /> },
     { label: 'Classes', path: '/admin/superadmin/classes', icon: <Users className="w-5 h-5" /> },
     { label: 'Promotion', path: '/admin/superadmin/promotion', icon: <GraduationCap className="w-5 h-5" /> },
+    { label: 'Transfer Certificates', path: '/admin/superadmin/transfer-certificates', icon: <GraduationCap className="w-5 h-5" /> },
     { label: 'Past Records', path: '/admin/superadmin/past-records', icon: <GraduationCap className="w-5 h-5" /> },
     { label: 'Access Requests', path: '/admin/superadmin/access-requests', icon: <ShieldCheck className="w-5 h-5" /> },
     { label: 'Holidays', path: '/admin/superadmin/holidays', icon: <Calendar className="w-5 h-5" /> },

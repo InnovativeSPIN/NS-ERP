@@ -25,6 +25,7 @@ import { StudentProfileView } from "./pages/StudentProfileView";
 import SubjectAllocation from './pages/SubjectAllocation';
 import MyCoursePlan from './pages/MyCoursePlan';
 import FacultyCoursePlans from './pages/FacultyCoursePlans';
+import TransferCertificates from '@/components/common/TransferCertificates';
 import TimetableMasterManagement from './pages/TimetableMasterManagement';
 import TimetableSlotsManagement from './pages/TimetableSlotsManagement';
 import LeaveWithAlteration from './pages/LeaveWithAlteration';
@@ -62,6 +63,7 @@ const DepartmentAdminRoutes = () => (
               <Route path="subject-allocation" element={<SubjectAllocation />} />
               <Route path="my-course-plan" element={<MyCoursePlan />} />
               <Route path="faculty-course-plans" element={<FacultyCoursePlans />} />
+              <Route path="transfer-certificates" element={<TransferCertificates />} />
               <Route path="attendance" element={<Attendance />} />
               <Route path="academics" element={<Academics />} />
               <Route path="past-access" element={<PastAccess />} />

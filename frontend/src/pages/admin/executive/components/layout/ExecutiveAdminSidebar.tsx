@@ -60,6 +60,7 @@ export function ExecutiveAdminSidebar({
     { label: 'IA1 / IA2 Results', path: '/admin/executive/ia-results', icon: <TrendingUp className="w-5 h-5" /> },
     { label: 'Semester Results', path: '/admin/executive/semester-results', icon: <GraduationCap className="w-5 h-5" /> },
     { label: 'Course Plans', path: '/admin/executive/course-plans', icon: <FileText className="w-5 h-5" /> },
+    { label: 'Transfer Certificates', path: '/admin/executive/transfer-certificates', icon: <GraduationCap className="w-5 h-5" /> },
     { label: 'Activity Planner', path: '/admin/executive/planner', icon: <Calendar className="w-5 h-5" /> },
     { label: 'Nominal Roll', path: '/admin/executive/nominal-roll', icon: <List className="w-5 h-5" /> },
     { label: 'Student Profiles', path: '/admin/executive/students', icon: <GraduationCap className="w-5 h-5" /> },

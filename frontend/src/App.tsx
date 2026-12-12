@@ -14,6 +14,7 @@ const SuperAdminFaculty = lazy(() => import('./pages/admin/superadmin/Faculty'))
 const SuperAdminDepartments = lazy(() => import('./pages/admin/superadmin/Departments'));
 const SuperAdminClasses = lazy(() => import('./pages/admin/superadmin/Classes'));
 const SuperAdminPromotion = lazy(() => import('./pages/admin/superadmin/Promotion'));
+const TransferCertificates = lazy(() => import('./pages/admin/superadmin/TransferCertificates'));
 const SuperAdminAccessRequests = lazy(() => import('./pages/admin/superadmin/AccessRequests'));
 const SuperAdminHolidays = lazy(() => import('./pages/admin/superadmin/Holidays'));
 const SuperAdminSettings = lazy(() => import('./pages/admin/superadmin/Settings'));
@@ -145,6 +146,7 @@ const AppRoutes = () => (
         <Route path="/admin/superadmin/departments" element={guard(SUPER, <SuperAdminDepartments />)} />
         <Route path="/admin/superadmin/classes" element={guard(SUPER, <SuperAdminClasses />)} />
         <Route path="/admin/superadmin/promotion" element={guard(SUPER, <SuperAdminPromotion />)} />
+        <Route path="/admin/superadmin/transfer-certificates" element={guard(SUPER, <TransferCertificates />)} />
         <Route path="/admin/superadmin/past-records" element={guard(SUPER, <SuperAdminPastRecords />)} />
         <Route path="/admin/superadmin/access-requests" element={guard(SUPER, <SuperAdminAccessRequests />)} />
         <Route path="/admin/superadmin/holidays" element={guard(SUPER, <SuperAdminHolidays />)} />

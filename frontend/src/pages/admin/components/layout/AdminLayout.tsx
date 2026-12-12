@@ -62,6 +62,7 @@ const navItemsByRole: Record<string, NavItem[]> = {
     { label: 'Academic Performance', path: '/admin/executive/academic-performance', icon: <TrendingUp className="h-5 w-5" /> },
     { label: 'Time Table', path: '/admin/superadmin/timetable', icon: <Calendar className="h-5 w-5" /> },
     { label: 'Course Plans', path: '/admin/executive/course-plans', icon: <FileText className="h-5 w-5" /> },
+    { label: 'Transfer Certificates', path: '/admin/executive/transfer-certificates', icon: <GraduationCap className="h-5 w-5" /> },
     { label: 'Students', path: '/admin/executive/students', icon: <GraduationCap className="h-5 w-5" /> },
     { label: 'Faculty', path: '/admin/executive/faculty', icon: <Users className="h-5 w-5" /> },
     { label: 'Leave Requests', path: '/admin/executive/leave-requests', icon: <Calendar className="h-5 w-5" /> },

@@ -52,6 +52,7 @@ const menuItems = [
   { title: "Subject Allocation", url: "/admin/department-admin/subject-allocation", icon: BookOpen },
   { title: "My Course Plans", url: "/admin/department-admin/my-course-plan", icon: Book },
   { title: "Faculty Course Plans", url: "/admin/department-admin/faculty-course-plans", icon: Users },
+  { title: "Transfer Certificates", url: "/admin/department-admin/transfer-certificates", icon: GraduationCap },
   { title: "Timetable", url: "/admin/department-admin/timetable", icon: Calendar },
   { title: "Timetable Master", url: "/admin/department-admin/timetable-master", icon: CalendarDays },
   { title: "Attendance", url: "/admin/department-admin/attendance", icon: ClipboardCheck },
