@@ -8,6 +8,8 @@ node_modules/
 
 # Build outputs
 dist/
+# the built website is committed, so "git pull" on the server updates it (see DEPLOY-UBUNTU.txt)
+!frontend/dist/
 build/
 
 # Database backups

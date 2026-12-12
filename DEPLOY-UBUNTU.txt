@@ -5,8 +5,8 @@ Replace these everywhere below:
   erp.yourcollege.edu   the address people will open (a domain pointing at the server)
   CHOOSE_DB_PASSWORD    a new strong password for the database user
 
-Starting passwords for sign-in are in the file ACCOUNT-PASSWORDS.txt. This repository holds
-them and the full database, so it must stay private.
+Starting passwords for sign-in are NOT in this repository. They are in the file
+ACCOUNT-PASSWORDS.txt that was handed over separately.
 
 
 1. PREPARE THE SERVER
@@ -102,7 +102,7 @@ Set these lines (add any that are missing):
 5. INSTALL AND START
 --------------------
   cd /var/www/ns-erp/backend  && sudo -u nserp npm ci --omit=dev
-  cd /var/www/ns-erp/frontend && sudo -u nserp npm ci && sudo -u nserp npm run build
+  (the website is already built and comes with the download; do not build it on the server)
   sudo -u nserp mkdir -p /var/www/ns-erp/backend/public/uploads
 
   cd /var/www/ns-erp/backend
@@ -200,8 +200,12 @@ Copy backups off the server regularly.
 ------------------
   cd /var/www/ns-erp && sudo -u nserp git pull
   cd backend  && sudo -u nserp npm ci --omit=dev
-  cd ../frontend && sudo -u nserp npm ci && sudo -u nserp npm run build
   sudo -u nserp pm2 restart ns-erp
+
+The built website (frontend/dist) is part of the pull. Do NOT run "npm run build" on the server.
+If git pull refuses because the website was built there earlier, undo that build and pull again:
+  sudo -u nserp git checkout -- frontend/dist ; sudo -u nserp git clean -fd frontend/dist
+  sudo -u nserp git pull
 
 Never reload database/dumps/nscet_erp.sql.gz during an update.
 
@@ -211,4 +215,5 @@ IF SOMETHING GOES WRONG
   502 Bad Gateway          the app is not running:  sudo -u nserp pm2 logs ns-erp
   "Database Error"         check MYSQL_USER / MYSQL_PASSWORD / MYSQL_DATABASE in .env
   "origin is not allowed"  FRONTEND_URL must be exactly the address in the browser
-  Page is blank            the website was not built: run step 5 again
+  Page is blank            the website files are missing: git pull again
+  Website looks old        pull again, restart (pm2 restart ns-erp), then press Ctrl+F5 in the browser

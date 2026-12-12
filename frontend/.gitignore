@@ -11,9 +11,7 @@ backend/node_modules/
 .env.production.local
 
 # Build outputs
-/dist
 /build
-frontend/dist/
 backend/dist/
 
 # IDE and editor files

@@ -1,0 +1,1 @@
+const o=(e=new Date)=>{const n=e.getMonth(),t=n>=5?e.getFullYear():e.getFullYear()-1,a=`${t}-${String((t+1)%100).padStart(2,"0")}`,r=n>=5&&n<=10?"Odd":"Even";return{year:a,term:r,label:`${a} (${r})`,fullYear:`${t}-${t+1}`}};export{o as a};
