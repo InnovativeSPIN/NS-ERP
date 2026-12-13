@@ -338,6 +338,7 @@ Future<String> _uploadSubjects(String csv) async {
 const subjects = ResourcePage(Res(
   'Subjects',
   '/admin/subjects',
+  show: ('period', {'Current subjects': 'current', 'Earlier semesters (promoted)': 'earlier', 'All subjects': 'all'}),
   line: '{code}  {name}',
   sub: '{department.short_name} • Sem {semester} • {type} • {credits} credits',
   filters: ['department.short_name', 'semester', 'type', 'batch'],

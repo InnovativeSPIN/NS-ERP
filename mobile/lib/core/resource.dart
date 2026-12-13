@@ -69,6 +69,9 @@ class Res {
   final List<In> params;
   final Map<String, dynamic> query;
 
+  /// A "Show" choice the server applies: (query key, label -> value). The first is the default.
+  final (String, Map<String, String>)? show;
+
   /// Details are fetched from here (with {id}) when the list row is not the whole record.
   final String? detail;
 
@@ -96,6 +99,7 @@ class Res {
       this.filters = const [],
       this.params = const [],
       this.query = const {},
+      this.show,
       this.detail,
       this.add = const [],
       this.edit = const [],
@@ -424,6 +428,7 @@ class _ResourceState extends State<ResourcePage> {
   String? _error;
   String _search = '';
   final _picked = <String, String>{};
+  late String? _shown = res.show?.$2.keys.first;
   final _params = <String, dynamic>{};
 
   @override
@@ -447,7 +452,10 @@ class _ResourceState extends State<ResourcePage> {
     if (widget.rows != null || !mounted) return;
     setState(() => _error = null);
     try {
-      final body = await Api.instance.get(res.path, query: {...res.query, ..._params});
+      final asked = _shown;
+      final body = await Api.instance.get(res.path,
+          query: {...res.query, ..._params, if (res.show != null) res.show!.$1: res.show!.$2[asked]});
+      if (asked != _shown) return; // the choice changed while this was loading
       final found = dig(body, res.root);
       if (mounted) setState(() => _rows = asRows(found is Map ? found.values.toList() : found));
     } on ApiException catch (e) {
@@ -615,6 +623,26 @@ class _ResourceState extends State<ResourcePage> {
                     Padding(
                       padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
                       child: Wrap(spacing: 8, children: _fileButtons()),
+                    ),
+                  if (res.show != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: PopupMenuButton<String>(
+                          onSelected: (v) {
+                            setState(() {
+                              _shown = v;
+                              _rows = null;
+                              _picked.clear();
+                              _search = '';
+                            });
+                            _load();
+                          },
+                          itemBuilder: (_) => [for (final k in res.show!.$2.keys) PopupMenuItem(value: k, child: Text(k))],
+                          child: Chip(label: Text('Show: $_shown'), avatar: const Icon(Icons.arrow_drop_down, size: 18)),
+                        ),
+                      ),
                     ),
                   if (rows.length > 6)
                     Padding(
