@@ -99,7 +99,6 @@ export interface CoursePlan {
   details: Record<string, any>;
   progress: Record<string, any>;
   complete: boolean;
-  missing: { key: string; label: string; problem: string }[];
   lessons: Lesson[];
   students: { registerNumber: string; name: string }[]; // nominal roll of the allocated class
 }
@@ -151,7 +150,7 @@ export const uploadTemplate = async (assignmentId: number, part: 'details' | 'pl
   const form = new FormData();
   form.append('file', file);
   const res = await docxRequest(`/${assignmentId}/upload/${part}`, { method: 'POST', body: form });
-  return (await res.json()).data as { complete?: boolean; missing?: CoursePlan['missing']; topics?: number; sections?: number };
+  return (await res.json()).data as { topics?: number; sections?: number };
 };
 
 export const dateText = (value?: string | null) => {

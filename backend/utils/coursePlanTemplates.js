@@ -1,7 +1,7 @@
 // The college course plan formats (NAC/TLP-07a, 07a.2, 08a, 09), one per subject type.
 // The same definition drives the entry form, the document view and the checks on the server.
 //
-// `details`  - everything a faculty member must fill in before teaching starts.
+// `details`  - the course details. Nothing is mandatory.
 // `progress` - the course plan itself, added bit by bit as the course goes on.
 
 const BLOOMS = ['Remember', 'Understand', 'Apply', 'Analyze', 'Evaluate', 'Create'];
@@ -10,11 +10,11 @@ export const PO_COLUMNS = [...Array.from({ length: 12 }, (_, i) => `PO${i + 1}`)
 export const SUBJECT_TYPES = { Theory: 'theory', 'Theory+Practical': 'theorylab', Project: 'project' };
 export const SUBJECT_TYPE_LABELS = { Theory: 'Theory', 'Theory+Practical': 'Theory cum Lab', Project: 'Project' };
 
-const text = (key, label, extra = {}) => ({ key, label, kind: 'text', required: true, ...extra });
-const area = (key, label, extra = {}) => ({ key, label, kind: 'textarea', required: true, ...extra });
-const list = (key, label, extra = {}) => ({ key, label, kind: 'list', required: true, ...extra });
+const text = (key, label, extra = {}) => ({ key, label, kind: 'text', required: false, ...extra });
+const area = (key, label, extra = {}) => ({ key, label, kind: 'textarea', required: false, ...extra });
+const list = (key, label, extra = {}) => ({ key, label, kind: 'list', required: false, ...extra });
 const col = (key, label, type = 'text', extra = {}) => ({ key, label, type, ...extra });
-const table = (key, label, columns, extra = {}) => ({ key, label, kind: 'table', columns, required: true, ...extra });
+const table = (key, label, columns, extra = {}) => ({ key, label, kind: 'table', columns, required: false, ...extra });
 
 const courseCode = text('course_code', 'Course code (as in the course file, e.g. C304)');
 const choice = text('choice', 'Choice / category (e.g. Core, ES (PC))');
@@ -25,9 +25,9 @@ const outcomes = (label) => table('outcomes', label, [
   col('bloom', "Bloom's taxonomy level", 'text', { suggestions: BLOOMS }),
 ]);
 
-const mapping = (label) => ({ key: 'mapping', label, kind: 'matrix', required: true, columns: PO_COLUMNS, rowsFrom: 'outcomes', help: "3 = Strong, 2 = Moderate, 1 = Low, '-' = not mapped" });
+const mapping = (label) => ({ key: 'mapping', label, kind: 'matrix', required: false, columns: PO_COLUMNS, rowsFrom: 'outcomes', help: "3 = Strong, 2 = Moderate, 1 = Low, '-' = not mapped" });
 
-const evaluation = (key, label, items, extra = {}) => ({ key, label, kind: 'choices', required: true, items, options: ['Yes', 'No', 'NA'], ...extra });
+const evaluation = (key, label, items, extra = {}) => ({ key, label, kind: 'choices', required: false, items, options: ['Yes', 'No', 'NA'], ...extra });
 
 const direct = (withLab) => evaluation('evaluation_direct', 'CO assessment - direct', [
   'Internal / Model test', 'Unit test / CAT', 'Case study', 'Assignment / Seminar', 'Quiz',
@@ -266,31 +266,4 @@ export function cleanDetails(template, input) {
   const data = {};
   for (const field of template.details) data[field.key] = cleanField(field, asObject(input)[field.key], data);
   return data;
-}
-
-/** What is still missing before the course plan can be started. Empty list = complete. */
-export function missingDetails(template, details) {
-  const data = asObject(details);
-  const missing = [];
-  for (const field of template.details) {
-    if (!field.required) continue;
-    const value = data[field.key];
-    if (field.kind === 'list') {
-      const min = field.minItems || 1;
-      if (!value || value.length < min) missing.push({ key: field.key, label: field.label, problem: min > 1 ? `Enter at least ${min}` : 'Enter at least one' });
-    } else if (field.kind === 'table') {
-      if (!value?.length) missing.push({ key: field.key, label: field.label, problem: 'Add at least one row' });
-      else if (value.some((row) => field.columns.some((c) => !row[c.key]))) missing.push({ key: field.key, label: field.label, problem: 'Fill every column of each row' });
-    } else if (field.kind === 'matrix') {
-      const rows = (data[field.rowsFrom] || []).length;
-      if (!rows || !value || value.length < rows || value.some((row) => field.columns.some((c) => !row[c]))) {
-        missing.push({ key: field.key, label: field.label, problem: "Fill every cell for each course outcome ('-' if not mapped)" });
-      }
-    } else if (field.kind === 'choices') {
-      if (field.items.some((item) => !value?.[item])) missing.push({ key: field.key, label: field.label, problem: 'Answer every item' });
-    } else if (!value) {
-      missing.push({ key: field.key, label: field.label, problem: 'Required' });
-    }
-  }
-  return missing;
 }

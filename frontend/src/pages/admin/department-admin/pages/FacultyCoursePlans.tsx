@@ -8,8 +8,7 @@ import { DocumentView } from '@/components/coursePlan/DocumentView';
 
 const status = (s: CourseSummary) => {
   if (!s.planType) return { text: 'No format for this subject type', style: 'bg-gray-100 text-gray-600' };
-  if (s.detailsComplete) return { text: 'Details complete', style: 'bg-green-100 text-green-700' };
-  if (s.detailsStarted) return { text: 'Details incomplete', style: 'bg-amber-100 text-amber-700' };
+  if (s.detailsComplete) return { text: 'Details saved', style: 'bg-green-100 text-green-700' };
   return { text: 'Not started', style: 'bg-red-100 text-red-700' };
 };
 
@@ -99,11 +98,6 @@ function PlanView({ id, onBack }: { id: number; onBack: () => void }) {
       {!error && !plan && <p className="text-gray-400 py-10 text-center">Loading course plan...</p>}
       {plan && (
         <>
-          {!plan.complete && (
-            <p className="bg-amber-50 border border-amber-200 text-amber-800 text-sm rounded-lg px-3 py-2 mb-3">
-              {plan.info.staffName} has not completed the course details yet. Still needed: {plan.missing.map((m) => m.label).join('; ')}
-            </p>
-          )}
           <DocumentView plan={plan} />
         </>
       )}

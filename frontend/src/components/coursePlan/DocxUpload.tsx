@@ -41,7 +41,7 @@ export function DocxUpload({ plan, part, onUploaded }: { plan: CoursePlan; part:
     setMessage({
       ok: true,
       text: part === 'details'
-        ? result.complete ? 'Uploaded. Course details are complete - you can now add the course plan.' : `Uploaded and saved. ${result.missing?.length} item(s) are still needed, marked below.`
+        ? 'Uploaded and saved.'
         : `Uploaded: ${result.topics} topic(s)${result.sections ? ` and ${result.sections} other section(s)` : ''} saved.`,
     });
   });

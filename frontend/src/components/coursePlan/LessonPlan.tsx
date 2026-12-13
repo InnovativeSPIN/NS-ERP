@@ -138,7 +138,7 @@ export function LessonPlan({ plan, reload }: { plan: CoursePlan; reload: () => P
           {label('Tentative date', <input type="date" className={inputClass} value={form.tentative_date} onChange={(e) => set('tentative_date', e.target.value)} />)}
           {label(config.topicLabel, <textarea rows={2} required className={inputClass} value={form.topic} onChange={(e) => set('topic', e.target.value)} />, true)}
           {label('Course outcome', (
-            <select className={inputClass} required value={form.co_number} onChange={(e) => set('co_number', e.target.value)}>
+            <select className={inputClass} value={form.co_number} onChange={(e) => set('co_number', e.target.value)}>
               <option value="">Choose</option>
               {form.co_number && !outcomes.some((o) => o.code === form.co_number) && <option value={form.co_number}>{form.co_number}</option>}
               {outcomes.map((o, i) => <option key={i} value={(o.code || `CO${i + 1}`).slice(0, 20)}>{o.code || `CO${i + 1}`}</option>)}

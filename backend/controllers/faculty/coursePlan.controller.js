@@ -9,7 +9,7 @@ import { models, sequelize } from '../../models/index.js';
 import { PARTS, buildDocxTemplate, readDocxTemplate } from '../../utils/coursePlanDocx.js';
 import { isClosedClass } from '../../utils/pastRecords.js';
 import { CoursePlanVerification } from '../../models/CoursePlanVerification.model.js';
-import { TEMPLATES, SUBJECT_TYPES, SUBJECT_TYPE_LABELS, cleanDetails, cleanField, missingDetails } from '../../utils/coursePlanTemplates.js';
+import { TEMPLATES, SUBJECT_TYPES, SUBJECT_TYPE_LABELS, cleanDetails, cleanField } from '../../utils/coursePlanTemplates.js';
 
 const { FacultySubjectAssignment, Subject, Class: ClassModel, Department, Faculty, Student, CourseLessonPlan, CoursePlanDocument } = models;
 
@@ -92,12 +92,11 @@ const documentOf = (assignment) => CoursePlanDocument.findOne({ where: planKey(a
 // A document counts as complete only if it was completed for the format the subject has now.
 const isComplete = (document, template) => Boolean(document?.detailsCompletedAt && document.planType === template.key);
 
+// Nothing is mandatory, so the course plan is open at once; its record is made on the first write.
 async function readyDocument(assignment) {
   const template = await templateOf(assignment);
-  const document = await documentOf(assignment);
-  if (!isComplete(document, template)) {
-    throw new ErrorResponse('Fill in all the course details first. The course plan opens after that.', 400);
-  }
+  const document = (await documentOf(assignment))
+    || (await CoursePlanDocument.create({ ...planKey(assignment), planType: template.key, details: {}, progress: {} }));
   return { template, document };
 }
 
@@ -161,8 +160,8 @@ async function buildPlan(assignment) {
     template,
     details,
     progress: document?.progress || {},
-    complete: isComplete(document, template),
-    missing: missingDetails(template, details),
+    complete: true, // the installed app locks the course plan on this
+    missing: [],
     lessons,
     students: await nominalRoll(assignment.class_id),
   };
@@ -288,22 +287,12 @@ export const verifyCoursePlan = asyncHandler(async (req, res) => {
 // @route PUT /api/v1/faculty/academics/my-course-plans/:assignmentId/details
 async function storeDetails(assignment, template, input) {
   const details = cleanDetails(template, input);
-  const missing = missingDetails(template, details);
   const document = await documentOf(assignment);
-  const wasComplete = isComplete(document, template);
-
-  // Drafts are fine until it is first completed; after that nothing required may be emptied again.
-  if (wasComplete && missing.length) {
-    throw new ErrorResponse(`These are required and cannot be left empty: ${missing.map((m) => m.label).join(', ')}`, 400);
-  }
-  const values = {
-    details,
-    planType: template.key,
-    detailsCompletedAt: missing.length ? null : (wasComplete ? document.detailsCompletedAt : new Date()),
-  };
+  const values = { details, planType: template.key, detailsCompletedAt: document?.detailsCompletedAt || new Date() };
   if (document) await document.update(values);
   else await CoursePlanDocument.create({ ...planKey(assignment), ...values, progress: {} });
-  return { details, missing, complete: !missing.length };
+  // the installed app still reads these two
+  return { details, missing: [], complete: true };
 }
 
 export const saveDetails = asyncHandler(async (req, res) => {
@@ -532,7 +521,6 @@ export const uploadDocx = asyncHandler(async (req, res) => {
   const assignment = await ownAssignment(req);
   const template = await templateOf(assignment);
   const buffer = uploadedDocx(req);
-  // the course plan opens only after the course details are complete, as in the form
   const ready = part === 'plan' ? await readyDocument(assignment) : null;
   const { values, lessons, problems } = await readDocxTemplate(buffer, template, part);
   if (!Object.keys(values).length && !lessons.length && !problems.length) {
@@ -545,8 +533,8 @@ export const uploadDocx = asyncHandler(async (req, res) => {
 
   if (part === 'details') {
     const saved = (await documentOf(assignment))?.details || {};
-    const result = await storeDetails(assignment, template, mergeDetails(template, saved, values));
-    return res.json({ success: true, data: { sections: Object.keys(values).length, missing: result.missing, complete: result.complete } });
+    await storeDetails(assignment, template, mergeDetails(template, saved, values));
+    return res.json({ success: true, data: { sections: Object.keys(values).length } });
   }
 
   const entries = lessons.map(lessonValues); // every row is checked before anything changes

@@ -151,6 +151,13 @@ export function FieldInput(props: Props) {
     const ticked: string[] = value || [];
     return (
       <div className="grid gap-1 md:grid-cols-2">
+        <button
+          type="button"
+          onClick={() => onChange(field.items!.every((x) => ticked.includes(x)) ? [] : [...field.items!])}
+          className="md:col-span-2 justify-self-start mb-1 text-sm font-semibold text-[#511414] hover:underline"
+        >
+          {field.items!.every((x) => ticked.includes(x)) ? 'Uncheck all' : 'Check all'}
+        </button>
         {field.items!.map((item, i) => (
           <label key={item} className="flex gap-2 items-start text-sm text-gray-700">
             <input

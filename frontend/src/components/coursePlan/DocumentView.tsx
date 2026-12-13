@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { Printer } from 'lucide-react';
+import { FileText, Printer } from 'lucide-react';
 import { dateText, type Column, type CoursePlan, type Field } from './api';
 import { Letterhead, Watermark, PrintWatermark, LETTERHEAD_CSS, PRINT_CSS } from './Letterhead';
 
@@ -88,12 +88,18 @@ function Value({ field, data }: { field: Field; data: Record<string, any> }) {
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII', 'XIX', 'XX', 'XXI', 'XXII', 'XXIII', 'XXIV', 'XXV'];
 
-/** The filled-in course plan laid out like the college format, ready to print or save as PDF. */
+/** The filled-in course plan laid out like the college format, ready to export as PDF or Word. */
 export function DocumentView({ plan }: { plan: CoursePlan }) {
   const ref = useRef<HTMLDivElement>(null);
   const { info, template, details, progress, lessons } = plan;
   const config = template.lessons;
   const year = `${info.academicYear} (${info.term} Semester)`;
+
+  const word = async () => {
+    if (!ref.current) return;
+    const { exportWord } = await import('./exportWord'); // the Word library loads only when asked for
+    await exportWord(ref.current, `${info.subjectCode} ${template.title}`);
+  };
 
   const print = () => {
     const win = window.open('', '_blank', 'width=900,height=700');
@@ -130,9 +136,12 @@ export function DocumentView({ plan }: { plan: CoursePlan }) {
 
   return (
     <div>
-      <div className="flex justify-end mb-3">
+      <div className="flex flex-wrap justify-end gap-2 mb-3">
+        <button type="button" onClick={word} className="inline-flex items-center gap-2 px-4 py-2 border border-[#511414] text-[#511414] text-sm font-semibold rounded-lg">
+          <FileText className="w-4 h-4" /> Export Word
+        </button>
         <button type="button" onClick={print} className="inline-flex items-center gap-2 px-4 py-2 bg-[#511414] hover:bg-[#511414] text-white text-sm font-semibold rounded-lg">
-          <Printer className="w-4 h-4" /> Print / Save as PDF
+          <Printer className="w-4 h-4" /> Export PDF
         </button>
       </div>
       <style>{CSS}</style>

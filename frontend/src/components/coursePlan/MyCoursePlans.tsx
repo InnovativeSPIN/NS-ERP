@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ArrowLeft, BookOpen, CheckCircle2, Lock } from 'lucide-react';
+import { ArrowLeft, BookOpen } from 'lucide-react';
 import { call, type CoursePlan, type CourseSummary, type Field } from './api';
 import { FieldInput } from './FieldInput';
 import { LessonPlan } from './LessonPlan';
@@ -44,10 +44,10 @@ function SubjectList({ onOpen }: { onOpen: (id: number) => void }) {
           <p className="text-sm mt-3">
             {!s.planType ? (
               <span className="text-gray-500">No course plan format for this subject type. Ask your HOD to set it.</span>
-            ) : s.detailsComplete ? (
-              <span className="text-green-700">Course details complete. {s.topics} topic(s) planned, {s.topicsCovered} taught.</span>
             ) : (
-              <span className="text-amber-700">{s.detailsStarted ? 'Course details are incomplete.' : 'Course details not filled in yet.'}</span>
+              <span className={s.detailsComplete ? 'text-green-700' : 'text-amber-700'}>
+                {s.detailsComplete ? 'Course details saved.' : 'Course details not filled in yet.'} {s.topics} topic(s) planned, {s.topicsCovered} taught.
+              </span>
             )}
           </p>
           <button type="button" disabled={!s.planType} onClick={() => onOpen(s.assignmentId)} className={`${primary} mt-4 self-start`}>
@@ -61,7 +61,6 @@ function SubjectList({ onOpen }: { onOpen: (id: number) => void }) {
 
 function DetailsForm({ plan, reload }: { plan: CoursePlan; reload: () => Promise<void> }) {
   const [data, setData] = useState<Record<string, any>>(plan.details);
-  const [missing, setMissing] = useState(plan.missing);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -69,13 +68,9 @@ function DetailsForm({ plan, reload }: { plan: CoursePlan; reload: () => Promise
     setBusy(true);
     setMessage(null);
     try {
-      const result = await call<{ details: any; missing: CoursePlan['missing']; complete: boolean }>(`/${plan.info.assignmentId}/details`, 'PUT', { details: data });
+      const result = await call<{ details: any }>(`/${plan.info.assignmentId}/details`, 'PUT', { details: data });
       setData(result.details);
-      setMissing(result.missing);
-      setMessage({
-        ok: true,
-        text: result.complete ? 'Saved. Course details are complete - you can now add the course plan.' : `Saved as draft. ${result.missing.length} item(s) still needed.`,
-      });
+      setMessage({ ok: true, text: 'Saved' });
       await reload();
     } catch (e: any) {
       setMessage({ ok: false, text: e.message });
@@ -84,21 +79,12 @@ function DetailsForm({ plan, reload }: { plan: CoursePlan; reload: () => Promise
     }
   };
 
-  const problem = (key: string) => missing.find((m) => m.key === key)?.problem;
-
   return (
     <div className="space-y-4">
-      <p className="text-sm text-gray-600">
-        Fields marked <span className="text-red-600">*</span> must all be filled before the course plan opens. You can save a draft at any time.
-      </p>
+      <p className="text-sm text-gray-600">Fill in whatever applies to your course. You can save and come back at any time.</p>
       {plan.template.details.map((field: Field) => (
         <div key={field.key} className="bg-white rounded-xl shadow p-4 md:p-5">
-          <div className="flex flex-wrap justify-between gap-2 mb-2">
-            <h3 className="font-semibold text-gray-900 text-sm">
-              {field.label} {field.required && <span className="text-red-600">*</span>}
-            </h3>
-            {problem(field.key) && <span className="text-xs text-amber-700">{problem(field.key)}</span>}
-          </div>
+          <h3 className="font-semibold text-gray-900 text-sm mb-2">{field.label}</h3>
           {field.help && <p className="text-xs text-gray-400 mb-2">{field.help}</p>}
           <FieldInput field={field} data={data} value={data[field.key]} onChange={(v) => setData((d) => ({ ...d, [field.key]: v }))} />
         </div>
@@ -159,7 +145,7 @@ function Subject({ id, onBack }: { id: number; onBack: () => void }) {
   const reload = useCallback(async () => {
     const data = await call<CoursePlan>(`/${id}`);
     setPlan(data);
-    setTab((t) => t || (data.complete ? 'plan' : 'details'));
+    setTab((t) => t || (data.lessons.length ? 'plan' : 'details'));
   }, [id]);
 
   useEffect(() => {
@@ -179,10 +165,10 @@ function Subject({ id, onBack }: { id: number; onBack: () => void }) {
     setVersion((v) => v + 1);
   };
 
-  const { info, template, complete } = plan;
-  const tabs: { key: Tab; label: string; icon?: React.ReactNode }[] = [
-    { key: 'details', label: '1. Course details', icon: complete ? <CheckCircle2 className="w-4 h-4" /> : undefined },
-    { key: 'plan', label: '2. Course plan', icon: complete ? undefined : <Lock className="w-4 h-4" /> },
+  const { info, template } = plan;
+  const tabs: { key: Tab; label: string }[] = [
+    { key: 'details', label: '1. Course details' },
+    { key: 'plan', label: '2. Course plan' },
     { key: 'view', label: 'View / Print' },
   ];
 
@@ -206,11 +192,10 @@ function Subject({ id, onBack }: { id: number; onBack: () => void }) {
             role="tab"
             aria-selected={tab === t.key}
             type="button"
-            disabled={t.key === 'plan' && !complete}
             onClick={() => setTab(t.key)}
-            className={`inline-flex items-center gap-1 px-4 py-2 rounded-md text-sm font-semibold disabled:opacity-50 ${tab === t.key ? 'bg-[#511414] text-white' : 'text-gray-600 hover:bg-gray-100'}`}
+            className={`px-4 py-2 rounded-md text-sm font-semibold ${tab === t.key ? 'bg-[#511414] text-white' : 'text-gray-600 hover:bg-gray-100'}`}
           >
-            {t.label} {t.icon}
+            {t.label}
           </button>
         ))}
       </div>
@@ -221,7 +206,7 @@ function Subject({ id, onBack }: { id: number; onBack: () => void }) {
           <DetailsForm key={version} plan={plan} reload={reload} />
         </>
       )}
-      {tab === 'plan' && complete && (
+      {tab === 'plan' && (
         <>
           <DocxUpload plan={plan} part="plan" onUploaded={uploaded} />
           <div key={version} className="space-y-4">
