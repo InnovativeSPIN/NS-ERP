@@ -278,10 +278,10 @@ const _subjectFields = [
   In('description', 'Description', kind: _area),
 ];
 
-const _subjectSample = 'code,name,department,credits,type,is_elective,is_laboratory,status\n'
-    'CS101,Programming Fundamentals,CSE,4,Theory,false,false,active\n'
-    'CS201,Database Management,CSE,4,Practical,false,true,active\n'
-    'LIB,Library Services,CSE,0,Seminar,false,false,active\n';
+const _subjectSample = 'code,name,department,semester,credits,type,is_elective,is_laboratory,status\n'
+    'CS101,Programming Fundamentals,CSE,1,4,Theory,false,false,active\n'
+    'CS201,Database Management,CSE,3,4,Practical,false,true,active\n'
+    'LIB,Library Services,CSE,,0,Seminar,false,false,active\n';
 
 /// Rows of the website's subjects CSV, and one line for each row that cannot be sent.
 ({List<Json> rows, List<String> errors}) parseSubjectCsv(String csv, List<Json> departments) {

@@ -5,6 +5,7 @@ import asyncHandler from '../../middleware/async.js';
 import { models, sequelize } from '../../models/index.js';
 import { Op } from 'sequelize';
 import { subjectPeriod } from '../../utils/pastRecords.js';
+import { restoreIfPast } from '../../utils/archiveSubjects.js';
 
 const { Subject, Department, Class, Student } = models;
 
@@ -143,6 +144,19 @@ export const getSubject = asyncHandler(async (req, res, next) => {
   }
 });
 
+// what a re-added past subject takes from the new entry; blanks keep what it had
+const restoreChanges = (body) => {
+  const semester = parseInt(body.semester, 10);
+  const changes = semester >= 1 && semester <= 8 ? { semester, sem_type: semester % 2 ? 'odd' : 'even', year: Math.ceil(semester / 2) } : {};
+  for (const key of ['academic_year', 'batch', 'type']) if (body[key]) changes[key] = body[key];
+  if (body.credits !== undefined && body.credits !== null && body.credits !== '') changes.credits = parseFloat(body.credits);
+  return changes;
+};
+const sendRestored = (res, s) => res.status(200).json({
+  success: true, restored: true, message: 'Brought back from past records',
+  data: { id: s.id, code: s.subject_code, name: s.subject_name, semester: s.semester, status: s.status },
+});
+
 // @desc      Create subject
 // @route     POST /api/v1/admin/subjects
 // @access    Private/SuperAdmin
@@ -202,6 +216,7 @@ export const createSubject = asyncHandler(async (req, res, next) => {
         }
       });
       if (existingSubject) {
+        if (await restoreIfPast(existingSubject, restoreChanges(req.body))) return sendRestored(res, existingSubject);
         return next(new ErrorResponse(`Subject "${code} - ${name}" (all departments) already exists`, 400));
       }
     } else {
@@ -215,6 +230,7 @@ export const createSubject = asyncHandler(async (req, res, next) => {
         }
       });
       if (existingSubject) {
+        if (await restoreIfPast(existingSubject, restoreChanges(req.body))) return sendRestored(res, existingSubject);
         return next(new ErrorResponse(`Subject "${code} - ${name}" already exists in this department`, 400));
       }
     }
@@ -357,6 +373,8 @@ export const updateSubject = asyncHandler(async (req, res, next) => {
   if (sem_type && !['odd', 'even'].includes(sem_type)) {
     return next(new ErrorResponse('Semester type must be either "odd" or "even"', 400));
   }
+
+  if (status === 'active') await restoreIfPast(subject);
 
   // Update subject - use database column names
   subject = await subject.update({
@@ -543,6 +561,10 @@ export const bulkUploadSubjects = asyncHandler(async (req, res, next) => {
           }
         });
         if (existingSubject) {
+          if (await restoreIfPast(existingSubject, restoreChanges(subjectData))) {
+            results.successful.push({ row: rowNumber, code, name, message: 'Brought back from past records' });
+            continue;
+          }
           throw new Error(`Subject "${code} - ${name}" already exists in this department`);
         }
 

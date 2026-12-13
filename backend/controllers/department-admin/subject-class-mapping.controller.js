@@ -40,6 +40,7 @@ export const getMappings = asyncHandler(async (req, res, next) => {
   }
 
   const where = { department_id: departmentId };
+  if (period !== 'all') where.status = 'active'; // retired mappings are history
 
   // Filter by class_id if provided
   if (class_id && class_id !== 'undefined' && class_id !== 'null') {
@@ -191,13 +192,17 @@ export const createMapping = asyncHandler(async (req, res, next) => {
     }
   });
 
-  if (existingMapping) {
+  if (existingMapping && existingMapping.status === 'active') {
     return next(new ErrorResponse('This subject-class mapping already exists for this semester and academic year', 409));
   }
 
   const changes = subjectChanges(subject, req.body, departmentId);
 
-  const mapping = await SubjectClassMapping.create({
+  // a retired mapping for the same class and term is switched back on (one row per term)
+  const mapping = existingMapping ? await existingMapping.update({
+    is_core: is_core !== undefined ? is_core : true,
+    status: status || 'active'
+  }) : await SubjectClassMapping.create({
     subject_id,
     class_id,
     department_id: departmentId,
@@ -321,7 +326,8 @@ export const getUnmappedSubjects = asyncHandler(async (req, res, next) => {
   // Get already mapped subjects
   const mappingWhere = {
     class_id: classId,
-    department_id: departmentId
+    department_id: departmentId,
+    status: 'active'
   };
   if (semester) {
     mappingWhere.semester = parseInt(semester);

@@ -144,6 +144,7 @@ export const allocateSubjectToFaculty = asyncHandler(async (req, res, next) => {
       transaction
     });
 
+    if (existingMapping && existingMapping.status !== 'active') await existingMapping.update({ status: 'active' }, { transaction });
     if (!existingMapping) {
       // Create subject-class mapping automatically
       await SubjectClassMapping.create({

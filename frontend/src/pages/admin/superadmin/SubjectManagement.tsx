@@ -109,6 +109,7 @@ export default function SuperAdminSubjectManagement() {
     is_laboratory: false,
     available_to_all_departments: false,
     branch_department_id: '',
+    semester: '',
     status: 'active',
   });
 
@@ -182,6 +183,7 @@ export default function SuperAdminSubjectManagement() {
       is_laboratory: false,
       available_to_all_departments: false,
       branch_department_id: '',
+      semester: '',
       status: 'active',
     });
     setFormModal({ open: true, mode: 'add' });
@@ -202,6 +204,7 @@ export default function SuperAdminSubjectManagement() {
       is_elective: subject.is_elective,
       is_laboratory: subject.is_laboratory,
       available_to_all_departments: subject.available_to_all_departments || false,
+      semester: subject.semester ? String(subject.semester) : '',
       status: subject.status,
     });
     setFormModal({ open: true, mode: 'edit', data: subject });
@@ -241,6 +244,7 @@ export default function SuperAdminSubjectManagement() {
         is_elective: formData.is_elective,
         is_laboratory: formData.is_laboratory,
         available_to_all_departments: formData.available_to_all_departments,
+        semester: formData.semester ? parseInt(formData.semester) : null,
         status: formData.status,
       };
 
@@ -269,7 +273,7 @@ export default function SuperAdminSubjectManagement() {
       }
 
       if (result.success) {
-        toast.success(formModal.mode === 'add' ? 'Subject created successfully' : 'Subject updated successfully');
+        toast.success(result.restored ? 'Subject brought back from past records' : formModal.mode === 'add' ? 'Subject created successfully' : 'Subject updated successfully');
         setFormModal({ open: false, mode: 'add' });
         fetchSubjects();
       } else {
@@ -278,6 +282,22 @@ export default function SuperAdminSubjectManagement() {
     } catch (error: any) {
       console.error('❌ Exception:', error);
       toast.error(error.message || 'Error saving subject');
+    }
+  };
+
+  const addToCurrent = async (subject: Subject) => {
+    try {
+      const response = await fetch(`/api/v1/admin/subjects/${subject.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'active' }),
+      });
+      const result = await response.json();
+      if (!result.success) throw new Error(result.error || 'Failed to add the subject back');
+      toast.success(`${subject.code} is a current subject again. The department can now add it to a class.`);
+      fetchSubjects();
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to add the subject back');
     }
   };
 
@@ -470,16 +490,16 @@ export default function SuperAdminSubjectManagement() {
   };
 
   const downloadTemplate = () => {
-    const template = `code,name,department,credits,type,is_elective,is_laboratory,status
-CS101,Programming Fundamentals,Computer Science,4,Theory,false,false,active
-CS102,Data Structures,Computer Science,4,Theory,false,false,active
-CS201,Database Management,Computer Science,4,Practical,false,true,active
-IT102,Web Development,Information Technology,3,Practical,false,true,active
-CS301,Theory of Computation,Computer Science,4,Theory,false,false,active
-CS305,Design Patterns,Computer Science,4,Practical,true,false,active
-LIB,Library Services,Computer Science,0,Seminar,false,false,active
-SPT,Sports Activities,Computer Science,0,Seminar,false,false,active
-PLC,Placement Drive,Computer Science,0,Seminar,false,false,active`;
+    const template = `code,name,department,semester,credits,type,is_elective,is_laboratory,status
+CS101,Programming Fundamentals,Computer Science,1,4,Theory,false,false,active
+CS102,Data Structures,Computer Science,3,4,Theory,false,false,active
+CS201,Database Management,Computer Science,3,4,Practical,false,true,active
+IT102,Web Development,Information Technology,3,3,Practical,false,true,active
+CS301,Theory of Computation,Computer Science,5,4,Theory,false,false,active
+CS305,Design Patterns,Computer Science,5,4,Practical,true,false,active
+LIB,Library Services,Computer Science,,0,Seminar,false,false,active
+SPT,Sports Activities,Computer Science,,0,Seminar,false,false,active
+PLC,Placement Drive,Computer Science,,0,Seminar,false,false,active`;
 
     const blob = new Blob([template], { type: 'text/csv;charset=utf-8;' });
     const link = document.createElement('a');
@@ -565,7 +585,8 @@ PLC,Placement Drive,Computer Science,0,Seminar,false,false,active`;
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">Show</label>
-                <Select value={filters.period} onValueChange={(value) => setFilters({ ...filters, period: value })}>
+                {/* past subjects are archived, so the status filter would hide them */}
+                <Select value={filters.period} onValueChange={(value) => setFilters({ ...filters, period: value, status: value === 'current' ? 'active' : '' })}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="current">Current subjects</SelectItem>
@@ -643,6 +664,9 @@ PLC,Placement Drive,Computer Science,0,Seminar,false,false,active`;
                           </td>
                           <td className="px-4 lg:px-6 py-3 text-sm whitespace-nowrap">
                             <div className="flex items-center gap-2">
+                              {(subject.status === 'archived' || filters.period === 'earlier') && (
+                                <Button variant="outline" size="sm" onClick={() => addToCurrent(subject)}>Add to current</Button>
+                              )}
                               <button
                                 onClick={() => handleEditClick(subject)}
                                 className="text-blue-600 hover:text-blue-900"
@@ -689,6 +713,9 @@ PLC,Placement Drive,Computer Science,0,Seminar,false,false,active`;
                         <div><span className="font-medium text-gray-500">Lab:</span> {subject.is_laboratory ? '✓ Lab' : '—'}</div>
                       </div>
                       <div className="flex justify-end gap-2 pt-2 border-t">
+                        {(subject.status === 'archived' || filters.period === 'earlier') && (
+                          <Button variant="outline" size="sm" onClick={() => addToCurrent(subject)}>Add to current</Button>
+                        )}
                         <Button variant="outline" size="sm" onClick={() => handleEditClick(subject)} className="gap-1">
                           <Edit2 className="w-3.5 h-3.5" /> Edit
                         </Button>
@@ -849,6 +876,17 @@ PLC,Placement Drive,Computer Science,0,Seminar,false,false,active`;
                   </Select>
                 </div>
 
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Semester</label>
+                  <Select value={formData.semester || 'none'} onValueChange={(value) => setFormData({ ...formData, semester: value === 'none' ? '' : value })}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">Not set</SelectItem>
+                      {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => <SelectItem key={n} value={String(n)}>Semester {n}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+
                 <div className="flex items-center gap-4">
                   <label className="flex items-center gap-2">
                     <input
@@ -873,7 +911,7 @@ PLC,Placement Drive,Computer Science,0,Seminar,false,false,active`;
 
               <div className="mt-4 p-4 bg-blue-50 border border-blue-200 rounded-lg">
                 <p className="text-xs text-blue-800">
-                  <span className="font-semibold">ℹ️ Note:</span> Semester, academic year, batch, and lab names are handled by department admins during subject allocation and faculty assignment.
+                  <span className="font-semibold">ℹ️ Note:</span> Academic year, batch, and lab names are handled by department admins during subject allocation and faculty assignment.
                 </p>
               </div>
 
@@ -1045,12 +1083,13 @@ PLC,Placement Drive,Computer Science,0,Seminar,false,false,active`;
                     </ul>
                     <p className="text-xs text-yellow-800 mt-3 font-semibold mb-2">Optional Columns:</p>
                     <ul className="text-xs text-yellow-800 space-y-1 list-disc list-inside">
+                      <li><span className="font-semibold">semester</span> - 1 to 8 (optional)</li>
                       <li><span className="font-semibold">type</span> - "Theory", "Practical", "Theory+Practical", "Project", "Seminar", "Internship" (optional)</li>
                       <li><span className="font-semibold">is_elective</span> - true/false (optional)</li>
                       <li><span className="font-semibold">is_laboratory</span> - true/false (for Lab subjects - leave empty; dept admin adds lab name)</li>
                       <li><span className="font-semibold">status</span> - "active", "inactive", "archived" (default: active)</li>
                     </ul>
-                    <p className="text-xs bg-blue-100 text-blue-900 p-2 rounded mt-3 font-semibold">📋 Note: Semester, Academic Year, and Batch are handled by Department Admins during faculty allocation. Just add the subject details here!</p>
+                    <p className="text-xs bg-blue-100 text-blue-900 p-2 rounded mt-3 font-semibold">📋 Note: Academic Year and Batch are handled by Department Admins during faculty allocation. A past subject uploaded again is brought back as current.</p>
                   </div>
 
                   <div className="bg-green-50 border border-green-200 rounded p-4">

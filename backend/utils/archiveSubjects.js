@@ -14,6 +14,19 @@ export async function archiveClosedSubjects(transaction) {
   return ids;
 }
 
+/** A past subject being taught again: its old class mappings and allocations are retired (kept as history) and it is listed as current. */
+export async function restoreIfPast(subject, changes = {}) {
+  const past = await models.Subject.count({ where: { id: subject.id, [Op.and]: [sequelize.literal(oldSubjectSql())] } });
+  if (!past) return false;
+  await sequelize.transaction(async (transaction) => {
+    const where = { subject_id: subject.id };
+    await models.SubjectClassMapping.update({ status: 'inactive' }, { where, transaction, hooks: false });
+    await models.FacultySubjectAssignment.update({ status: 'inactive' }, { where, transaction, hooks: false });
+    await subject.update({ ...changes, status: 'active' }, { transaction });
+  });
+  return true;
+}
+
 /** Runs once, on the first start after this update: every subject uploaded so far belongs to the past semester. */
 export async function archiveExistingSubjectsOnce() {
   const key = 'subjects_archived_v1';
