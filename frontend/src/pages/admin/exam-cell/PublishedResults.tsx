@@ -178,7 +178,7 @@ export default function PublishedResults() {
                 <SelectContent>
                   {classes.map(cls => (
                     <SelectItem key={cls.id} value={String(cls.id)}>
-                      {cls.name} - {cls.section} (Sem {cls.semester})
+                      {[cls.name, cls.section].filter(Boolean).join(" - ")} (Sem {cls.semester})
                     </SelectItem>
                   ))}
                 </SelectContent>

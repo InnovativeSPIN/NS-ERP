@@ -911,7 +911,7 @@ export default function Academics() {
                   <SelectItem key={cls.id} value={cls.id}>
                     <div className="flex items-center gap-2">
                       <GraduationCap className="w-4 h-4 text-secondary" />
-                      <span>{cls.program} - Sem {cls.semester} - Sec {cls.section} : <span className="font-bold text-primary">{cls.subject}</span></span>
+                      <span>{cls.program} - Sem {cls.semester}{cls.section ? ` - Sec ${cls.section}` : ""} : <span className="font-bold text-primary">{cls.subject}</span></span>
                       <Badge variant="outline" className="ml-2">{cls.subjectCode}</Badge>
                     </div>
                   </SelectItem>
@@ -930,7 +930,7 @@ export default function Academics() {
             </div>
             <div>
               <p className="text-xs text-muted-foreground">Semester / Section</p>
-              <p className="font-semibold text-foreground">Sem {selectedClass.semester} - Sec {selectedClass.section} : {selectedClass.subject}</p>
+              <p className="font-semibold text-foreground">Sem {selectedClass.semester}{selectedClass.section ? ` - Sec ${selectedClass.section}` : ""} : {selectedClass.subject}</p>
             </div>
             <div>
               <p className="text-xs text-muted-foreground">Subject Code</p>
@@ -984,7 +984,7 @@ export default function Academics() {
                     {selectedClass.subject}
                   </h3>
                   <p className="text-sm text-muted-foreground">
-                    {selectedClass.program} • Semester {selectedClass.semester} • Section {selectedClass.section}
+                    {selectedClass.program} • Semester {selectedClass.semester}{selectedClass.section ? ` • Section ${selectedClass.section}` : ""}
                   </p>
                 </div>
                 <Button

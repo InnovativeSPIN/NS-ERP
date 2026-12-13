@@ -263,7 +263,7 @@ export default function Syllabus({ showHeader = true }: { showHeader?: boolean }
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-4">
                   <div>
                     <p className="text-xs text-muted-foreground">Class</p>
-                    <p className="font-semibold">{coursePlan.class.name} - {coursePlan.class.section}</p>
+                    <p className="font-semibold">{[coursePlan.class.name, coursePlan.class.section].filter(Boolean).join(" - ")}</p>
                   </div>
                   <div>
                     <p className="text-xs text-muted-foreground">Faculty</p>

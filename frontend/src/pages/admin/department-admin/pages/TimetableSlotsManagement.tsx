@@ -31,6 +31,7 @@ import { cn } from "@/pages/admin/department-admin/lib/utils";
 import { toast } from "@/pages/admin/department-admin/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
 import { useParams } from "react-router-dom";
+import { csvCells, parseTimetableCsv } from '@/utils/timetableCsv';
 
 interface TimetableSlot {
   id: number;
@@ -225,68 +226,23 @@ export default function TimetableSlotsManagement() {
           { headers: { Authorization: `Bearer ${authToken}` } }
         );
 
-        let classId: number | null = null;
         let masterName: string = "";
         if (masterRes.ok) {
           const masterData = await masterRes.json();
-          classId = masterData.data?.class_id;
           masterName = masterData.data?.name || masterData.data?.class?.name || "";
           setTimetableName(masterName);
-          console.log("[FETCH DATA] Timetable Master:", { masterId, classId, masterName });
         }
 
-        // Fetch subjects using subject-class-mapping based on the class
-        let subjectsData: Subject[] = [];
-        if (classId) {
-          const subRes = await fetch(
-            `/api/v1/department-admin/subject-class-mappings?class_id=${classId}`,
-            { headers: { Authorization: `Bearer ${authToken}` } }
-          );
-
-          if (subRes.ok) {
-            const data = await subRes.json();
-            // Extract subjects from mappings - ONLY for this specific class
-            subjectsData = data.data
-              ?.map((mapping: any) => ({
-                id: mapping.subject?.id || mapping.subject_id,
-                name: mapping.subject?.name || mapping.subject?.subject_name || "Unknown",
-                code: mapping.subject?.code || mapping.subject?.subject_code || "",
-              }))
-              .filter((s: Subject) => s.id) // Remove invalid entries
-              .reduce((unique: Subject[], item: Subject) => {
-                // Remove duplicates
-                return unique.some(u => u.id === item.id) ? unique : [...unique, item];
-              }, []);
-
-            console.log("[FETCH DATA] Subjects for class", classId, ":", subjectsData);
-          }
-        }
-
+        // Subjects and faculty of this class (the same lists the timetable in-charge gets)
+        const listOf = async (what: 'subjects' | 'faculty') => {
+          const res = await fetch(`/api/v1/timetable-master/${masterId}/slots/${what}`, {
+            headers: { Authorization: `Bearer ${authToken}` },
+          });
+          return res.ok ? (await res.json()).data ?? [] : [];
+        };
+        const subjectsData: Subject[] = await listOf('subjects');
         setSubjects(subjectsData);
-
-        // Fetch faculty assigned to this class via faculty_subject_assignment
-        let facultiesData: Faculty[] = [];
-        if (classId) {
-          const facRes = await fetch(
-            `/api/v1/department-admin/faculty-allocations?class_id=${classId}&status=active`,
-            { headers: { Authorization: `Bearer ${authToken}` } }
-          );
-
-          if (facRes.ok) {
-            const data = await facRes.json();
-            // Extract unique faculty from allocations
-            const uniqueFaculties = data.data
-              ?.map((allocation: any) => allocation.faculty)
-              .filter((f: Faculty) => f && f.faculty_id) // Remove null/undefined
-              .reduce((unique: Faculty[], item: Faculty) => {
-                // Remove duplicates based on faculty_id
-                return unique.some(u => u.faculty_id === item.faculty_id) ? unique : [...unique, item];
-              }, []) || [];
-
-            facultiesData = uniqueFaculties;
-            console.log("[FETCH DATA] Faculty for class", classId, ":", facultiesData);
-          }
-        }
+        const facultiesData: Faculty[] = await listOf('faculty');
 
         setFaculties(facultiesData);
 
@@ -933,40 +889,15 @@ export default function TimetableSlotsManagement() {
       "Notes",
     ];
 
-    // Create a map of existing slots for quick lookup: "Monday-1" -> slot data
-    const slotMap = new Map<string, TimetableSlot>();
-    slots.forEach((slot) => {
-      const key = `${slot.day}-${slot.period_slot_id}`;
-      slotMap.set(key, slot);
-    });
-
     // Generate ALL possible day/period combinations (complete schedule)
     const dataToExport: (string | number)[][] = [];
 
     days.forEach((day) => {
       periods.forEach((period) => {
-        const key = `${day}-${period.id}`;
-        const slot = slotMap.get(key);
+        const cell = slots.filter((s) => s.day === day && s.period_slot_id === period.id);
 
-        if (slot) {
-          // Existing slot - fill in with actual data
-          const subjectCode = slot.subject?.code || "";
-          const facultyCode = slot.faculty?.college_code || "";
-
-          dataToExport.push([
-            slot.day,
-            slot.period_slot_id,
-            subjectCode,
-            facultyCode,
-            slot.session_type || "theory",
-            slot.start_time || "",
-            slot.end_time || "",
-            slot.is_lab_session ? "true" : "false",
-            slot.lab_pair_slot_id || "",
-            slot.lab_group || "",
-            slot.room || "",
-            slot.notes || "",
-          ]);
+        if (cell.length) {
+          dataToExport.push(csvCells(cell));
         } else {
           // Empty slot - pre-fill with day/period, leave subject/faculty blank
           // Auto-detect breaks based on breakPeriodIds
@@ -1097,44 +1028,6 @@ export default function TimetableSlotsManagement() {
     });
   };
 
-  // Helper function to convert subject code to subject_id
-  const getSubjectIdFromCode = (codeOrId: string): number | null => {
-    if (!codeOrId || !codeOrId.trim()) return null;
-
-    const trimmed = codeOrId.trim().toUpperCase();
-
-    // Try to parse as number first (backward compatibility)
-    const asNumber = parseInt(trimmed);
-    if (!isNaN(asNumber)) {
-      return asNumber;
-    }
-
-    // Try to find by code
-    const subject = subjects.find(
-      (s) => s.code && s.code.toUpperCase() === trimmed
-    );
-    return subject ? subject.id : null;
-  };
-
-  // Helper function to convert faculty college code to faculty_id
-  const getFacultyIdFromCode = (codeOrId: string): number | null => {
-    if (!codeOrId || !codeOrId.trim()) return null;
-
-    const trimmed = codeOrId.trim().toUpperCase();
-
-    // Try to parse as number first (backward compatibility)
-    const asNumber = parseInt(trimmed);
-    if (!isNaN(asNumber)) {
-      return asNumber;
-    }
-
-    // Try to find by college code (it's case-insensitive)
-    const faculty = faculties.find(
-      (f) => f.college_code && f.college_code.toUpperCase() === trimmed
-    );
-    return faculty ? faculty.faculty_id : null;
-  };
-
   const handleBulkUpload = async (
     event: React.ChangeEvent<HTMLInputElement>
   ) => {
@@ -1154,137 +1047,20 @@ export default function TimetableSlotsManagement() {
     try {
       setLoading(true);
       console.log("[BULK UPLOAD] Reading file...");
-      const text = await file.text();
-      // Skip any comment/instruction lines that start with #
-      const allLines = text.trim().split("\n");
-      const lines = allLines.filter((line) => line.trim() && !line.trim().startsWith("#"));
-
-      console.log("[BULK UPLOAD] Lines count:", lines.length);
-
-      if (lines.length < 2) {
-        throw new Error("CSV file must have header and at least one row");
-      }
-
-      const headers = lines[0].split(",").map((h) => h.trim().toLowerCase().replace(/["*]/g, ""));
-      console.log("[BULK UPLOAD] Headers:", headers);
-
-      const dayIndex = headers.indexOf("day");
-      const periodIndex = headers.indexOf("period id");
-      const startTimeIndex = headers.indexOf("start time");
-      const endTimeIndex = headers.indexOf("end time");
-
-      // Support both new code-based columns and old ID-based columns for backward compatibility
-      const subjectCodeIndex = headers.indexOf("subject code");
-      const subjectIdIndex = headers.indexOf("subject id");
-      const subjectIndex = subjectCodeIndex !== -1 ? subjectCodeIndex : subjectIdIndex;
-
-      // Try multiple column name variations for faculty code
-      const facultyCodeLongIndex = headers.indexOf("faculty college code");
-      const facultyCodeShortIndex = headers.indexOf("faculty code");
-      const facultyIdIndex = headers.indexOf("faculty id");
-      const facultyIndex = facultyCodeLongIndex !== -1
-        ? facultyCodeLongIndex
-        : facultyCodeShortIndex !== -1
-          ? facultyCodeShortIndex
-          : facultyIdIndex;
-
-      const sessionTypeIndex = headers.indexOf("session type");
-      const roomIndex = headers.indexOf("room");
-      const notesIndex = headers.indexOf("notes");
-      const isLabIndex = headers.indexOf("is lab session");
-      const labPairIndex = headers.indexOf("lab pair slot id");
-      const labGroupIndex = headers.indexOf("lab group");
-
-      console.log("[BULK UPLOAD] Column indices:", { dayIndex, periodIndex, subjectIndex, facultyIndex, startTimeIndex, endTimeIndex });
-
-      if (dayIndex === -1 || periodIndex === -1) {
-        throw new Error("CSV must have 'Day' and 'Period ID' columns");
-      }
-
-      const slotsToCreate = [];
-      const failedRows: Array<{ row: number; reason: string }> = [];
-
-      for (let i = 1; i < lines.length; i++) {
-        const values = lines[i]
-          .split(",")
-          .map((v) => v.trim().replace(/^"|"$/g, ""));
-
-        if (values.length > 0 && values[0]) {
-          try {
-            // Get subject_id from code or numeric ID
-            let subject_id: number | null = null;
-            if (subjectIndex !== -1 && values[subjectIndex]) {
-              subject_id = getSubjectIdFromCode(values[subjectIndex]);
-              if (!subject_id && values[subjectIndex].trim()) {
-                failedRows.push({
-                  row: i + 1,
-                  reason: `Subject code/ID "${values[subjectIndex]}" not found`,
-                });
-                continue;
-              }
-            }
-
-            // Get faculty_id from code or numeric ID
-            let faculty_id: number | null = null;
-            if (facultyIndex !== -1 && values[facultyIndex]) {
-              faculty_id = getFacultyIdFromCode(values[facultyIndex]);
-              if (!faculty_id && values[facultyIndex].trim()) {
-                failedRows.push({
-                  row: i + 1,
-                  reason: `Faculty code/ID "${values[facultyIndex]}" not found`,
-                });
-                continue;
-              }
-            }
-
-            const periodId = parseInt(values[periodIndex]);
-            const period = periods.find(p => p.id === periodId);
-
-            // Auto-set session type for breaks, allow override for regular periods
-            let sessionType = sessionTypeIndex !== -1 ? values[sessionTypeIndex] : "theory";
-            if (isPeriodBreak(periodId)) {
-              sessionType = "break";
-              // Warn if user tried to assign subject to break
-              if (subject_id) {
-                console.warn(`[BULK UPLOAD] Warning: Subject "${values[subjectIndex]}" assigned to break period ${periodId} (${period?.label}) in row ${i + 1}`);
-              }
-              // Warn if user tried to assign faculty to break
-              if (faculty_id) {
-                console.warn(`[BULK UPLOAD] Warning: Faculty assigned to break period ${periodId} (${period?.label}) in row ${i + 1}`);
-              }
-            }
-
-            slotsToCreate.push({
-              day: values[dayIndex],
-              period_slot_id: periodId,
-              subject_id,
-              faculty_id,
-              session_type: sessionType,
-              room: roomIndex !== -1 && values[roomIndex] ? values[roomIndex] : null,
-              notes: notesIndex !== -1 && values[notesIndex] ? values[notesIndex] : null,
-              start_time: startTimeIndex !== -1 && values[startTimeIndex] ? normalizeTimeFormat(values[startTimeIndex]) : null,
-              end_time: endTimeIndex !== -1 && values[endTimeIndex] ? normalizeTimeFormat(values[endTimeIndex]) : null,
-              is_lab_session: isLabIndex !== -1 && (values[isLabIndex]?.toLowerCase() === 'true' || values[isLabIndex]?.toLowerCase() === 'yes' || values[isLabIndex] === '1') ? true : false,
-              lab_pair_slot_id: labPairIndex !== -1 && values[labPairIndex] ? parseInt(values[labPairIndex]) : null,
-              lab_group: labGroupIndex !== -1 && values[labGroupIndex] ? values[labGroupIndex] : null,
-            });
-          } catch (rowError) {
-            failedRows.push({
-              row: i + 1,
-              reason: rowError instanceof Error ? rowError.message : "Unknown error",
-            });
-          }
-        }
-      }
-
-      // Warn about break timings after parsing
-      const breakPeriodIds = periods.filter(p => isPeriodBreak(p.id)).map(p => p.id);
-      console.log("[BULK UPLOAD] Break period IDs that should not have subjects:", breakPeriodIds);
-
-      console.log("[BULK UPLOAD] Slots to create:", slotsToCreate.length);
+      const { slots: slotsToCreate, failed: failedRows } = parseTimetableCsv(await file.text(), {
+        subjects,
+        faculties,
+        isBreak: isPeriodBreak,
+      });
 
       if (slotsToCreate.length === 0) {
-        throw new Error("No valid slots found in CSV");
+        throw new Error(failedRows.length ? `Row ${failedRows[0].row}: ${failedRows[0].reason}` : "No slots found in CSV");
+      }
+      // the upload replaces the whole timetable, so say what would be left out first
+      if (failedRows.length > 0) {
+        const list = failedRows.slice(0, 8).map((f) => `  • Row ${f.row}: ${f.reason}`).join("\n");
+        const more = failedRows.length > 8 ? `\n  ... and ${failedRows.length - 8} more` : "";
+        if (!window.confirm(`${failedRows.length} row(s) cannot be read:\n${list}${more}\n\nUpload the rest and leave these hours empty?`)) return;
       }
 
       console.log("[BULK UPLOAD] Sending to API...");
@@ -1305,33 +1081,13 @@ export default function TimetableSlotsManagement() {
       if (response.ok) {
         const result = await response.json();
         const uploadedCount = result.data?.length || slotsToCreate.length;
-        console.log("[BULK UPLOAD] Success - uploaded:", uploadedCount);
-        setSlots(result.data || []);
+        await fetchSlots();
 
-        // Prepare detailed success message
-        let description = `${uploadedCount} slot(s) uploaded successfully`;
-        if (failedRows.length > 0) {
-          description += ` (${failedRows.length} row(s) skipped - see details in console)`;
-          console.log("[BULK UPLOAD] Failed rows:", failedRows);
-        }
-
-        console.log("[BULK UPLOAD] Calling toast...");
         toast({
           title: "✅ Upload Successful",
-          description,
+          description: `${uploadedCount} slot(s) uploaded from ${file.name}` +
+            (failedRows.length ? ` (${failedRows.length} row(s) skipped)` : ""),
         });
-        console.log("[BULK UPLOAD] Toast called");
-
-        // Fallback: Show browser alert if toast doesn't work
-        let alertMsg = `✅ Upload Successful!\n${uploadedCount} slot(s) uploaded from ${file.name}`;
-        if (failedRows.length > 0) {
-          alertMsg += `\n\n⚠️ ${failedRows.length} row(s) were skipped:\n`;
-          alertMsg += failedRows.slice(0, 5).map(f => `  • Row ${f.row}: ${f.reason}`).join("\n");
-          if (failedRows.length > 5) {
-            alertMsg += `\n  ... and ${failedRows.length - 5} more`;
-          }
-        }
-        window.alert(alertMsg);
       } else {
         const errorData = await response.json();
         console.error("[BULK UPLOAD] Server error:", errorData);
@@ -1679,8 +1435,9 @@ export default function TimetableSlotsManagement() {
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-2">
-                    {periods.map((period) => {
-                      const slot = daySlots.find((s) => s.period_slot_id === period.id);
+                    {periods.flatMap((period) => {
+                      const inHour = daySlots.filter((s) => s.period_slot_id === period.id);
+                      return (inHour.length ? inHour : [undefined]).map((slot) => {
 
                       // Display custom timing if available, otherwise use period default
                       const displayTime = slot?.start_time && slot?.end_time
@@ -1689,7 +1446,7 @@ export default function TimetableSlotsManagement() {
 
                       return (
                         <div
-                          key={`${day}-${period.id}`}
+                          key={`${day}-${period.id}-${slot?.lab_group ?? ""}`}
                           className={cn(
                             "flex items-center justify-between p-3 border rounded-lg",
                             isPeriodBreak(period.id) ? "bg-purple-50 border-purple-200" : "bg-muted/30"
@@ -1699,7 +1456,7 @@ export default function TimetableSlotsManagement() {
                             <p className="font-semibold text-sm">
                               {isPeriodBreak(period.id) || period.isBreak
                                 ? `🔴 ${period.label} (${formatRangeTo12h(displayTime || period.time)})`
-                                : `Hour ${hourName(breakPeriodIds, period.id)} (${displayTime})`}
+                                : `Hour ${hourName(breakPeriodIds, period.id)} (${displayTime})${slot?.lab_group ? ` · Batch ${slot.lab_group}` : ""}`}
                             </p>
                             {slot ? (
                               <div className="mt-1 space-y-1">
@@ -1749,6 +1506,7 @@ export default function TimetableSlotsManagement() {
                           )}
                         </div>
                       );
+                      });
                     })}
                   </div>
                 </CardContent>

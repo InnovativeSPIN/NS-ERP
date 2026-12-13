@@ -248,7 +248,7 @@ export const getMyAssignedClasses = asyncHandler(async (req, res, next) => {
       class_id: data.class_id,
       program: `${subDept.short_name || subDept.full_name || classDept.short_name || classDept.full_name || 'Unknown'}`,
       semester: `${semesterValue}`,
-      section: classInfo.section || 'N/A',
+      section: classInfo.section || '',
       subject: subject.subject_name,
       subjectCode: subject.subject_code,
       className: classInfo.name,

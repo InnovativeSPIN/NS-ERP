@@ -231,7 +231,7 @@ export default function ExamCellDashboard() {
                           {sub.subject?.subject_name} ({sub.subject?.subject_code})
                         </h4>
                         <p className="text-xs text-muted-foreground">
-                          Class: <span className="font-semibold text-foreground">{sub.class?.name} - {sub.class?.section}</span> • 
+                          Class: <span className="font-semibold text-foreground">{[sub.class?.name, sub.class?.section].filter(Boolean).join(" - ")}</span> • 
                           Faculty: <span className="font-semibold text-foreground">{sub.faculty?.Name}</span>
                         </p>
                       </div>

@@ -2,6 +2,7 @@ import ErrorResponse from '../../utils/errorResponse.js';
 import asyncHandler from '../../middleware/async.js';
 import { models, sequelize } from '../../models/index.js';
 import { Op } from 'sequelize';
+import { oldSubjectSql } from '../../utils/pastRecords.js';
 
 const {
   TimetableMaster,
@@ -394,18 +395,14 @@ export const bulkCreateSlots = asyncHandler(async (req, res, next) => {
       return normalized;
     });
 
-    // Delete existing slots for this master
-    await TimetableMasterSlots.destroy({
-      where: { master_id: masterId },
+    // all or nothing: a bad row must not leave the class with its old timetable already deleted
+    const createdSlots = await sequelize.transaction(async (transaction) => {
+      await TimetableMasterSlots.destroy({ where: { master_id: masterId }, transaction });
+      return TimetableMasterSlots.bulkCreate(
+        normalizedSlots.map((slot) => ({ ...slot, master_id: masterId })),
+        { transaction }
+      );
     });
-
-    // Create new slots
-    const createdSlots = await TimetableMasterSlots.bulkCreate(
-      normalizedSlots.map((slot) => ({
-        ...slot,
-        master_id: masterId,
-      }))
-    );
 
     res.status(201).json({
       success: true,
@@ -416,6 +413,10 @@ export const bulkCreateSlots = asyncHandler(async (req, res, next) => {
   } catch (error) {
     if (error.message.includes('Invalid time format')) {
       return next(new ErrorResponse(error.message, 400));
+    }
+    if (error.name?.startsWith('Sequelize')) {
+      const reason = error.original?.sqlMessage || error.errors?.[0]?.message || error.message;
+      return next(new ErrorResponse(`Nothing was changed. ${reason}`, 400));
     }
     throw error;
   }
@@ -439,25 +440,27 @@ export const getSubjectsForTimetable = asyncHandler(async (req, res, next) => {
   const accessError = checkReadAccess(req, master);
   if (accessError) return next(accessError);
 
-  // Fetch subjects via SubjectClassMapping for this class
-  const mappings = await SubjectClassMapping.findAll({
-    where: { class_id: master.class_id, department_id: master.department_id },
-    include: [{
-      model: Subject,
-      as: 'subject',
-      attributes: ['id', 'subject_name', 'subject_code'],
-    }],
-  });
+  // Subjects mapped to this class, plus any allocated to it for which no mapping exists
+  const include = [{
+    model: Subject,
+    as: 'subject',
+    attributes: ['id', 'subject_name', 'subject_code'],
+    required: true,
+    where: { [Op.and]: [sequelize.literal(`NOT ${oldSubjectSql('subject')}`)] },
+  }];
+  const [mappings, assignments] = await Promise.all([
+    SubjectClassMapping.findAll({ where: { class_id: master.class_id, status: 'active' }, include }),
+    FacultySubjectAssignment.findAll({ where: { class_id: master.class_id, status: 'active' }, include }),
+  ]);
 
-  const subjects = mappings
-    .map(m => m.subject)
-    .filter(s => s && s.id)
-    .reduce((acc, s) => {
-      if (!acc.find(x => x.id === s.id)) {
-        acc.push({ id: s.id, name: s.subject_name, code: s.subject_code });
-      }
-      return acc;
-    }, []);
+  const byId = new Map();
+  for (const { subject: s } of [...mappings, ...assignments]) {
+    byId.set(s.id, { id: s.id, name: s.subject_name, code: s.subject_code, facultyIds: [] });
+  }
+  for (const a of assignments) {
+    if (a.faculty_id) byId.get(a.subject_id).facultyIds.push(a.faculty_id);
+  }
+  const subjects = [...byId.values()];
 
   res.status(200).json({ success: true, count: subjects.length, data: subjects });
 });

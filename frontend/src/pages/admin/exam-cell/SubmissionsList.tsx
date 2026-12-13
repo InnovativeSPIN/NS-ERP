@@ -233,7 +233,7 @@ export default function SubmissionsList() {
                       <div>
                         <p className="text-muted-foreground mb-0.5">Class / Section</p>
                         <p className="font-bold text-foreground">
-                          {sub.class?.name || sub.batch} - {sub.class?.section || ''}
+                          {[sub.class?.name || sub.batch, sub.class?.section].filter(Boolean).join(" - ")}
                         </p>
                       </div>
                       <div>

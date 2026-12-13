@@ -163,7 +163,7 @@ class _EntryState extends State<_EntryPage> {
       if (submit) {
         final cls = widget.assignment['class'] as Map?;
         await Api.instance.post('/faculty/academics/assessment/marks/submit',
-            data: {..._batch, 'batch': '${cls?['name'] ?? ''}-${cls?['section'] ?? ''}'});
+            data: {..._batch, 'batch': [cls?['name'], cls?['section']].where((v) => '${v ?? ''}'.isNotEmpty).join('-')});
         _status = 'submitted';
       }
       if (mounted) showSnack(context, submit ? 'Marks submitted' : 'Draft saved');

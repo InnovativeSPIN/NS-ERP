@@ -429,7 +429,7 @@ export default function ReviewMarks() {
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 text-xs text-muted-foreground">
                 <div>
                   <p className="font-semibold text-foreground uppercase tracking-wider text-[10px] mb-1">Class/Section</p>
-                  <p className="font-bold text-foreground text-sm">{details.class?.name} - {details.class?.section}</p>
+                  <p className="font-bold text-foreground text-sm">{[details.class?.name, details.class?.section].filter(Boolean).join(" - ")}</p>
                 </div>
                 <div>
                   <p className="font-semibold text-foreground uppercase tracking-wider text-[10px] mb-1">Semester / Year</p>

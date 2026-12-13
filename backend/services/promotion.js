@@ -87,9 +87,9 @@ export async function preview(query) {
 
 /** The class students move into: reuse the matching one (reopening it if closed) or create it. */
 async function targetClass(g, source, branch, transaction) {
-  const section = source?.section || 'A';
+  const section = source?.section || null; // a year has a letter only where it is split (CSE A and B)
   const found = await models.Class.findOne({
-    where: { department_id: g.departmentId, batch: g.batch, semester: g.toSemester, section, ...(branch && { branch_department_id: branch }) },
+    where: { department_id: g.departmentId, batch: g.batch, semester: g.toSemester, section: section || { [Op.or]: [null, ''] }, ...(branch && { branch_department_id: branch }) },
     order: [['status', 'ASC'], ['id', 'DESC']], transaction,
   });
   // hooks are skipped: they would silently pull unassigned students into the class, outside the history
@@ -97,7 +97,7 @@ async function targetClass(g, source, branch, transaction) {
   const department = await models.Department.findByPk(branch || g.departmentId, { transaction });
   return models.Class.create({
     branch_department_id: branch,
-    name: `${ROMAN[g.toYear - 1]} ${department.parent_id ? 'M.E. ' : ''}${department.short_name.replace('(PG)', '')} ${section}`, room: source?.room || null, capacity: source?.capacity || 60,
+    name: `${ROMAN[g.toYear - 1]} ${department.parent_id ? 'M.E. ' : ''}${department.short_name.replace('(PG)', '')} ${section || ''}`.trim(), room: source?.room || null, capacity: source?.capacity || 60,
     department_id: g.departmentId, batch: g.batch, semester: g.toSemester, section, status: 'active',
     academic_year: g.course.academicYear(g.toSemester),
   }, { transaction, hooks: false });

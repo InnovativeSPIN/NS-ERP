@@ -1,1 +1,0 @@
-import{j as r}from"./vendor-BEEimoc0.js";import{A as o}from"./AdminLayout-B-Ee8y1N.js";import{P as t}from"./PastRecords-DKZQiA_r.js";import"./index-B8wm955W.js";import"./export-DPpr8NZ6.js";import"./ProfilePhotoButton-CgnabOxR.js";import"./useHoverSidebar-C1a_Rkrd.js";import"./PerformanceView-DxbzJiF2.js";function u(){return r.jsx(o,{children:r.jsx(t,{})})}export{u as default};

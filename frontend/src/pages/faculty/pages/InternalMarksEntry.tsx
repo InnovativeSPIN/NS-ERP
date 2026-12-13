@@ -410,7 +410,7 @@ export function InternalMarksEntry() {
         }
 
         const cls = filteredClasses.find(c => String(c.id) === filters.department);
-        const batchName = cls ? `${cls.name}-${cls.section}` : "Class Batch";
+        const batchName = cls ? [cls.name, cls.section].filter(Boolean).join("-") : "Class Batch";
 
         const assignment = assignments.find(
             a => String(a.subject_id) === filters.subject && String(a.class_id) === filters.department
@@ -522,7 +522,7 @@ export function InternalMarksEntry() {
                             <SelectContent>
                                 {filteredClasses.map(cls => (
                                     <SelectItem key={cls.id} value={String(cls.id)}>
-                                        {cls.name} - {cls.section} (Sem {cls.semester})
+                                        {[cls.name, cls.section].filter(Boolean).join(" - ")} (Sem {cls.semester})
                                     </SelectItem>
                                 ))}
                             </SelectContent>
