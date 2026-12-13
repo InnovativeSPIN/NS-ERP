@@ -6,6 +6,7 @@ import { call, type CoursePlan, type CourseSummary, type Field } from './api';
 import { FieldInput } from './FieldInput';
 import { LessonPlan } from './LessonPlan';
 import { DocumentView } from './DocumentView';
+import { DocxUpload } from './DocxUpload';
 
 const primary = 'px-4 py-2 bg-[#511414] hover:bg-[#511414] text-white text-sm font-semibold rounded-lg disabled:opacity-50';
 
@@ -154,6 +155,7 @@ function Subject({ id, onBack }: { id: number; onBack: () => void }) {
   const [plan, setPlan] = useState<CoursePlan | null>(null);
   const [error, setError] = useState('');
   const [tab, setTab] = useState<Tab | null>(null);
+  const [version, setVersion] = useState(0); // the forms start again from the saved data after an upload
 
   const reload = useCallback(async () => {
     const data = await call<CoursePlan>(`/${id}`);
@@ -172,6 +174,11 @@ function Subject({ id, onBack }: { id: number; onBack: () => void }) {
   );
   if (error) return <div>{back}<p className="text-red-600" role="alert">{error}</p></div>;
   if (!plan) return <p className="text-gray-400 py-10 text-center">Loading course plan...</p>;
+
+  const uploaded = async () => {
+    await reload();
+    setVersion((v) => v + 1);
+  };
 
   const { info, template, complete } = plan;
   const tabs: { key: Tab; label: string; icon?: React.ReactNode }[] = [
@@ -210,12 +217,20 @@ function Subject({ id, onBack }: { id: number; onBack: () => void }) {
         ))}
       </div>
 
-      {tab === 'details' && <DetailsForm plan={plan} reload={reload} />}
+      {tab === 'details' && (
+        <>
+          <DocxUpload plan={plan} part="details" onUploaded={uploaded} />
+          <DetailsForm key={version} plan={plan} reload={reload} />
+        </>
+      )}
       {tab === 'plan' && complete && (
-        <div className="space-y-4">
-          <LessonPlan plan={plan} reload={reload} />
-          {template.progress.map((field) => <ProgressSection key={field.key} plan={plan} field={field} reload={reload} />)}
-        </div>
+        <>
+          <DocxUpload plan={plan} part="plan" onUploaded={uploaded} />
+          <div key={version} className="space-y-4">
+            <LessonPlan plan={plan} reload={reload} />
+            {template.progress.map((field) => <ProgressSection key={field.key} plan={plan} field={field} reload={reload} />)}
+          </div>
+        </>
       )}
       {tab === 'view' && <DocumentView plan={plan} />}
     </div>

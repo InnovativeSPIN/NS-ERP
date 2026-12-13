@@ -26,6 +26,8 @@ import {
   listMyCoursePlans,
   getMyCoursePlan,
   saveDetails,
+  downloadDocxTemplate,
+  uploadDocx,
   saveProgressSection,
   addLesson,
   updateLesson,
@@ -49,6 +51,8 @@ router.use(authorize('faculty', 'department-admin'));
 router.get('/my-course-plans', listMyCoursePlans);
 router.get('/my-course-plans/:assignmentId', getMyCoursePlan);
 router.put('/my-course-plans/:assignmentId/details', saveDetails);
+router.get('/my-course-plans/:assignmentId/template/:part', downloadDocxTemplate);
+router.post('/my-course-plans/:assignmentId/upload/:part', uploadDocx);
 router.put('/my-course-plans/:assignmentId/progress/:section', saveProgressSection);
 router.post('/my-course-plans/:assignmentId/lessons', addLesson);
 router.put('/my-course-plans/:assignmentId/lessons/:lessonId', updateLesson);

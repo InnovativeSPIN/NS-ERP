@@ -3,7 +3,10 @@
 import asyncHandler from '../../middleware/async.js';
 import ErrorResponse from '../../utils/errorResponse.js';
 import { fn, col } from 'sequelize';
-import { models } from '../../models/index.js';
+import fs from 'fs';
+import path from 'path';
+import { models, sequelize } from '../../models/index.js';
+import { PARTS, buildDocxTemplate, readDocxTemplate } from '../../utils/coursePlanDocx.js';
 import { isClosedClass } from '../../utils/pastRecords.js';
 import { CoursePlanVerification } from '../../models/CoursePlanVerification.model.js';
 import { TEMPLATES, SUBJECT_TYPES, SUBJECT_TYPE_LABELS, cleanDetails, cleanField, missingDetails } from '../../utils/coursePlanTemplates.js';
@@ -283,17 +286,15 @@ export const verifyCoursePlan = asyncHandler(async (req, res) => {
 });
 
 // @route PUT /api/v1/faculty/academics/my-course-plans/:assignmentId/details
-export const saveDetails = asyncHandler(async (req, res, next) => {
-  const assignment = await ownAssignment(req);
-  const template = await templateOf(assignment);
-  const details = cleanDetails(template, req.body?.details);
+async function storeDetails(assignment, template, input) {
+  const details = cleanDetails(template, input);
   const missing = missingDetails(template, details);
   const document = await documentOf(assignment);
   const wasComplete = isComplete(document, template);
 
   // Drafts are fine until it is first completed; after that nothing required may be emptied again.
   if (wasComplete && missing.length) {
-    return next(new ErrorResponse(`These are required and cannot be left empty: ${missing.map((m) => m.label).join(', ')}`, 400));
+    throw new ErrorResponse(`These are required and cannot be left empty: ${missing.map((m) => m.label).join(', ')}`, 400);
   }
   const values = {
     details,
@@ -302,8 +303,12 @@ export const saveDetails = asyncHandler(async (req, res, next) => {
   };
   if (document) await document.update(values);
   else await CoursePlanDocument.create({ ...planKey(assignment), ...values, progress: {} });
+  return { details, missing, complete: !missing.length };
+}
 
-  res.json({ success: true, data: { details, missing, complete: !missing.length } });
+export const saveDetails = asyncHandler(async (req, res) => {
+  const assignment = await ownAssignment(req);
+  res.json({ success: true, data: await storeDetails(assignment, await templateOf(assignment), req.body?.details) });
 });
 
 // @route PUT /api/v1/faculty/academics/my-course-plans/:assignmentId/progress/:section
@@ -422,4 +427,134 @@ export const deleteLesson = asyncHandler(async (req, res, next) => {
   await row.destroy();
   await renumber(assignment);
   res.json({ success: true, data: {} });
+});
+
+// ---------------------------------------------------------------------------------------------
+// Word upload: the faculty member fills a template instead of typing into the form.
+
+const partOf = (req) => {
+  if (!Object.hasOwn(PARTS, req.params.part)) throw new ErrorResponse('Unknown template', 404);
+  return req.params.part;
+};
+
+// @route GET /api/v1/faculty/academics/my-course-plans/:assignmentId/template/:part
+export const downloadDocxTemplate = asyncHandler(async (req, res) => {
+  const part = partOf(req);
+  const assignment = await ownAssignment(req);
+  const template = await templateOf(assignment);
+  const info = await summary(assignment);
+  const name = `${info.subjectCode} ${SUBJECT_TYPE_LABELS[assignment.subject.type]} - ${PARTS[part]}.docx`.replace(/[^\w .()-]+/g, '_');
+  res.set({
+    'Content-Type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'Content-Disposition': `attachment; filename="${name}"`,
+  });
+  res.send(await buildDocxTemplate(template, part, info));
+});
+
+const uploadedDocx = (req) => {
+  const upload = req.files?.file;
+  if (!upload || Array.isArray(upload) || path.extname(upload.name || '').toLowerCase() !== '.docx') {
+    throw new ErrorResponse('Choose the filled Word (.docx) file', 400);
+  }
+  if (upload.size > 10 * 1024 * 1024) throw new ErrorResponse('The file must be smaller than 10 MB', 400);
+  return upload.tempFilePath ? fs.readFileSync(upload.tempFilePath) : upload.data;
+};
+
+// Blank parts of the file keep what is saved; a pre-filled value left as it was does not count.
+function mergeDetails(template, saved, values) {
+  const merged = { ...saved };
+  for (const field of template.details) {
+    let value = values[field.key];
+    const preset = field.default || field.defaults;
+    if (preset && saved[field.key] !== undefined && JSON.stringify(cleanField(field, value)) === JSON.stringify(cleanField(field, preset))) continue;
+    if (value === undefined) {
+      if (preset && merged[field.key] === undefined) merged[field.key] = preset;
+      continue;
+    }
+    if (field.kind === 'choices') value = { ...(saved[field.key] || {}), ...value };
+    merged[field.key] = value;
+  }
+  return merged;
+}
+
+const lessonKey = (row) => `${Number(row.unit_number) || 1}|${Number(row.periods_required)}|${String(row.topic).toLowerCase().replace(/\s+/g, ' ').trim()}`;
+const EXTRAS = ['unit_label', 'co_number', 'btl', 'delivery_mode', 'reference_book', 'tentative_date'];
+const sameExtras = (row, values) => EXTRAS.every((k) => (k === 'tentative_date'
+  ? String(row[k] ? new Date(row[k]).toISOString() : '').slice(0, 10) === String(values[k] ? values[k].toISOString() : '').slice(0, 10)
+  : String(row[k] || '') === String(values[k] || '')));
+
+/** The uploaded topics become the course plan. Taught topics are never changed or removed. */
+async function replaceLessons(assignment, entries) {
+  const rows = await CourseLessonPlan.findAll({ where: lessonWhere(assignment), order: [['sno', 'ASC']] });
+  const taught = new Set();
+  for (const row of rows) {
+    const logged = models.PeriodTopicLog ? await models.PeriodTopicLog.count({ where: { lesson_plan_id: row.id } }) : 0;
+    if (row.periods_taken > 0 || row.is_completed || logged) taught.add(row.id);
+  }
+  const free = [...rows];
+  const plan = entries.map((values) => {
+    const at = free.findIndex((row) => lessonKey(row) === lessonKey(values));
+    return { values, row: at >= 0 ? free.splice(at, 1)[0] : null };
+  });
+  const kept = free.filter((row) => taught.has(row.id)).map((row) => ({ row }));
+  const all = [...kept, ...plan];
+  if (all.length > 127) throw new ErrorResponse(`A course plan can have at most 127 topics; this would make ${all.length}`, 400);
+
+  const key = planKey(assignment);
+  const approval = forApproval(assignment);
+  await sequelize.transaction(async (transaction) => {
+    for (const row of free.filter((r) => !taught.has(r.id))) {
+      if (models.CourseLessonPlanNotification) {
+        await models.CourseLessonPlanNotification.destroy({ where: { course_lesson_plan_id: row.id }, transaction });
+      }
+      await row.destroy({ transaction });
+    }
+    for (const [i, { row, values }] of all.entries()) {
+      if (!row) {
+        await CourseLessonPlan.create({
+          ...values, ...lessonWhere(assignment), ...approval,
+          academic_year: key.academicYear, semester: key.semester, sno: i + 1, periods_taken: 0, is_completed: false, created_by: assignment.faculty_id,
+        }, { transaction });
+      } else if (values && !taught.has(row.id) && !sameExtras(row, values)) {
+        await row.update({ ...values, ...approval, sno: i + 1, updated_by: assignment.faculty_id }, { transaction });
+      } else if (row.sno !== i + 1) {
+        await row.update({ sno: i + 1 }, { transaction });
+      }
+    }
+  });
+  await renumber(assignment);
+  return plan.length;
+}
+
+// @route POST /api/v1/faculty/academics/my-course-plans/:assignmentId/upload/:part
+export const uploadDocx = asyncHandler(async (req, res) => {
+  const part = partOf(req);
+  const assignment = await ownAssignment(req);
+  const template = await templateOf(assignment);
+  const buffer = uploadedDocx(req);
+  // the course plan opens only after the course details are complete, as in the form
+  const ready = part === 'plan' ? await readyDocument(assignment) : null;
+  const { values, lessons, problems } = await readDocxTemplate(buffer, template, part);
+  if (!Object.keys(values).length && !lessons.length && !problems.length) {
+    throw new ErrorResponse('Nothing is filled in this file. Type your details inside the tables, save it and upload again.', 400);
+  }
+  if (problems.length) {
+    const more = problems.length > 8 ? ` (and ${problems.length - 8} more)` : '';
+    throw new ErrorResponse(`Nothing was saved. Correct these in the file: ${problems.slice(0, 8).join('; ')}${more}`, 400);
+  }
+
+  if (part === 'details') {
+    const saved = (await documentOf(assignment))?.details || {};
+    const result = await storeDetails(assignment, template, mergeDetails(template, saved, values));
+    return res.json({ success: true, data: { sections: Object.keys(values).length, missing: result.missing, complete: result.complete } });
+  }
+
+  const entries = lessons.map(lessonValues); // every row is checked before anything changes
+  const topics = entries.length ? await replaceLessons(assignment, entries) : 0;
+  const progress = { ...(ready.document.progress || {}) };
+  for (const field of template.progress) {
+    if (values[field.key] !== undefined) progress[field.key] = cleanField(field, values[field.key]);
+  }
+  if (Object.keys(values).length) await ready.document.update({ progress });
+  res.json({ success: true, data: { topics, sections: Object.keys(values).length } });
 });

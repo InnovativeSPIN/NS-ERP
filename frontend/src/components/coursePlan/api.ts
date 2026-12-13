@@ -128,6 +128,32 @@ async function request<T>(url: string, method = 'GET', body?: unknown): Promise<
   return json.data as T;
 }
 
+const docxRequest = async (path: string, init: RequestInit = {}) => {
+  const token = localStorage.getItem('authToken');
+  const res = await fetch(`${BASE}${path}`, { ...init, headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  if (!res.ok) {
+    const json = await res.json().catch(() => ({}));
+    throw new Error(json.error || json.message || 'Something went wrong. Please try again.');
+  }
+  return res;
+};
+
+export const downloadTemplate = async (assignmentId: number, part: 'details' | 'plan') => {
+  const res = await docxRequest(`/${assignmentId}/template/${part}`);
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(await res.blob());
+  link.download = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') || '')?.[1] || `course-${part}.docx`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+};
+
+export const uploadTemplate = async (assignmentId: number, part: 'details' | 'plan', file: File) => {
+  const form = new FormData();
+  form.append('file', file);
+  const res = await docxRequest(`/${assignmentId}/upload/${part}`, { method: 'POST', body: form });
+  return (await res.json()).data as { complete?: boolean; missing?: CoursePlan['missing']; topics?: number; sections?: number };
+};
+
 export const dateText = (value?: string | null) => {
   if (!value) return '';
   const [y, m, d] = String(value).slice(0, 10).split('-');
