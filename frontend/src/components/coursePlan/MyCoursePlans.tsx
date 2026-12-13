@@ -1,4 +1,3 @@
-import { CourseTemplates } from '@/components/common/CourseTemplates';
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ArrowLeft, BookOpen, CheckCircle2, Lock } from 'lucide-react';
@@ -189,7 +188,6 @@ function Subject({ id, onBack }: { id: number; onBack: () => void }) {
 
   return (
     <div>
-      <CourseTemplates />
       {back}
       <div className="bg-white rounded-xl shadow p-4 md:p-5 mb-4">
         <p className="text-xs font-semibold text-[#511414]">{info.subjectCode} · {template.title}</p>
