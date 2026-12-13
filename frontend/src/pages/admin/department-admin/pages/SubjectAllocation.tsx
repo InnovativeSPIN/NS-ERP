@@ -552,6 +552,27 @@ export default function SubjectAllocation() {
     }));
   };
 
+  const openAddMapping = (subjectId = '') => {
+    setMappingForm({
+      subject_id: '',
+      class_id: '',
+      semester: allocFilters.semester || '',
+      academic_year: allocFilters.academic_year || (new Date().getFullYear() + '-' + (new Date().getFullYear() + 1)),
+      is_core: true,
+      status: 'active',
+      credits: '',
+      subject_type: '',
+    });
+    if (subjectId) pickSubject(subjectId);
+    setEditingMapping(null);
+    setShowMappingModal(true);
+  };
+
+  // Current subjects no class has yet (e.g. just bulk uploaded); only meaningful with no list filter applied
+  const unmapped = mappingLoading || allocFilters.semester || allocFilters.academic_year || allocFilters.class_id || subjectFilters.period !== 'current'
+    ? []
+    : subjects.filter(s => !mappings.some(m => m.subject_id === s.id));
+
   const openEditMapping = (mapping: any) => {
     setEditingMapping(mapping);
     setMappingForm({
@@ -684,26 +705,32 @@ export default function SubjectAllocation() {
                   Refresh
                 </button>
                 <button
-                  onClick={() => {
-                    setMappingForm({
-                      subject_id: '',
-                      class_id: '',
-                      semester: allocFilters.semester || '',
-                      academic_year: allocFilters.academic_year || (new Date().getFullYear() + '-' + (new Date().getFullYear() + 1)),
-                      is_core: true,
-                      status: 'active',
-                      credits: '',
-                      subject_type: '',
-                    });
-                    setEditingMapping(null);
-                    setShowMappingModal(true);
-                  }}
+                  onClick={() => openAddMapping()}
                   className="flex gap-2 items-center px-4 py-2 bg-[#511414] text-white rounded-lg hover:bg-[#511414] transition-all"
                 >
                   <Plus className="w-4 h-4" />
                   Add Mapping
                 </button>
               </div>
+
+              {unmapped.length > 0 && (
+                <div className="bg-white rounded-xl shadow p-4 mb-4">
+                  <h3 className="font-semibold text-gray-800 mb-1">Subjects not yet added to a class ({unmapped.length})</h3>
+                  <p className="text-sm text-gray-500 mb-3">Add each one to a class, then allocate it to a faculty member.</p>
+                  <ul className="divide-y max-h-80 overflow-y-auto">
+                    {unmapped.map(s => (
+                      <li key={s.id} className="flex items-center justify-between gap-3 py-2 text-sm">
+                        <span className="text-gray-800">
+                          {s.name || (s as any).subject_name} <span className="text-gray-500">({s.code || (s as any).subject_code})</span>
+                        </span>
+                        <button type="button" onClick={() => openAddMapping(String(s.id))} className="shrink-0 px-3 py-1 rounded-lg border border-[#511414] text-[#511414] hover:bg-[#511414]/10">
+                          Add to class
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
 
               {/* Mappings List */}
               {mappingLoading ? (

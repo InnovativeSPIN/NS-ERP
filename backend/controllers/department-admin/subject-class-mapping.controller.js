@@ -2,6 +2,7 @@ import ErrorResponse from '../../utils/errorResponse.js';
 import asyncHandler from '../../middleware/async.js';
 import { models, sequelize } from '../../models/index.js';
 import { Op } from 'sequelize';
+import { oldSubjectSql } from '../../utils/pastRecords.js';
 
 const { SubjectClassMapping, Subject, Class, Department } = models;
 
@@ -31,7 +32,7 @@ const subjectChanges = (subject, body, departmentId) => {
 // @route     GET /api/v1/department-admin/subject-class-mappings
 // @access    Private/DepartmentAdmin
 export const getMappings = asyncHandler(async (req, res, next) => {
-  const { semester, academic_year, class_id } = req.query;
+  const { semester, academic_year, class_id, period } = req.query;
   const departmentId = req.user?.department_id;
 
   if (!departmentId) {
@@ -69,7 +70,10 @@ export const getMappings = asyncHandler(async (req, res, next) => {
       {
         model: Subject,
         as: 'subject',
-        attributes: ['id', 'subject_name', 'subject_code', 'credits', 'type', 'department_id']
+        attributes: ['id', 'subject_name', 'subject_code', 'credits', 'type', 'department_id'],
+        // mappings of past (archived) subjects are kept but only listed with ?period=all
+        required: true,
+        ...(period === 'all' ? {} : { where: { [Op.and]: [sequelize.literal(`NOT ${oldSubjectSql('subject')}`)] } })
       },
       {
         model: Class,

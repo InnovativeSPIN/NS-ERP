@@ -2,6 +2,7 @@ import asyncHandler from '../../middleware/async.js';
 import ErrorResponse from '../../utils/errorResponse.js';
 import { models, sequelize } from '../../models/index.js';
 import { Op } from 'sequelize';
+import { oldSubjectSql } from '../../utils/pastRecords.js';
 
 const { FacultySubjectAssignment, Subject, Faculty, Class: ClassModel, Department, SubjectClassMapping } = models;
 
@@ -257,7 +258,11 @@ export const getFacultyAllocations = asyncHandler(async (req, res, next) => {
             }
           ]
         },
-        { model: Subject, as: 'subject', required: true, attributes: ['id', 'subject_code', 'subject_name', 'semester', 'sem_type', 'type', 'credits', 'year', 'batch'] },
+        {
+          model: Subject, as: 'subject', required: true, attributes: ['id', 'subject_code', 'subject_name', 'semester', 'sem_type', 'type', 'credits', 'year', 'batch'],
+          // past (archived) subjects show only when a status filter asks for history
+          ...(status && status !== 'active' ? {} : { where: { [Op.and]: [sequelize.literal(`NOT ${oldSubjectSql('subject')}`)] } })
+        },
         { model: ClassModel, as: 'class', required: false, attributes: ['id', 'name'] }
       ],
       order: [['academic_year', 'DESC'], ['semester', 'ASC'], ['faculty_id', 'ASC']]
