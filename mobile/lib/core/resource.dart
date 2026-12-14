@@ -666,7 +666,7 @@ class _ResourceState extends State<ResourcePage> {
                                 for (final v in ({for (final r in rows) formatValue(dig(r, f))}..remove('-')).toList()..sort())
                                   PopupMenuItem(value: v, child: Text(v)),
                               ],
-                              child: Chip(label: Text(_picked[f] ?? humanize(f.split('.').first)), avatar: const Icon(Icons.arrow_drop_down, size: 18)),
+                              child: Chip(label: Text(_picked[f] ?? humanize(f == 'subject.programme' ? 'programme' : f.split('.').first)), avatar: const Icon(Icons.arrow_drop_down, size: 18)),
                             ),
                           ),
                       ]),

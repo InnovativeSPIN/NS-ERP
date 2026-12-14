@@ -264,6 +264,7 @@ Widget classes({bool edit = false}) => ResourcePage(Res(
 const _subjectFields = [
   In('code', 'Subject code', required: true),
   In('name', 'Subject name', required: true),
+  In('short_name', 'Short name on timetables (blank: made from the name)'),
   _department,
   In('semester', 'Semester', options: ['1', '2', '3', '4', '5', '6', '7', '8'], number: true),
   In('sem_type', 'Odd or even', options: ['odd', 'even']),
@@ -982,6 +983,7 @@ const curriculumMappings = ResourcePage(Res(
   '/department-admin/subject-class-mappings',
   line: '{subject.code}  {subject.name}',
   sub: '{class.name} • Sem {semester} • {academic_year} • {status}',
+  filters: ['subject.programme'],
   add: _mappingFields,
   edit: _mappingFields,
   deletePath: '/department-admin/subject-class-mappings/{id}',

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/short_name.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../core/resource.dart' show dig, openPdf;
@@ -130,11 +131,12 @@ String _personName(dynamic p) {
   return name.isEmpty ? 'Not assigned' : name;
 }
 
-class _SlotCard extends StatelessWidget {
+class _SlotCard extends ConsumerWidget {
   final Map<String, dynamic> slot;
   const _SlotCard({required this.slot});
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final typed = ref.watch(shortNamesProvider).value ?? const <String, dynamic>{};
     final p = slot['period'] is Map ? slot['period'] as Map : const {};
     final subj = slot['subject'] is Map ? slot['subject'] as Map : null;
     final fac = slot['faculty'] is Map ? slot['faculty'] as Map : null;
@@ -166,7 +168,7 @@ class _SlotCard extends StatelessWidget {
                 Text(subj?['name']?.toString() ?? 'Free period',
                     style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
                 if (subj?['code'] != null)
-                  Text('${subj!['code']}',
+                  Text('${shortName(typed, subj!['code'], subj['name'])}  •  ${subj['code']}',
                       style: const TextStyle(fontSize: 12, color: AppColors.muted)),
                 const SizedBox(height: 6),
                 Wrap(spacing: 10, runSpacing: 4, children: [

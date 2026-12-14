@@ -37,7 +37,7 @@ class FacultyMorePage extends ConsumerWidget {
         (Icons.edit_note_outlined, 'Internal Marks', '/faculty/marks', 0),
         (Icons.how_to_reg_outlined, 'Class In-charge Approvals', '/faculty/class-incharge', 0),
         (Icons.swap_horiz_outlined, 'Substitution Requests', '/faculty/substitutions', 0),
-        (Icons.school_outlined, 'Academics', '/staff/academics', 0),
+        if (user.isHod) (Icons.school_outlined, 'Academics', '/staff/academics', 0),
         (Icons.menu_book_outlined, 'My Course Plans', '/staff/course-plans', 0),
         (Icons.question_answer_outlined, 'Student Queries', '/staff/queries', 0),
         (Icons.assignment_outlined, 'Assessments', '/staff/assessments', 0),

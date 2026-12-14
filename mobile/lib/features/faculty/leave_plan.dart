@@ -40,6 +40,7 @@ class _LeavePlanState extends State<LeavePlanPage> {
   List<Json> _periods = [], _subjects = [], _records = [];
   final _staff = <String, List<Json>>{}; // slot id + date -> who can cover it
   final _pickStaff = <String, int>{}, _pickSubject = <String, int>{};
+  final _classSubjects = <String, List<Json>>{}; // that class's subjects, each with its free staff member
   String? _type;
   final _reason = TextEditingController();
   bool _busy = false, _searched = false;
@@ -94,6 +95,7 @@ class _LeavePlanState extends State<LeavePlanPage> {
       _periods = data is Map ? _rows(data['periods']) : [];
       _subjects = data is Map ? _rows(data['availableSubjects']) : [];
       _staff.clear();
+      _classSubjects.clear();
       _pickStaff.clear();
       _pickSubject.clear();
       if (_periods.isNotEmpty) {
@@ -101,6 +103,7 @@ class _LeavePlanState extends State<LeavePlanPage> {
         for (final item in _rows((alt as Map)['data'])) {
           final p = item['period'] as Map;
           _staff['${p['id']}-${p['date']}'] = _rows(item['alternative_faculty']);
+          _classSubjects['${p['id']}-${p['date']}'] = _rows(item['class_subjects']);
         }
       }
       await _refresh();
@@ -118,12 +121,33 @@ class _LeavePlanState extends State<LeavePlanPage> {
     if (mounted) setState(() => _records = rows);
   }
 
+  List<Json> _subjectsFor(String key) => (_classSubjects[key]?.isNotEmpty ?? false) ? _classSubjects[key]! : _subjects;
+
+  /// The subject's own staff member fills in by itself when free that hour.
+  void _chooseSubject(String key, int? id) {
+    setState(() {
+      if (id == null) {
+        _pickSubject.remove(key);
+        return;
+      }
+      _pickSubject[key] = id;
+      if (!(_classSubjects[key]?.isNotEmpty ?? false)) return;
+      final staff = _classSubjects[key]!.where((s) => s['id'] == id).firstOrNull?['faculty_id'] as int?;
+      if (staff == null) {
+        _pickStaff.remove(key);
+        showSnack(context, "That subject's staff is not free this hour. Choose another staff member.");
+      } else {
+        _pickStaff[key] = staff;
+      }
+    });
+  }
+
   Future<void> _send(Json p) async {
     final key = _key(p);
     final staff = _pickStaff[key];
     if (staff == null) return showSnack(context, 'Pick a substitute', error: true);
     final subjectId = _pickSubject[key];
-    final subject = _subjects.where((s) => s['id'] == subjectId).firstOrNull;
+    final subject = _subjectsFor(key).where((s) => s['id'] == subjectId).firstOrNull;
     final record = recordFor(p, _records);
     await _run(() async {
       if (record != null) {
@@ -248,13 +272,14 @@ class _LeavePlanState extends State<LeavePlanPage> {
                 isExpanded: true,
                 decoration: const InputDecoration(labelText: 'Subject to be taken (own subject if blank)'),
                 items: [
-                  for (final s in _subjects)
+                  for (final s in _subjectsFor(key))
                     DropdownMenuItem(value: s['id'] as int, child: Text('${s['subject_name']}', overflow: TextOverflow.ellipsis)),
                 ],
-                onChanged: (v) => v == null ? _pickSubject.remove(key) : _pickSubject[key] = v,
+                onChanged: (v) => _chooseSubject(key, v),
               ),
             const SizedBox(height: 8),
             DropdownButtonFormField<int>(
+              key: ValueKey('staff-$key-${_pickStaff[key]}'),
               initialValue: _pickStaff[key],
               isExpanded: true,
               decoration: const InputDecoration(labelText: 'Substitute'),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/short_name.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import 'data.dart';
@@ -32,6 +33,7 @@ class _State extends ConsumerState<FacultyTimetablePage> {
   Widget build(BuildContext context) {
     final source = widget.source ?? facultyTimetableProvider;
     final tt = ref.watch(source);
+    final typed = ref.watch(shortNamesProvider).value ?? const <String, dynamic>{};
     return Scaffold(
       appBar: AppBar(title: Text(widget.header == null ? 'My Timetable' : 'Timetable'), bottom: widget.header),
       body: AsyncBody(
@@ -91,7 +93,7 @@ class _State extends ConsumerState<FacultyTimetablePage> {
                                   child: Text('${r['period']['label']}',
                                       style: const TextStyle(color: AppColors.maroon, fontWeight: FontWeight.w800)),
                                 ),
-                                title: Text('${r['subject']['name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                                title: Text('${shortName(typed, r['subject']['code'], r['subject']['name'])}  •  ${r['subject']['name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
                                 subtitle: Text(
                                     '${r['className']}  •  ${_hm(r['period']['startTime'])} - ${_hm(r['period']['endTime'])}'
                                     '${widget.source != null && r['faculty'] is Map ? '  •  ${r['faculty']['name']}' : ''}'
