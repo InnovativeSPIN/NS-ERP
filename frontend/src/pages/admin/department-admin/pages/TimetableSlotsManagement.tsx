@@ -1047,7 +1047,7 @@ export default function TimetableSlotsManagement() {
     try {
       setLoading(true);
       console.log("[BULK UPLOAD] Reading file...");
-      const { slots: slotsToCreate, failed: failedRows } = parseTimetableCsv(await file.text(), {
+      const { slots: slotsToCreate, failed: failedRows, unlinked } = parseTimetableCsv(await file.text(), {
         subjects,
         faculties,
         isBreak: isPeriodBreak,
@@ -1086,7 +1086,8 @@ export default function TimetableSlotsManagement() {
         toast({
           title: "✅ Upload Successful",
           description: `${uploadedCount} slot(s) uploaded from ${file.name}` +
-            (failedRows.length ? ` (${failedRows.length} row(s) skipped)` : ""),
+            (failedRows.length ? ` (${failedRows.length} row(s) skipped)` : "") +
+            (unlinked.length ? `. Saved by name only, not allocated to this class: ${unlinked.join(", ")}` : ""),
         });
       } else {
         const errorData = await response.json();

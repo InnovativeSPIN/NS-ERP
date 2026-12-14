@@ -67,6 +67,7 @@ export function parseTimetableCsv(
 
   const slots: Record<string, unknown>[] = [];
   const failed: { row: number; reason: string }[] = [];
+  const unlinked = new Set<string>(); // activity codes saved by name only
 
   lines.slice(headerAt + 1).forEach((line, index) => {
     const cells = splitCsvLine(line);
@@ -77,15 +78,18 @@ export function parseTimetableCsv(
       const period = Number(get(at.period));
       if (!Number.isInteger(period) || period < 1) throw new Error(`Period ID "${get(at.period)}" is not a number`);
       const codes = parts(get(at.subject));
+      // an activity hour (NM, Placement...) is never refused: what is unknown about it is left out
+      const session = get(at.session).toLowerCase();
+      const activity = !codes.length || session === 'activity' || session === 'free';
       const staff = parts(get(at.faculty)).flatMap((code) => {
-        try { return [facultyId(code)]; } catch (error) { if (codes.length) throw error; return []; }
+        try { return [facultyId(code)]; } catch (error) { if (!activity) throw error; return []; }
       });
       const groups = parts(get(at.group)).map((g) => g.toUpperCase()).filter((g) => GROUPS.includes(g));
       const split = codes.length > 1;
       const common = {
         day,
         period_slot_id: period,
-        session_type: isBreak(period) ? 'break' : get(at.session).toLowerCase() || 'theory',
+        session_type: isBreak(period) ? 'break' : session || 'theory',
         room: get(at.room) || null,
         notes: get(at.notes).slice(0, 255) || null,
         start_time: time(get(at.start)),
@@ -95,10 +99,18 @@ export function parseTimetableCsv(
       };
       const allottedTo = (id: number | null) => subjects.find((s) => s.id === id)?.facultyIds ?? [];
       if (!split) {
-        const id = codes[0] ? subjectId(codes[0]) : null;
+        let id: number | null = null;
+        let { notes } = common;
+        if (codes[0]) {
+          try { id = subjectId(codes[0]); } catch (error) {
+            if (!activity) throw error;
+            unlinked.add(codes[0]);
+            notes = notes || codes[0];
+          }
+        }
         // no faculty code: the one person this subject is allocated to
         const faculty = staff[0] ?? (allottedTo(id).length === 1 ? allottedTo(id)[0] : null);
-        slots.push({ ...common, subject_id: id, faculty_id: faculty, lab_group: groups.length === 1 ? groups[0] : null });
+        slots.push({ ...common, notes, subject_id: id, faculty_id: faculty, lab_group: groups.length === 1 ? groups[0] : null });
         return;
       }
       // "CS1/CS2" is a lab hour split in two batches: one slot each
@@ -115,7 +127,7 @@ export function parseTimetableCsv(
     }
   });
 
-  return { slots, failed };
+  return { slots, failed, unlinked: [...unlinked] };
 }
 
 /** The CSV cells of one day and hour; lab batches are written as "CS1/CS2" so re-uploading keeps them. */

@@ -504,7 +504,7 @@ export default function FacultyTimetableSlotsManagement() {
 
     try {
       setLoading(true);
-      const { slots: slotsToCreate, failed: failedRows } = parseTimetableCsv(await file.text(), {
+      const { slots: slotsToCreate, failed: failedRows, unlinked } = parseTimetableCsv(await file.text(), {
         subjects,
         faculties,
         isBreak: (id) => !!periods.find(p => p.id === id)?.isBreak,
@@ -526,6 +526,7 @@ export default function FacultyTimetableSlotsManagement() {
         setSlots(fresh.ok ? (await fresh.json()).data ?? [] : result.data || []);
         let msg = `${result.data?.length ?? slotsToCreate.length} slot(s) uploaded successfully`;
         if (failedRows.length > 0) msg += ` (${failedRows.length} row(s) skipped)`;
+        if (unlinked.length) msg += `. Saved by name only, not allocated to this class: ${unlinked.join(", ")}`;
         toast({ title: "✅ Upload Successful", description: msg });
       } else {
         const err = await res.json().catch(() => ({}));

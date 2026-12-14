@@ -444,21 +444,27 @@ export const getSubjectsForTimetable = asyncHandler(async (req, res, next) => {
   const include = [{
     model: Subject,
     as: 'subject',
-    attributes: ['id', 'subject_name', 'subject_code'],
+    attributes: ['id', 'subject_name', 'subject_code', [sequelize.literal(oldSubjectSql('subject')), 'past']],
     required: true,
-    where: { [Op.and]: [sequelize.literal(`NOT ${oldSubjectSql('subject')}`)] },
   }];
   const [mappings, assignments] = await Promise.all([
     SubjectClassMapping.findAll({ where: { class_id: master.class_id, status: 'active' }, include }),
     FacultySubjectAssignment.findAll({ where: { class_id: master.class_id, status: 'active' }, include }),
   ]);
 
+  // A past subject counts only when it is allocated to this class (NM, say) and no current one has its code
+  const isPast = (s) => Boolean(Number(s.get('past')));
+  const codeOf = (s) => String(s.subject_code || '').replace(/\s+/g, '').toUpperCase();
+  const current = [...mappings, ...assignments].map((row) => row.subject).filter((s) => !isPast(s));
+  const taken = new Set(current.map(codeOf));
+  const revived = assignments.map((row) => row.subject).filter((s) => isPast(s) && !taken.has(codeOf(s)));
+
   const byId = new Map();
-  for (const { subject: s } of [...mappings, ...assignments]) {
+  for (const s of [...current, ...revived]) {
     byId.set(s.id, { id: s.id, name: s.subject_name, code: s.subject_code, facultyIds: [] });
   }
   for (const a of assignments) {
-    if (a.faculty_id) byId.get(a.subject_id).facultyIds.push(a.faculty_id);
+    if (a.faculty_id) byId.get(a.subject_id)?.facultyIds.push(a.faculty_id);
   }
   const subjects = [...byId.values()];
 
