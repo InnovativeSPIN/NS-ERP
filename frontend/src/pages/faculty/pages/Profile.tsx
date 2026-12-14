@@ -795,7 +795,7 @@ export default function Profile() {
       // Update local state with the saved value (use cleaned value for phone)
       setFacultyData((prev) => ({
         ...prev,
-        [field]: field === 'phone' ? valueToSave : tempValue,
+        [field === 'linkedin_url' ? 'linkedinUrl' : field]: field === 'phone' ? valueToSave : tempValue,
       }));
       
       // For phone field, refresh from database to confirm save
@@ -2061,7 +2061,7 @@ export default function Profile() {
           date: result.data.event_date
         };
         console.log('[Events] New event created with ID:', newEventData.event_id, 'Category:', newEventData.category);
-        setEventsData([...eventsData, newEventData]);
+        setEventsData([...eventsData.filter((e: any) => (e.event_id ?? e.id) !== (newEventData.event_id ?? newEventData.id)), newEventData]);
         setAddingEvent(false);
         setNewEventOrganizerType("");
         setNewEvent({ event_name: "", event_date: "", organizer: "", url: "" });
@@ -2263,7 +2263,7 @@ export default function Profile() {
 
       const result = await response.json();
       if (result.success) {
-        setResearchData([...researchData, result.data]);
+        setResearchData([...researchData.filter((r: any) => r.id !== result.data.id), result.data]);
         setAddingResearch(false);
         setNewResearch({ title: "", publication_date: "", end_date: "", author_names: "", abstract: "", keywords: "", publisher_organizer: "", url: "", issn_isbn: "", volume_issue: "", pages: "", type: "International", status: "Published", research_type: "", impact_factor: "", indexed_in: "" });
         if (fileInputRef.current) fileInputRef.current.value = '';
@@ -2752,7 +2752,7 @@ export default function Profile() {
           <p className="text-muted-foreground -mt-4"></p>
         </div>
         <div className="flex items-center gap-3">
-          <Button onClick={handleDownloadProfile} className="bg-secondary hover:bg-secondary/90 w-full sm:w-auto">
+          <Button onClick={handleDownloadProfile} className="bg-primary text-white hover:bg-primary/90 w-full sm:w-auto">
             <Download className="w-4 h-4 mr-2" />
             Download Resume
           </Button>
@@ -4051,7 +4051,7 @@ export default function Profile() {
                     size="sm"
                     onClick={handleAddIndustryExp}
                     disabled={addingIndustryExp}
-                    className="bg-secondary hover:bg-secondary/90"
+                    className="bg-primary text-white hover:bg-primary/90"
                   >
                     <Plus className="w-4 h-4 mr-1" />
                     Add New
@@ -4968,7 +4968,7 @@ export default function Profile() {
                   </div>
                   <div className="flex gap-3 justify-end mt-6">
                     <Button size="sm" variant="outline" onClick={() => setAddingResearch(false)}>Cancel</Button>
-                    <Button size="sm" onClick={handleSaveNewResearch} className="bg-secondary text-white hover:bg-secondary/90">Save Research</Button>
+                    <Button size="sm" onClick={handleSaveNewResearch} disabled={loading} className="bg-primary text-white hover:bg-primary/90">Save Research</Button>
                   </div>
                 </motion.div>
               )}
@@ -5232,7 +5232,7 @@ export default function Profile() {
                 </h3>
                 <Button
                   size="sm"
-                  className="flex items-center gap-2 bg-secondary text-white hover:bg-secondary/90"
+                  className="flex items-center gap-2 bg-primary text-white hover:bg-primary/90"
                   onClick={handleAddPhd}
                   disabled={addingPhd}
                 >
@@ -5314,7 +5314,7 @@ export default function Profile() {
                     </Button>
                     <Button
                       size="sm"
-                      className="bg-secondary text-white hover:bg-secondary/90 flex items-center gap-2"
+                      className="bg-primary text-white hover:bg-primary/90 flex items-center gap-2"
                       onClick={handleSavePhd}
                       disabled={loading}
                     >
@@ -5521,7 +5521,7 @@ export default function Profile() {
                           </div>
                           <div className="flex gap-2 justify-end">
                             <Button size="sm" variant="outline" onClick={() => setEditingPhdIndex(null)}>Cancel</Button>
-                            <Button size="sm" className="bg-secondary text-white hover:bg-secondary/90 flex items-center gap-2" onClick={() => handleSavePhdEntry(index)}>
+                            <Button size="sm" className="bg-primary text-white hover:bg-primary/90 flex items-center gap-2" onClick={() => handleSavePhdEntry(index)}>
                               <Check className="w-4 h-4" /> Save
                             </Button>
                           </div>

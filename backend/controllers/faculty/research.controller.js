@@ -4,6 +4,7 @@ import ErrorResponse from '../../utils/errorResponse.js';
 import asyncHandler from '../../middleware/async.js';
 import { models } from '../../models/index.js';
 import { Op } from 'sequelize';
+import { createOnce } from '../../utils/createOnce.js';
 
 const { Faculty, FacultyResearch } = models;
 
@@ -187,7 +188,7 @@ export const addResearch = asyncHandler(async (req, res, next) => {
     let research;
     try {
         console.log('[research.addResearch] About to create research with data:', JSON.stringify(researchData, null, 2));
-        research = await FacultyResearch.create(researchData);
+        research = await createOnce(FacultyResearch, researchData);
         console.log('[research.addResearch] Research created successfully:', research.research_id);
     } catch (err) {
         console.error('[research.addResearch] ERROR - Sequelize create failed');

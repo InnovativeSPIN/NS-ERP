@@ -4,7 +4,6 @@ import { useAuth } from '@/contexts/AuthContext';
 import { ExecutiveAdminSidebar } from './ExecutiveAdminSidebar';
 import { IntegratedNotificationBell } from '@/components/common/IntegratedNotificationBell';
 import { LeaveNotificationBell } from '@/components/common/LeaveNotificationBell';
-import { Toaster } from '@/pages/admin/executive/components/ui/toaster';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Menu, X, GraduationCap } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -102,7 +101,6 @@ export function AdminLayout({ children }: AdminLayoutProps) {
           />
         )}
       </AnimatePresence>
-      <Toaster />
     </div>
   );
 }

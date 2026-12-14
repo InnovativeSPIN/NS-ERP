@@ -1,5 +1,4 @@
 import { Routes, Route, Navigate } from "react-router-dom";
-import { Toaster } from "@/pages/faculty/components/ui/toaster";
 import { Toaster as Sonner } from "@/pages/faculty/components/ui/sonner";
 import { TooltipProvider } from "@/pages/faculty/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -13,7 +12,6 @@ import TimetableManagement from "./pages/TimetableManagement";
 import FacultyTimetableSlotsManagement from "./pages/FacultyTimetableSlotsManagement";
 
 import Attendance from "./pages/Attendance";
-import Academics from "./pages/Academics";
 import CoursePlan from "./pages/CoursePlan";
 import Assessments from "./pages/Assessments";
 import Communication from "./pages/Communication";
@@ -40,7 +38,6 @@ const FacultyRoutes = () => (
     <NotificationProvider>
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>
-          <Toaster />
           <Sonner />
           <div className="faculty-portal min-h-screen">
             <Routes>
@@ -55,7 +52,7 @@ const FacultyRoutes = () => (
 
               <Route path="placement" element={<PlacementCoordinator />} />
               <Route path="attendance" element={<Attendance />} />
-              <Route path="academics" element={<Academics />} />
+              <Route path="academics" element={<Navigate to="/faculty/course-plan" replace />} />
               <Route path="course-plan" element={<CoursePlan />} />
               <Route path="leave-management" element={<LeaveManagement />} />
               <Route path="alteration-approval" element={<AlterationApproval />} />

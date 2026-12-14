@@ -1,4 +1,3 @@
-import { CourseTemplates } from '@/components/common/CourseTemplates';
 import { hourName, breakIdList } from '@/utils/periodColumns';
 import React, { useState, useEffect } from "react";
 import { MainLayout } from "@/pages/admin/department-admin/components/layout/MainLayout";
@@ -1122,7 +1121,6 @@ export default function TimetableSlotsManagement() {
         className="mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4"
       >
         <div>
-          <CourseTemplates />
           <h1 className="page-header font-serif">Timetable Slots Management</h1>
           <p className="text-muted-foreground -mt-4">
             Add and manage class periods and schedules

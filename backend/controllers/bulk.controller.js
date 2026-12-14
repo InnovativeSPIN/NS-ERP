@@ -15,6 +15,7 @@ import { createPlacementDrive, checkPlacementCoordinator } from './faculty/place
 import { addResearch } from './faculty/research.controller.js';
 import { addPeriod, masterOf, facultyBusy } from './timetable/admin-entry.controller.js';
 import { periodOfHour, usualBreakIds } from '../utils/hourLabels.js';
+import { loose, findLoose, choices, normalYear } from '../utils/looseMatch.js';
 
 const { Department, Class, User, Faculty, Student, Subject, FacultySubjectAssignment, MentorAllocation, PlacementDrive, TimetableMasterSlots, FacultyResearch } = models;
 
@@ -45,21 +46,30 @@ const dateValue = (value, label) => {
 };
 
 const academicYear = (value) => {
-  const match = String(value).match(/^(\d{4})-(\d{4})$/);
-  if (!match || Number(match[2]) !== Number(match[1]) + 1) throw new Error('Academic year must look like 2026-2027');
-  return value;
+  const year = normalYear(value);
+  if (!year) throw new Error('Academic year must look like 2026-2027');
+  return year;
 };
 
 const departmentByCode = async (code) => {
-  const department = await Department.findOne({ where: { [Op.or]: [{ short_name: code }, { full_name: code }] } });
-  if (!department) throw new Error(`Department "${code}" does not exist`);
+  const all = await Department.findAll();
+  const department = findLoose(all, ['short_name', 'full_name'], code);
+  if (!department) throw new Error(`Department "${code}" does not exist. Use one of: ${choices(all, 'short_name')}`);
   return department;
 };
 
 const ownClass = async (name, user) => {
-  const record = await Class.findOne({ where: { name, department_id: user.department_id } });
-  if (!record) throw new Error(`Class "${name}" is not in your department`);
+  const all = await Class.findAll({ where: { department_id: user.department_id } });
+  const record = findLoose(all, ['name'], name);
+  if (!record) throw new Error(`Class "${name}" is not in your department. Your classes: ${choices(all, 'name')}`);
   return record;
+};
+
+const departmentSubject = async (code, departmentId) => {
+  const all = await Subject.findAll({ where: { [Op.or]: [{ department_id: departmentId }, { available_to_all_departments: true }] } });
+  const subject = findLoose(all.filter((x) => x.status !== 'archived'), ['subject_code', 'subject_name'], code) || findLoose(all, ['subject_code', 'subject_name'], code);
+  if (!subject) throw new Error(`Subject "${code}" is not available to this department. Use one of: ${choices(all, 'subject_code')}`);
+  return subject;
 };
 
 const facultyByEmail = async (email, where = {}) => {
@@ -79,6 +89,7 @@ const classNames = async (user) => (await Class.findAll({ where: { department_id
  */
 export const ENTITIES = {
   departments: {
+    example: ['CSE', 'Computer Science and Engineering'],
     title: 'Departments',
     roles: [...SUPER, 'academicadmin'],
     handler: createDepartment,
@@ -94,6 +105,7 @@ export const ENTITIES = {
   },
 
   classes: {
+    example: ['II CSE B', 'CSE', '3', 'B', '2025-2029', '2026-2027'],
     title: 'Classes',
     roles: [...SUPER, 'academicadmin'],
     handler: createClass,
@@ -128,6 +140,7 @@ export const ENTITIES = {
   },
 
   admins: {
+    example: ['A. Kumar', 'kumar@nscet.org', 'hod', 'choose-a-password', 'CSE', 'NS001', '9876543210'],
     title: 'Admin accounts',
     roles: SUPER,
     handler: createUser,
@@ -172,6 +185,7 @@ export const ENTITIES = {
   },
 
   'subject-allocations': {
+    example: ['kumar@nscet.org', 'CS3301', 'II CSE', '2026-2027', '3', '45', '4'],
     title: 'Subject allocations',
     roles: ['department-admin'],
     handler: allocateSubjectToFaculty,
@@ -191,10 +205,7 @@ export const ENTITIES = {
     prepare: async (row, user) => {
       const cls = await ownClass(row.class, user);
       const faculty = await facultyByEmail(row.facultyEmail);
-      const subject = await Subject.findOne({
-        where: { subject_code: row.subject, [Op.or]: [{ department_id: user.department_id }, { available_to_all_departments: true }] },
-      });
-      if (!subject) throw new Error(`Subject "${row.subject}" is not available to your department`);
+      const subject = await departmentSubject(row.subject, user.department_id);
       const semester = wholeNumber(row.semester, 'Semester', 1, 8) || cls.semester;
       if (!semester) throw new Error('Semester is required because the class has none');
       const year = academicYear(row.year);
@@ -218,6 +229,7 @@ export const ENTITIES = {
   },
 
   mentorship: {
+    example: ['921023104001', 'kumar@nscet.org', '2026-2027'],
     title: 'Mentor allocations',
     roles: ['department-admin'],
     handler: assignMentor,
@@ -241,6 +253,7 @@ export const ENTITIES = {
   },
 
   timetable: {
+    example: ['II CSE', 'Monday', '1', 'CS3301', 'kumar@nscet.org', '', 'theory'],
     title: 'Timetable periods',
     roles: SUPER,
     handler: addPeriod,
@@ -259,8 +272,9 @@ export const ENTITIES = {
       ['Subject codes', (await Subject.findAll({ order: [['subject_code', 'ASC']] })).map((s) => s.subject_code).join(' | ')],
     ],
     prepare: async (row) => {
-      const cls = await Class.findOne({ where: { name: row.class } });
-      if (!cls) throw new Error(`Class "${row.class}" does not exist`);
+      const classes = await Class.findAll({ where: { status: 'active' } });
+      const cls = findLoose(classes, ['name'], row.class);
+      if (!cls) throw new Error(`Class "${row.class}" does not exist. Use one of: ${choices(classes, 'name')}`);
       const day = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].find((d) => same(d, row.day));
       if (!day) throw new Error('Day must be Monday to Saturday');
       const hour = wholeNumber(row.period, 'Hour', 1, 7);
@@ -278,10 +292,7 @@ export const ENTITIES = {
         academicYear(row.year);
         if (!cls.semester || !cls.batch) throw new Error(`${row.class} needs a semester and batch first`);
       }
-      const subject = await Subject.findOne({
-        where: { subject_code: row.subject, [Op.or]: [{ department_id: cls.department_id }, { available_to_all_departments: true }] },
-      });
-      if (!subject) throw new Error(`Subject "${row.subject}" is not available to this class's department`);
+      const subject = await departmentSubject(row.subject, cls.department_id);
       const faculty = await facultyByEmail(row.facultyEmail);
       const busy = await facultyBusy(faculty.faculty_id, day, period);
       if (busy) throw new Error(`${row.facultyEmail} already has ${busy} on ${day} hour ${hour}`);
@@ -289,7 +300,7 @@ export const ENTITIES = {
         key,
         also: [['faculty', row.facultyEmail, day, period]],
         body: {
-          class_id: cls.id, academic_year: row.year, day, period_slot_id: period, subject_id: subject.id, faculty_id: faculty.faculty_id,
+          class_id: cls.id, academic_year: row.year ? academicYear(row.year) : row.year, day, period_slot_id: period, subject_id: subject.id, faculty_id: faculty.faculty_id,
           room: row.room || null, session_type: type, is_lab_session: type === 'lab',
         },
       };
@@ -297,6 +308,7 @@ export const ENTITIES = {
   },
 
   'placement-drives': {
+    example: ['Zoho', 'Developer', '6.5', '2026-12-20'],
     title: 'Placement drives',
     roles: ['faculty'],
     middleware: checkPlacementCoordinator,
@@ -313,7 +325,7 @@ export const ENTITIES = {
       const existing = await PlacementDrive.findOne({
         where: { company_name: row.company, position: row.position, date, department_id: user.department_id },
       });
-      if (existing) throw new Error('This drive is already entered');
+      if (existing) return { key: [row.company, row.position, date], skip: 'already entered' };
       return {
         key: [row.company, row.position, date],
         body: { company_name: row.company, position: row.position, package: row.package, date, description: row.description || null },
@@ -322,6 +334,7 @@ export const ENTITIES = {
   },
 
   research: {
+    example: ['Journal', 'A study of smart grids', '2026-06-30', '', 'A. Kumar'],
     title: 'Research publications',
     roles: ['faculty', 'department-admin', 'executiveadmin'],
     handler: addResearch,
@@ -355,7 +368,7 @@ export const ENTITIES = {
       if (from && to && to < from) throw new Error('To date cannot be before From date');
       if (row.impact && Number.isNaN(Number(row.impact))) throw new Error('Impact factor must be a number');
       const existing = await FacultyResearch.findOne({ where: { faculty_id: user.faculty_id, title: row.title, category } });
-      if (existing) throw new Error('This publication is already entered');
+      if (existing) return { key: [category, row.title], skip: 'already entered' };
       return {
         key: [category, row.title],
         body: {
@@ -411,6 +424,7 @@ export const downloadTemplate = asyncHandler(async (req, res) => {
     entity.columns.map(([, header]) => header),
     [`# ${entity.title}: type one record per row under the headings. Lines starting with # are ignored.`],
     ...entity.columns.map(([, header, required, hint]) => [`# ${header} (${required ? 'required' : 'optional'}) ${hint}`.trim()]),
+    ...(entity.example ? [[`# Example row: ${entity.example.join(' , ')}`]] : []),
     ...reference.map(([label, values]) => [`# ${label}: ${values || 'none yet'}`]),
   ];
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
@@ -429,7 +443,7 @@ export const uploadBulk = asyncHandler(async (req, res) => {
   if (!table.length) throw new ErrorResponse('The file is empty. Download the template and fill it in.', 400);
 
   const [heading, ...data] = table;
-  const positions = entity.columns.map(([, header]) => heading.cells.findIndex((h) => same(h, header)));
+  const positions = entity.columns.map(([, header]) => heading.cells.findIndex((h) => loose(h) === loose(header)));
   const missing = entity.columns.filter(([, , required], i) => required && positions[i] < 0).map(([, header]) => header);
   if (missing.length) throw new ErrorResponse(`Missing column(s): ${missing.join(', ')}. Use the downloaded template.`, 400);
   if (!data.length) throw new ErrorResponse('There are no rows under the headings.', 400);

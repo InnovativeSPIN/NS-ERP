@@ -1,7 +1,6 @@
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { useCurrentSemester } from './useCurrentSemester';
 import './student.css';
-import { Toaster } from '@/pages/student/components/ui/toaster';
 
 // Layout
 import MainLayout from './components/layout/MainLayout';
@@ -47,7 +46,6 @@ const StudentRoutes = () => {
   useCurrentSemester();
   return (
     <div className="student-portal">
-      <Toaster />
       <Routes>
         {/* Public Routes - kept if needed, but Login is global */}
         <Route path="unauthorized" element={<Unauthorized />} />

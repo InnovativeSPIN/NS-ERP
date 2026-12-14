@@ -2762,7 +2762,7 @@ export default function SecretaryProfile() {
           <p className="text-muted-foreground -mt-4"></p>
         </div>
         <div className="flex items-center gap-3">
-          <Button onClick={handleDownloadProfile} className="bg-secondary hover:bg-secondary/90 w-full sm:w-auto">
+          <Button onClick={handleDownloadProfile} className="bg-primary text-white hover:bg-primary/90 w-full sm:w-auto">
             <Download className="w-4 h-4 mr-2" />
             Download Profile
           </Button>
@@ -3780,7 +3780,7 @@ export default function SecretaryProfile() {
                     size="sm"
                     onClick={handleAddIndustryExp}
                     disabled={addingIndustryExp}
-                    className="bg-secondary hover:bg-secondary/90"
+                    className="bg-primary text-white hover:bg-primary/90"
                   >
                     <Plus className="w-4 h-4 mr-1" />
                     Add New

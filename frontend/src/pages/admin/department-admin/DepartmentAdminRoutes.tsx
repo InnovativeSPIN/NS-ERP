@@ -1,7 +1,6 @@
 import { Routes, Route, Navigate } from "react-router-dom";
 import { Toaster } from "@/pages/admin/department-admin/components/ui/sonner";
 // Pages that call useToast need this one; without it their messages never appear.
-import { Toaster as PageToasts } from "@/pages/admin/department-admin/components/ui/toaster";
 import { TooltipProvider } from "@/pages/admin/department-admin/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { NotificationProvider, MentorProvider } from "@/pages/admin/department-admin/context";
@@ -51,7 +50,6 @@ const DepartmentAdminRoutes = () => (
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>
           <Toaster />
-          <PageToasts />
           <div className="department-admin-portal min-h-screen">
             <Routes>
               <Route index element={<Navigate to="dashboard" replace />} />

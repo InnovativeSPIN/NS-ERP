@@ -124,6 +124,7 @@ export default function SubjectAllocation() {
   const [editingMapping, setEditingMapping] = useState<any>(null);
 
   // Filters
+  const [programme, setProgramme] = useState<'' | 'UG' | 'PG'>('');
   const [subjectFilters, setSubjectFilters] = useState({ semester: '', status: 'active', search: '', period: 'current' });
   const [allocFilters, setAllocFilters] = useState({ semester: '', academic_year: '', class_id: '', status: '' });
 
@@ -568,10 +569,16 @@ export default function SubjectAllocation() {
     setShowMappingModal(true);
   };
 
+  // UG / PG filter for all three tabs
+  const inProgramme = (subject: any) => !programme || (subject?.programme || 'UG') === programme;
+  const shownSubjects = subjects.filter(inProgramme);
+  const shownMappings = mappings.filter(m => inProgramme(m.subject));
+  const shownAllocations = allocations.filter(a => inProgramme(a.subject));
+
   // Current subjects no class has yet (e.g. just bulk uploaded); only meaningful with no list filter applied
   const unmapped = mappingLoading || allocFilters.semester || allocFilters.academic_year || allocFilters.class_id || subjectFilters.period !== 'current'
     ? []
-    : subjects.filter(s => !mappings.some(m => m.subject_id === s.id));
+    : shownSubjects.filter(s => !mappings.some(m => m.subject_id === s.id));
 
   const openEditMapping = (mapping: any) => {
     setEditingMapping(mapping);
@@ -635,6 +642,11 @@ export default function SubjectAllocation() {
               <p className="text-gray-500 mt-1 text-sm">Assign faculty to subjects for each class and academic year</p>
             </div>
             {branchFilter}
+            <select aria-label="Programme" value={programme} onChange={e => setProgramme(e.target.value as '' | 'UG' | 'PG')} className="border rounded-lg px-3 py-2 text-sm bg-white">
+              <option value="">UG and PG</option>
+              <option value="UG">UG only</option>
+              <option value="PG">PG only</option>
+            </select>
             <BulkUpload entity="subject-allocations" label="subject allocations" onDone={() => { fetchAllocations(); fetchMappings(); }} />
           </div>
 
@@ -735,7 +747,7 @@ export default function SubjectAllocation() {
               {/* Mappings List */}
               {mappingLoading ? (
                 <div className="text-center py-16 text-gray-400">Loading mappings...</div>
-              ) : mappings.length === 0 ? (
+              ) : shownMappings.length === 0 ? (
                 <div className="text-center py-16 text-gray-400">No curriculum mappings found</div>
               ) : (
                 <div className="bg-white rounded-xl shadow overflow-hidden">
@@ -755,7 +767,7 @@ export default function SubjectAllocation() {
                         </tr>
                       </thead>
                       <tbody className="divide-y">
-                        {mappings.map(mapping => (
+                        {shownMappings.map(mapping => (
                           <tr key={mapping.id} className="hover:bg-gray-50">
                             <td className="px-5 py-3 font-medium text-gray-800">{mapping.subject?.name}</td>
                             <td className="px-5 py-3 text-gray-700">{mapping.class?.name}</td>
@@ -836,7 +848,7 @@ export default function SubjectAllocation() {
                             className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#511414]/20"
                           >
                             <option value="">Select Subject</option>
-                            {subjects.map(s => (
+                            {shownSubjects.map(s => (
                               <option key={s.id} value={s.id}>
                                 {s.name || s.subject_name} ({s.code || s.subject_code})
                               </option>
@@ -1037,7 +1049,7 @@ export default function SubjectAllocation() {
               {/* Subject-Class Mappings with Faculty Allocation */}
               {mappingLoading ? (
                 <div className="text-center py-16 text-gray-400">Loading subject-class mappings...</div>
-              ) : mappings.length === 0 ? (
+              ) : shownMappings.length === 0 ? (
                 <div className="text-center py-16 text-gray-400">No subject-class mappings found. Create mappings in the Curriculum Mapping tab first.</div>
               ) : (
                 <div className="bg-white rounded-xl shadow overflow-hidden">
@@ -1057,7 +1069,7 @@ export default function SubjectAllocation() {
                         </tr>
                       </thead>
                       <tbody className="divide-y">
-                        {mappings.map(mapping => {
+                        {shownMappings.map(mapping => {
                           const subjectName = mapping.subject?.name || 'N/A';
                           const subjectCode = mapping.subject?.code || 'N/A';
                           const className = mapping.class?.name || 'N/A';
@@ -1204,7 +1216,7 @@ export default function SubjectAllocation() {
 
               {allocLoading ? (
                 <div className="text-center py-16 text-gray-400">Loading allocations...</div>
-              ) : allocations.length === 0 ? (
+              ) : shownAllocations.length === 0 ? (
                 <div className="text-center py-16 text-gray-400">No allocations found</div>
               ) : (
                 <div className="bg-white rounded-xl shadow overflow-hidden">
@@ -1224,7 +1236,7 @@ export default function SubjectAllocation() {
                         </tr>
                       </thead>
                       <tbody className="divide-y">
-                        {allocations.map(alloc => (
+                        {shownAllocations.map(alloc => (
                           <tr key={alloc.id} className="hover:bg-gray-50">
                             <td className="px-5 py-3">
                               <div className="font-medium text-gray-800">{alloc.subject?.name || alloc.subject?.subject_name}</div>

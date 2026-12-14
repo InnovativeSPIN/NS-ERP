@@ -71,7 +71,7 @@ export const getMappings = asyncHandler(async (req, res, next) => {
       {
         model: Subject,
         as: 'subject',
-        attributes: ['id', 'subject_name', 'subject_code', 'credits', 'type', 'department_id'],
+        attributes: ['id', 'subject_name', 'subject_code', 'credits', 'programme', 'type', 'department_id'],
         // mappings of past (archived) subjects are kept but only listed with ?period=all
         required: true,
         ...(period === 'all' ? {} : { where: { [Op.and]: [sequelize.literal(`NOT ${oldSubjectSql('subject')}`)] } })
@@ -122,7 +122,7 @@ export const getMapping = asyncHandler(async (req, res, next) => {
       {
         model: Subject,
         as: 'subject',
-        attributes: ['id', 'subject_name', 'subject_code', 'credits']
+        attributes: ['id', 'subject_name', 'subject_code', 'credits', 'programme']
       },
       {
         model: Class,
@@ -218,7 +218,7 @@ export const createMapping = asyncHandler(async (req, res, next) => {
       {
         model: Subject,
         as: 'subject',
-        attributes: ['id', 'subject_name', 'subject_code', 'credits']
+        attributes: ['id', 'subject_name', 'subject_code', 'credits', 'programme']
       },
       {
         model: Class,

@@ -4,6 +4,7 @@ import ErrorResponse from '../../utils/errorResponse.js';
 import asyncHandler from '../../middleware/async.js';
 import { models } from '../../models/index.js';
 import { Op } from 'sequelize';
+import { createOnce } from '../../utils/createOnce.js';
 
 const { Faculty, FacultyEvents } = models;
 
@@ -216,7 +217,7 @@ export const addEvent = asyncHandler(async (req, res, next) => {
     let event;
     try {
         console.log('[events.addEvent] About to create event with data:', JSON.stringify(eventData, null, 2));
-        event = await FacultyEvents.create(eventData);
+        event = await createOnce(FacultyEvents, eventData);
         console.log('[events.addEvent] Event created successfully:', event.event_id);
     } catch (err) {
         console.error('[events.addEvent] ERROR - Sequelize create failed');

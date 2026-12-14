@@ -1,3 +1,4 @@
+import { busyCheck } from '../../utils/substituteBusy.js';
 import { hourName } from '../../utils/hourLabels.js';
 import asyncHandler from '../../middleware/async.js';
 import ErrorResponse from '../../utils/errorResponse.js';
@@ -617,7 +618,7 @@ export const getPeriodsForDateRange = asyncHandler(async (req, res, next) => {
  * @access  Private (Faculty)
  */
 export const getAlternativeFacultyForPeriods = asyncHandler(async (req, res, next) => {
-  const { periods } = req.body; // Array of period objects with class_id, subject_id, semester, academic_year
+  const { periods } = req.body; // Array of period objects from periods-for-dates
   const facultyId = req.user.faculty_id;
   const departmentId = req.user.department_id;
 
@@ -626,87 +627,88 @@ export const getAlternativeFacultyForPeriods = asyncHandler(async (req, res, nex
   }
 
   try {
-    const periodAltFaculty = [];
+    const staffFields = ['faculty_id', 'Name', 'email', 'phone_number', 'designation', 'department_id'];
+    const classIds = [...new Set(periods.map((p) => p.class_id).filter(Boolean))];
 
-    for (const period of periods) {
-      const { class_id, subject_id, semester, academic_year } = period;
+    // Who teaches what in these classes, and everyone else in the department
+    const [assignments, departmentFaculty, activeMasters] = await Promise.all([
+      FacultySubjectAssignment.findAll({
+        where: { class_id: { [Op.in]: classIds }, status: 'active' },
+        include: [
+          { model: Faculty, as: 'faculty', attributes: staffFields, where: { status: 'active' } },
+          { model: Subject, as: 'subject', attributes: ['id', 'subject_code', 'subject_name'], required: true },
+        ],
+      }),
+      Faculty.findAll({ where: { department_id: departmentId, status: 'active' }, attributes: staffFields }),
+      TimetableMaster.findAll({ where: { status: 'active' }, attributes: ['id'], raw: true }),
+    ]);
 
-      if (!class_id || !subject_id) continue;
+    const people = new Map();
+    for (const f of [...assignments.map((r) => r.faculty), ...departmentFaculty]) people.set(f.faculty_id, f);
+    people.delete(facultyId);
+    const ids = [...people.keys()];
 
-      // Find faculty who teach this subject in this class
-      const subjectExperts = await FacultySubjectAssignment.findAll({
+    // Busy = teaching that hour, on leave that day, or already covering that hour
+    const dates = periods.map((p) => p.date).sort();
+    const [slots, leaves, covers] = await Promise.all([
+      TimetableMasterSlots.findAll({
         where: {
-          class_id,
-          subject_id,
-          status: 'active',
-          faculty_id: { [Op.ne]: facultyId },
-          ...(semester ? { semester } : {}),
-          ...(academic_year ? { academic_year } : {}),
+          faculty_id: { [Op.in]: ids },
+          day: { [Op.in]: [...new Set(periods.map((p) => p.day))] },
+          master_id: { [Op.in]: activeMasters.map((m) => m.id) },
+          session_type: { [Op.notIn]: ['break', 'free'] },
         },
-        include: [{
-          model: Faculty,
-          as: 'faculty',
-          attributes: ['faculty_id', 'Name', 'email', 'phone_number', 'designation', 'department_id'],
-          where: { status: 'active' },
-        }],
-      });
-
-      // Find all department faculty to use as general fallback
-      const departmentFaculty = await Faculty.findAll({
+        attributes: ['faculty_id', 'day', 'period_slot_id'],
+        raw: true,
+      }),
+      Leave.findAll({
+        where: { applicantType: 'faculty', applicantId: { [Op.in]: ids }, status: ['pending', 'hod_approved', 'approved'] },
+        attributes: ['applicantId', 'startDate', 'endDate'],
+        raw: true,
+      }),
+      FacultySubstitutes.findAll({
         where: {
-          department_id: departmentId,
-          status: 'active',
-          faculty_id: { [Op.ne]: facultyId },
+          substitute_faculty_id: { [Op.in]: ids },
+          status: ['pending', 'approved'],
+          start_date: { [Op.between]: [dates[0], `${dates[dates.length - 1]} 23:59:59`] },
         },
-        attributes: ['faculty_id', 'Name', 'email', 'phone_number', 'designation', 'department_id'],
-      });
+        attributes: ['substitute_faculty_id', 'start_date', 'reason'],
+        raw: true,
+      }),
+    ]);
 
-      const uniqueFaculty = [];
-      const seenIds = new Set();
+    const busy = busyCheck({ slots, leaves, covers });
 
-      // Add subject experts first
-      for (const record of subjectExperts) {
-        if (!seenIds.has(record.faculty.faculty_id)) {
-          seenIds.add(record.faculty.faculty_id);
-          uniqueFaculty.push({
-            faculty_id: record.faculty.faculty_id,
-            name: record.faculty.Name,
-            email: record.faculty.email,
-            phone_number: record.faculty.phone_number,
-            designation: record.faculty.designation,
-            department_id: record.faculty.department_id,
-            isExpert: true, // Mark as expert
-          });
-        }
+    const periodAltFaculty = periods.filter((p) => p.class_id).map((period) => {
+      const inClass = assignments.filter((r) => r.class_id === period.class_id);
+      const experts = new Set(inClass.filter((r) => r.subject_id === period.subject_id).map((r) => r.faculty_id));
+      const free = ids.filter((id) => !busy(id, period));
+      const freeSet = new Set(free);
+
+      // One row per subject of the class, with its own staff member when they are free
+      const subjects = new Map();
+      for (const r of inClass) {
+        const row = subjects.get(r.subject_id) || {
+          id: r.subject.id, subject_code: r.subject.subject_code, subject_name: r.subject.subject_name, faculty_id: null,
+        };
+        if (!row.faculty_id && freeSet.has(r.faculty_id)) row.faculty_id = r.faculty_id;
+        subjects.set(r.subject_id, row);
       }
 
-      // Add remaining department faculty
-      for (const faculty of departmentFaculty) {
-        if (!seenIds.has(faculty.faculty_id)) {
-          seenIds.add(faculty.faculty_id);
-          uniqueFaculty.push({
-            faculty_id: faculty.faculty_id,
-            name: faculty.Name,
-            email: faculty.email,
-            phone_number: faculty.phone_number,
-            designation: faculty.designation,
-            department_id: faculty.department_id,
-            isExpert: false,
-          });
-        }
-      }
+      const list = free.map((id) => {
+        const f = people.get(id);
+        return {
+          faculty_id: id, name: f.Name, email: f.email, phone_number: f.phone_number,
+          designation: f.designation, department_id: f.department_id, isExpert: experts.has(id),
+        };
+      }).sort((x, y) => y.isExpert - x.isExpert || String(x.name).localeCompare(String(y.name)));
 
-      periodAltFaculty.push({
-        period: {
-          id: period.id,
-          date: period.date,
-          period_number: period.period_number,
-          class_id,
-          subject_id,
-        },
-        alternative_faculty: uniqueFaculty,
-      });
-    }
+      return {
+        period: { id: period.id, date: period.date, period_number: period.period_number, class_id: period.class_id, subject_id: period.subject_id },
+        alternative_faculty: list,
+        class_subjects: [...subjects.values()],
+      };
+    });
 
     res.status(200).json({
       success: true,

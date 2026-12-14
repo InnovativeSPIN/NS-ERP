@@ -1,5 +1,4 @@
 import { WeekGrid, activityName } from '@/components/WeekGrid';
-import { CourseTemplates } from '@/components/common/CourseTemplates';
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { MainLayout } from '@/pages/faculty/components/layout/MainLayout';
@@ -266,7 +265,6 @@ const FacultyIndividualTimetable: React.FC = () => {
   return (
     <MainLayout>
       <div className="space-y-6">
-        <CourseTemplates />
         {/* Header */}
         <div className="space-y-2">
           <h1 className="text-3xl font-bold text-gray-900">My Timetable</h1>

@@ -1,6 +1,5 @@
 import { WeekGrid, activityName } from '@/components/WeekGrid';
 import { useClassBranch } from '@/components/BranchSelect';
-import { CourseTemplates } from '@/components/common/CourseTemplates';
 import { useState, useEffect } from "react";
 import { MainLayout } from "@/pages/admin/department-admin/components/layout/MainLayout";
 import { motion } from "framer-motion";
@@ -624,7 +623,6 @@ export default function Timetable() {
         className="mb-6"
       >
         <div>
-          <CourseTemplates />
           <h1 className="page-header font-serif">Department Timetable</h1>
           {deptDisplay && (
             <p className="text-muted-foreground -mt-4">

@@ -1,4 +1,4 @@
-import { startSession } from './sessions.js';
+import { startSession, sessionInUse } from './sessions.js';
 import { mustChangePassword } from './passwordPolicy.js';
 // Get token from model, create cookie and send response
 
@@ -19,7 +19,13 @@ const normalizeUrl = (url) => {
 
 const sendTokenResponse = async (user, statusCode, res) => {
   // Create token
-  // A new sign-in replaces the previous one: one device at a time
+  // One device at a time: while the account is in use, another sign-in is refused
+  if (/\/(student-)?login\/?$/.test(res.req.originalUrl.split('?')[0]) && await sessionInUse(user, res.req)) {
+    return res.status(409).json({
+      success: false,
+      error: 'This ID is already logged in on another device. Log out there first, or try again in 10 minutes.',
+    });
+  }
   // only sign-in sends `password`; a password change sends `newPassword`
   const changeFirst = mustChangePassword(res.req.body?.password);
   const token = user.getSignedJwtToken(await startSession(user, changeFirst));

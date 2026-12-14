@@ -12,6 +12,7 @@ const Subject = (sequelize) => {
       allowNull: false,
       field: 'subject_name'
     },
+    short_name: { type: DataTypes.STRING(20), allowNull: true },
     subject_code: {
       type: DataTypes.STRING(20),
       allowNull: false,

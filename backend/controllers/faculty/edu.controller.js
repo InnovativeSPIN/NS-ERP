@@ -2,6 +2,7 @@ import ErrorResponse from '../../utils/errorResponse.js';
 import asyncHandler from '../../middleware/async.js';
 import { models } from '../../models/index.js';
 import { Op } from 'sequelize';
+import { createOnce } from '../../utils/createOnce.js';
 
 const { Faculty, FacultyEduQualification } = models;
 
@@ -90,7 +91,7 @@ export const addEducation = asyncHandler(async (req, res, next) => {
         ...req.body,
         faculty_id: faculty.faculty_id
     };
-    const education = await FacultyEduQualification.create(educationData);
+    const education = await createOnce(FacultyEduQualification, educationData);
 
     const plain = education.get ? education.get({ plain: true }) : education;
     res.status(201).json({

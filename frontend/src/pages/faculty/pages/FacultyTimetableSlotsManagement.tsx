@@ -1,4 +1,3 @@
-import { CourseTemplates } from '@/components/common/CourseTemplates';
 import { csvCells, parseTimetableCsv } from '@/utils/timetableCsv';
 import { hourName, breakIdList } from '@/utils/periodColumns';
 import React, { useState, useEffect } from "react";
@@ -561,7 +560,6 @@ export default function FacultyTimetableSlotsManagement() {
         className="mb-8 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4"
       >
         <div>
-          <CourseTemplates />
           <button
             onClick={() => navigate("/faculty/timetable-management")}
             className="flex items-center gap-2 text-sm text-gray-500 hover:text-gray-800 mb-3 transition-colors"

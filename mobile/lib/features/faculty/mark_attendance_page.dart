@@ -319,19 +319,19 @@ class _State extends ConsumerState<MarkAttendancePage> {
     );
   }
 
-  /// The website's shortcut: type "04, 17" and those get one status, the rest not yet marked are present.
+  /// The website's shortcut: type "1004, 1017" and those get one status, the rest not yet marked are present.
   Future<void> _byDigits(List<Map<String, dynamic>> students) async {
     var typed = '', status = 'absent';
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => StatefulBuilder(
         builder: (c, set) => AlertDialog(
-          title: const Text('Last 2 digits of roll numbers'),
+          title: const Text('Last 4 digits of roll numbers'),
           content: Column(mainAxisSize: MainAxisSize.min, children: [
             TextField(
               autofocus: true,
               keyboardType: TextInputType.phone,
-              decoration: const InputDecoration(hintText: '04, 17, 23'),
+              decoration: const InputDecoration(hintText: '1004, 1017, 1023'),
               onChanged: (v) => typed = v,
             ),
             const SizedBox(height: 12),
@@ -350,11 +350,11 @@ class _State extends ConsumerState<MarkAttendancePage> {
     );
     if (ok != true || !mounted) return;
     final digits = typed.split(RegExp(r'[,\s]+')).where((d) => d.isNotEmpty).toSet();
-    final bad = digits.where((d) => !RegExp(r'^\d{2}$').hasMatch(d)).firstOrNull;
-    if (bad != null) return showSnack(context, '"$bad" is not a 2-digit number', error: true);
+    final bad = digits.where((d) => !RegExp(r'^\d{4}$').hasMatch(d)).firstOrNull;
+    if (bad != null) return showSnack(context, '"$bad" is not a 4-digit number', error: true);
     bool matches(Map x) {
       final roll = '${x['rollNumber'] ?? ''}';
-      return roll.length >= 2 && digits.contains(roll.substring(roll.length - 2));
+      return roll.length >= 4 && digits.contains(roll.substring(roll.length - 4));
     }
 
     if (!students.any(matches)) return showSnack(context, 'No matching students found', error: true);

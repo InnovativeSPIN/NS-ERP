@@ -25,10 +25,29 @@ export const startSession = async (record, changeFirst = false) => {
   return sid;
 };
 
+// An account is "in use" while its device has called the server in this many minutes.
+// A device that was closed without logging out frees the account after that.
+const IDLE_MS = (Number(process.env.LOGIN_IDLE_MINUTES) || 10) * 60000;
+
 export const isSessionActive = async (decoded) => {
   if (!decoded?.sid) return false;
   const row = await AuthSession.findByPk(principalOfToken(decoded));
-  return Boolean(row) && row.session_hash === hash(decoded.sid);
+  if (!row || row.session_hash !== hash(decoded.sid)) return false;
+  if (Date.now() - row.updatedAt > 60000) { // note "still here", at most once a minute
+    row.changed('updatedAt', true);
+    await row.save();
+  }
+  return true;
+};
+
+// Is someone else signed in to this account right now? The device that holds the session may sign in again.
+export const sessionInUse = async (record, req) => {
+  const row = await AuthSession.findByPk(principalOfRecord(record));
+  if (!row || Date.now() - row.updatedAt >= IDLE_MS) return false;
+  const tokens = [req.headers.authorization?.replace(/^Bearer /, ''), req.cookies?.token].filter(Boolean);
+  return !tokens.some((token) => {
+    try { return hash(jwt.verify(token, process.env.JWT_SECRET).sid) === row.session_hash; } catch { return false; }
+  });
 };
 
 // The account and session behind an already authenticated request

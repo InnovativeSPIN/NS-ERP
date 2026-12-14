@@ -2,6 +2,7 @@ import ErrorResponse from '../../utils/errorResponse.js';
 import asyncHandler from '../../middleware/async.js';
 import { models } from '../../models/index.js';
 import { Op } from 'sequelize';
+import { createOnce } from '../../utils/createOnce.js';
 
 const { Faculty, FacultyExperience } = models;
 
@@ -82,7 +83,7 @@ export const addExperience = asyncHandler(async (req, res, next) => {
     const experienceData = { faculty_id: faculty.faculty_id };
     allowed.forEach(key => { if (req.body[key] !== undefined) experienceData[key] = req.body[key]; });
     
-    const experience = await FacultyExperience.create(experienceData);
+    const experience = await createOnce(FacultyExperience, experienceData);
 
     res.status(201).json({
         success: true,

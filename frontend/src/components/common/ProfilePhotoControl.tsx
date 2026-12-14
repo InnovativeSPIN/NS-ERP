@@ -5,7 +5,7 @@ import { normalizeImageUrl } from '@/utils/imageUrl';
 import { Button } from '@/pages/admin/superadmin/components/ui/button';
 
 export const initials = (name?: string) =>
-  (name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0].toUpperCase()).join('');
+  (name || '?').replace(/^\s*((mr|mrs|ms|dr|prof)(\.|\s)\s*)+/i, '').split(/[\s.]+/).filter(Boolean).slice(0, 2).map((part) => part[0].toUpperCase()).join('');
 
 /** The signed-in person's photo, or null. A missing file counts as no photo. */
 export function useOwnPhoto() {

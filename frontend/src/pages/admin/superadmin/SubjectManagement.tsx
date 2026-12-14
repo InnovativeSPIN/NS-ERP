@@ -1,3 +1,4 @@
+import { parseCsv } from '@/utils/parseCsv';
 import { BranchSelect, useBranches } from '@/components/BranchSelect';
 import { useState, useEffect } from 'react';
 import { AdminLayout } from '@/pages/admin/superadmin/components/layout/AdminLayout';
@@ -100,6 +101,7 @@ export default function SuperAdminSubjectManagement() {
   const [formData, setFormData] = useState({
     code: '',
     name: '',
+    short_name: '',
     description: '',
     department_id: '',
     credits: 4,
@@ -174,6 +176,7 @@ export default function SuperAdminSubjectManagement() {
     setFormData({
       code: '',
       name: '',
+      short_name: '',
       description: '',
       department_id: '',
       credits: 4,
@@ -193,6 +196,7 @@ export default function SuperAdminSubjectManagement() {
     setFormData({
       code: subject.code,
       name: subject.name,
+      short_name: (subject as any).short_name || '',
       description: subject.description || '',
       department_id: pgDept(subject) ? String(subject.branch_department_id) : subject.department_id ? subject.department_id.toString() : '',
       branch_department_id: subject.branch_department_id ? String(subject.branch_department_id) : '',
@@ -235,6 +239,7 @@ export default function SuperAdminSubjectManagement() {
       const payload = {
         code: isSpecialSubject ? formData.subject_category.toUpperCase().substring(0, 3) : formData.code,
         name: formData.name,
+        short_name: formData.short_name,
         description: formData.description || null,
         department_id: formData.available_to_all_departments ? null : (formData.department_id ? parseInt(formData.department_id) : null),
         branch_department_id: formData.branch_department_id ? parseInt(formData.branch_department_id) : null,
@@ -323,52 +328,46 @@ export default function SuperAdminSubjectManagement() {
   };
 
   const parseCSV = (text: string): Array<Record<string, any>> => {
-    const lines = text.trim().split('\n');
+    const lines = parseCsv(text)
+      .map((cells) => cells.map((c) => c.trim()))
+      .filter((cells) => cells.some(Boolean) && !cells[0].startsWith('#'));
     if (lines.length < 2) {
-      throw new Error('CSV file must contain headers and at least one data row');
+      throw new Error('Type at least one subject under the headings');
     }
 
-    const headers = lines[0].split(',').map(h => h.trim().toLowerCase());
-    // Accept either 'department' or 'department_id'
-    const hasDepartmentInfo = headers.includes('department') || headers.includes('department_id');
-    
-    // Check for essential fields
-    if (!headers.includes('name') || !headers.includes('code')) {
-      throw new Error('Missing required columns: "name" and "code" are mandatory');
+    // Headings in any spelling: "Subject Code", "code", "Is Elective"...
+    const ALIASES: Record<string, string> = {
+      subjectcode: 'code', subjectname: 'name', departmentcode: 'department', departmentname: 'department',
+      departmentid: 'department_id', iselective: 'is_elective', islaboratory: 'is_laboratory',
+    };
+    const headers = lines[0].map((h) => {
+      const key = h.toLowerCase().replace(/[^a-z]/g, '');
+      return ALIASES[key] || key;
+    });
+    const missing = ['code', 'name'].filter((h) => !headers.includes(h));
+    if (!headers.includes('department') && !headers.includes('department_id')) missing.push('department');
+    if (missing.length) {
+      throw new Error(`Missing column(s): ${missing.join(', ')}. Use the downloaded template.`);
     }
 
-    if (!hasDepartmentInfo) {
-      throw new Error('Missing department info: provide either "department" (name) or "department_id" (numeric ID)');
-    }
+    const TYPES = ['Theory', 'Practical', 'Theory+Practical', 'Project', 'Seminar', 'Internship'];
+    const loose = (v: string) => v.toLowerCase().replace(/[^a-z+]/g, '');
+    const yes = (v?: string) => ['true', 'yes', 'y', '1'].includes(String(v).toLowerCase());
 
-    const data: Array<Record<string, any>> = [];
-    for (let i = 1; i < lines.length; i++) {
-      if (!lines[i].trim()) continue;
-
-      const values = lines[i].split(',').map(v => v.trim());
+    return lines.slice(1).map((values) => {
       const row: Record<string, any> = {};
-
       headers.forEach((header, index) => {
-        const value = values[index];
-        // Convert string values to appropriate types
-        if (header === 'department_id') {
-          row[header] = value ? parseInt(value) : null;
-        } else if (header === 'credits') {
-          row[header] = value ? parseFloat(value) : 0;
-        } else if (header === 'is_elective' || header === 'is_laboratory') {
-          row[header] = value?.toLowerCase() === 'true' || value === '1';
-        } else if (header === 'department') {
-          // Store department name for later resolution
-          row['department_name'] = value || null;
-        } else {
-          row[header] = value || null;
-        }
+        const value = values[index] || '';
+        if (header === 'department_id') row[header] = value ? parseInt(value) : null;
+        else if (header === 'credits') row[header] = value ? parseFloat(value) : 0;
+        else if (header === 'is_elective' || header === 'is_laboratory') row[header] = yes(value);
+        else if (header === 'department') row['department_name'] = value || null;
+        else if (header === 'type') row[header] = TYPES.find((t) => loose(t) === loose(value)) || value || 'Theory';
+        else if (header === 'status') row[header] = value.toLowerCase() || 'active';
+        else row[header] = value || null;
       });
-
-      data.push(row);
-    }
-
-    return data;
+      return row;
+    });
   };
 
   const handleBulkUpload = async () => {
@@ -490,16 +489,13 @@ export default function SuperAdminSubjectManagement() {
   };
 
   const downloadTemplate = () => {
-    const template = `code,name,department,semester,credits,type,is_elective,is_laboratory,status
-CS101,Programming Fundamentals,Computer Science,1,4,Theory,false,false,active
-CS102,Data Structures,Computer Science,3,4,Theory,false,false,active
-CS201,Database Management,Computer Science,3,4,Practical,false,true,active
-IT102,Web Development,Information Technology,3,3,Practical,false,true,active
-CS301,Theory of Computation,Computer Science,5,4,Theory,false,false,active
-CS305,Design Patterns,Computer Science,5,4,Practical,true,false,active
-LIB,Library Services,Computer Science,,0,Seminar,false,false,active
-SPT,Sports Activities,Computer Science,,0,Seminar,false,false,active
-PLC,Placement Drive,Computer Science,,0,Seminar,false,false,active`;
+    const template = `code,name,department,semester,credits,type
+# Type one subject per row under the headings. Lines starting with # are ignored.
+# code, name and department are needed; leave the others empty if you like.
+# department: ${departments.map((d) => d.short_name).join(' | ')}
+# type: Theory | Practical | Theory+Practical | Project | Seminar | Internship (empty: Theory)
+# Example row: CS3301 , Data Structures , CSE , 3 , 3 , Theory
+`;
 
     const blob = new Blob([template], { type: 'text/csv;charset=utf-8;' });
     const link = document.createElement('a');
@@ -794,6 +790,16 @@ PLC,Placement Drive,Computer Science,,0,Seminar,false,false,active`;
                 </div>
 
                 <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Short name on timetables</label>
+                  <Input
+                    value={formData.short_name}
+                    maxLength={20}
+                    onChange={(e) => setFormData({ ...formData, short_name: e.target.value })}
+                    placeholder="Empty: made from the name, e.g. PF"
+                  />
+                </div>
+
+                <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Department *</label>
                   <Select 
                     value={formData.department_id} 
@@ -845,6 +851,7 @@ PLC,Placement Drive,Computer Science,,0,Seminar,false,false,active`;
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="0">0</SelectItem>
+                      <SelectItem value="1">1</SelectItem>
                       <SelectItem value="1.5">1.5</SelectItem>
                       <SelectItem value="2">2</SelectItem>
                       <SelectItem value="3">3</SelectItem>

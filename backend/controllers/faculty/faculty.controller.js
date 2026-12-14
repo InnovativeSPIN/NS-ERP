@@ -635,7 +635,7 @@ export const updateFacultyProfile = asyncHandler(async (req, res, next) => {
   if (fieldsToUpdate.phone || fieldsToUpdate.phone_number) {
     facultyUpdateFields.phone_number = fieldsToUpdate.phone || fieldsToUpdate.phone_number;
   }
-  if (fieldsToUpdate.linkedin_url) facultyUpdateFields.linkedin_url = fieldsToUpdate.linkedin_url;
+  if (fieldsToUpdate.linkedin_url !== undefined) facultyUpdateFields.linkedin_url = fieldsToUpdate.linkedin_url;
 
   // PhD status
   if (fieldsToUpdate.phd_status) facultyUpdateFields.phd_status = fieldsToUpdate.phd_status;
@@ -647,12 +647,12 @@ export const updateFacultyProfile = asyncHandler(async (req, res, next) => {
   if (fieldsToUpdate.perm_address) facultyUpdateFields.perm_address = fieldsToUpdate.perm_address;
 
   // IDs - Store as strings (can handle large numbers and special formats)
-  if (fieldsToUpdate.aicteId || fieldsToUpdate.AICTE_ID) {
-    const aicteVal = fieldsToUpdate.aicteId || fieldsToUpdate.AICTE_ID;
+  if ((fieldsToUpdate.aicteId ?? fieldsToUpdate.AICTE_ID) !== undefined) {
+    const aicteVal = fieldsToUpdate.aicteId ?? fieldsToUpdate.AICTE_ID;
     facultyUpdateFields.AICTE_ID = aicteVal ? String(aicteVal).trim() : null;
   }
-  if (fieldsToUpdate.coeId || fieldsToUpdate.Anna_University_ID) {
-    const coeVal = fieldsToUpdate.coeId || fieldsToUpdate.Anna_University_ID;
+  if ((fieldsToUpdate.coeId ?? fieldsToUpdate.Anna_University_ID) !== undefined) {
+    const coeVal = fieldsToUpdate.coeId ?? fieldsToUpdate.Anna_University_ID;
     facultyUpdateFields.Anna_University_ID = coeVal ? String(coeVal).trim() : null;
   }
   if (fieldsToUpdate.aadharNumber || fieldsToUpdate.aadhar_number) {

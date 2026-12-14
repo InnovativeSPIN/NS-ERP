@@ -31,7 +31,6 @@ const menuItems = [
   { title: "Timetable", url: "/faculty/timetable", icon: Calendar },
   { title: "Activity Planner", url: "/faculty/planner", icon: CalendarDays },
   { title: "Attendance", url: "/faculty/attendance", icon: ClipboardCheck },
-  { title: "Academics", url: "/faculty/academics", icon: BookOpen },
   { title: "My Course Plans", url: "/faculty/course-plan", icon: Book },
   { title: "Assessments", url: "/faculty/assessments", icon: FileText },
   { title: "Mentorship", url: "/faculty/mentorship", icon: Users },

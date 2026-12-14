@@ -61,6 +61,7 @@ export const getSubjects = asyncHandler(async (req, res, next) => {
         id: subject.id,
         code: subject.subject_code,
         name: subject.subject_name,
+        short_name: subject.short_name,
         description: subject.description,
         department_id: subject.department_id,
         department: subject.department,
@@ -246,6 +247,7 @@ export const createSubject = asyncHandler(async (req, res, next) => {
     }
 
     const subject = await Subject.create({
+      short_name: String(req.body.short_name || '').trim() || null,
       subject_code: code,
       subject_name: name,
       description: description || null,
@@ -342,7 +344,8 @@ export const updateSubject = asyncHandler(async (req, res, next) => {
     class_id,
     min_hours_per_week,
     max_students,
-    status
+    status,
+    short_name
   } = req.body;
 
   const placed = department_id ? await placeSubject(parseInt(department_id), req.body.branch_department_id) : null;
@@ -378,6 +381,7 @@ export const updateSubject = asyncHandler(async (req, res, next) => {
 
   // Update subject - use database column names
   subject = await subject.update({
+    short_name: short_name !== undefined ? String(short_name || '').trim() || null : subject.short_name,
     subject_code: code || subject.subject_code,
     subject_name: name || subject.subject_name,
     description: description !== undefined ? description : subject.description,

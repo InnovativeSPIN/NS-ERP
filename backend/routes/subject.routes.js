@@ -11,6 +11,12 @@ const router = express.Router();
 // All routes require authentication
 router.use(protect);
 
+// Short names the super admin typed, by subject code; timetables make the rest from the name
+router.get('/short-names', asyncHandler(async (req, res) => {
+  const rows = await Subject.findAll({ attributes: ['subject_code', 'short_name'], raw: true });
+  res.json({ success: true, data: Object.fromEntries(rows.filter((r) => r.short_name).map((r) => [r.subject_code, r.short_name])) });
+}));
+
 // @route   GET /api/v1/subjects
 // @desc    Get all subjects (for general use in forms/dropdowns)
 // @access  Private

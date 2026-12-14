@@ -3,6 +3,7 @@ import { models } from '../models/index.js';
 
 // Columns added to tables that already exist (sync() only creates whole tables).
 const ADDED = [
+  ['subjects', 'short_name', { type: DataTypes.STRING(20), allowNull: true }], // shown on timetables; empty: made from the name
   ['users', 'designation', { type: DataTypes.STRING(100), allowNull: true }],
   ['faculty_events', 'end_date', { type: DataTypes.DATE, allowNull: true }], // event_date is the From date
   ['principal_events', 'owner_key', { type: DataTypes.STRING(60), allowNull: true }], // empty: a college event; otherwise one person's own

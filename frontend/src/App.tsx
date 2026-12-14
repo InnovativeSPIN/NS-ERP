@@ -2,6 +2,7 @@ import { Suspense, lazy } from 'react';
 
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from '@/components/ui/sonner';
+import { Toaster as PageToasts } from '@/components/ui/toaster';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { PageTransitionLoader } from '@/components/common/PageTransitionLoader';
 
@@ -196,6 +197,7 @@ const App = () => {
   return (
     <>
       <Toaster />
+      <PageToasts />
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>
           {/* App routes run independently */}

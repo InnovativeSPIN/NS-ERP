@@ -2,6 +2,7 @@ import ErrorResponse from '../../utils/errorResponse.js';
 import asyncHandler from '../../middleware/async.js';
 import { models } from '../../models/index.js';
 import { Op } from 'sequelize';
+import { createOnce } from '../../utils/createOnce.js';
 
 const { Faculty, FacultyPhd } = models;
 
@@ -67,7 +68,7 @@ export const addPhd = asyncHandler(async (req, res, next) => {
   const faculty = await getFacultyProfile(req.user);
   if (!faculty) return next(new ErrorResponse('Faculty profile not found', 404));
 
-  const phd = await FacultyPhd.create({ ...req.body, faculty_id: faculty.faculty_id });
+  const phd = await createOnce(FacultyPhd, { ...req.body, faculty_id: faculty.faculty_id });
   const plain = phd.get ? phd.get({ plain: true }) : phd;
 
   try {

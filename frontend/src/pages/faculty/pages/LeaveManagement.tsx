@@ -31,6 +31,7 @@ interface SubstituteFaculty {
 }
 
 interface AvailableSubject {
+  faculty_id?: number | null;
   id: number;
   subject_name: string;
   subject_code: string;
@@ -161,6 +162,7 @@ export default function FacultyLeaveManagement() {
   const [periods, setPeriods] = useState<Period[]>([]);
   const [availableSubjects, setAvailableSubjects] = useState<AvailableSubject[]>([]);
   // facultyMap: { [periodKey]: SubstituteFaculty[] }
+  const [classSubjects, setClassSubjects] = useState<Record<string, AvailableSubject[]>>({});
   const [facultyMap, setFacultyMap] = useState<Record<string, SubstituteFaculty[]>>({});
   const [planRecords, setPlanRecords] = useState<PlanRecord[]>([]);
   const [loadingPlan, setLoadingPlan] = useState(false);
@@ -287,9 +289,11 @@ export default function FacultyLeaveManagement() {
 
       if (altR.success) {
         const map: Record<string, SubstituteFaculty[]> = {};
+        const subjectMap: Record<string, AvailableSubject[]> = {};
         for (const item of altR.data || []) {
           // item.period.id = TimetableMasterSlots.id — same as fetchedPeriods[x].id
           const key = periodKey({ id: item.period.id, date: item.period.date });
+          subjectMap[key] = item.class_subjects || [];
           map[key] = (item.alternative_faculty || []).map((f: any) => ({
             faculty_id: f.faculty_id,
             name: f.name || f.Name,
@@ -298,6 +302,7 @@ export default function FacultyLeaveManagement() {
           }));
         }
         setFacultyMap(map);
+        setClassSubjects(subjectMap);
       }
 
       // 3. Fetch existing plan records for date range
@@ -372,7 +377,7 @@ export default function FacultyLeaveManagement() {
       if (!customSubjectName?.trim()) { toast.error("Please type the subject name"); return; }
       finalSubjectName = customSubjectName.trim();
     } else if (subjectId) {
-      const sub = availableSubjects.find(s => s.id === parseInt(subjectId));
+      const sub = (classSubjects[key]?.length ? classSubjects[key] : availableSubjects).find(s => s.id === parseInt(subjectId));
       finalSubjectId = sub?.id;
       finalSubjectName = sub?.subject_name;
     } else {
@@ -697,12 +702,18 @@ export default function FacultyLeaveManagement() {
                       period={period}
                       record={record}
                       faculty={faculty}
-                      availableSubjects={availableSubjects}
+                      availableSubjects={classSubjects[key]?.length ? classSubjects[key] : availableSubjects}
                       selSubstitute={selSubstitute[key] || ""}
                       selSubject={selSubject[key] || ""}
                       customSubject={customSubject[key] || ""}
                       onSelectSubstitute={val => setSelSubstitute(s => ({ ...s, [key]: val }))}
-                      onSelectSubject={val => setSelSubject(s => ({ ...s, [key]: val }))}
+                      onSelectSubject={val => {
+                        setSelSubject(s => ({ ...s, [key]: val }));
+                        // The subject's own staff member fills in by itself when free that hour
+                        const chosen = classSubjects[key]?.find(x => String(x.id) === val);
+                        if (chosen) setSelSubstitute(s => ({ ...s, [key]: chosen.faculty_id ? String(chosen.faculty_id) : "" }));
+                        if (chosen && !chosen.faculty_id) toast.info("That subject's staff is not free this hour. Choose another staff member.");
+                      }}
                       onCustomSubject={val => setCustomSubject(s => ({ ...s, [key]: val }))}
                       onSend={() => sendRequest(period)}
                       onReassign={() => record && reassignRequest(record, period)}

@@ -164,7 +164,7 @@ export const allocateSubjectToFaculty = asyncHandler(async (req, res, next) => {
     const createdAllocation = await FacultySubjectAssignment.findByPk(allocation.id, {
       include: [
         { model: Faculty, as: 'faculty', attributes: ['faculty_id', 'Name', 'email', 'designation', 'faculty_college_code'] },
-        { model: Subject, as: 'subject', attributes: ['id', 'subject_code', 'subject_name', 'semester', 'sem_type', 'type', 'credits', 'year', 'batch'] },
+        { model: Subject, as: 'subject', attributes: ['id', 'subject_code', 'subject_name', 'programme', 'semester', 'sem_type', 'type', 'credits', 'year', 'batch'] },
         { model: ClassModel, as: 'class', attributes: ['id', 'name'] }
       ]
     });
@@ -260,7 +260,7 @@ export const getFacultyAllocations = asyncHandler(async (req, res, next) => {
           ]
         },
         {
-          model: Subject, as: 'subject', required: true, attributes: ['id', 'subject_code', 'subject_name', 'semester', 'sem_type', 'type', 'credits', 'year', 'batch'],
+          model: Subject, as: 'subject', required: true, attributes: ['id', 'subject_code', 'subject_name', 'programme', 'semester', 'sem_type', 'type', 'credits', 'year', 'batch'],
           // past (archived) subjects show only when a status filter asks for history
           ...(status && status !== 'active' ? {} : { where: { [Op.and]: [sequelize.literal(`NOT ${oldSubjectSql('subject')}`)] } })
         },
@@ -319,7 +319,7 @@ export const getAllocationDetails = asyncHandler(async (req, res, next) => {
         model: Faculty, as: 'faculty', required: false, attributes: ['faculty_id', 'Name', 'email', 'designation', 'department_id', 'faculty_college_code'],
         include: [{ model: Department, as: 'department', required: false, attributes: ['id', 'short_name', 'full_name'] }]
       },
-      { model: Subject, as: 'subject', required: true, attributes: ['id', 'subject_code', 'subject_name', 'semester', 'sem_type', 'type', 'credits'] },
+      { model: Subject, as: 'subject', required: true, attributes: ['id', 'subject_code', 'subject_name', 'programme', 'semester', 'sem_type', 'type', 'credits'] },
       { model: ClassModel, as: 'class', required: false, attributes: ['id', 'name', 'capacity'] }
     ]
   });
@@ -394,7 +394,7 @@ export const updateAllocation = asyncHandler(async (req, res, next) => {
   const updatedAllocation = await FacultySubjectAssignment.findByPk(allocation.id, {
     include: [
       { model: Faculty, as: 'faculty', attributes: ['faculty_id', 'Name', 'email', 'designation', 'faculty_college_code'] },
-      { model: Subject, as: 'subject', attributes: ['id', 'subject_code', 'subject_name', 'semester', 'sem_type', 'type', 'credits', 'year', 'batch'] },
+      { model: Subject, as: 'subject', attributes: ['id', 'subject_code', 'subject_name', 'programme', 'semester', 'sem_type', 'type', 'credits', 'year', 'batch'] },
       { model: ClassModel, as: 'class', attributes: ['id', 'name'] }
     ]
   });
@@ -471,7 +471,7 @@ export const getAllocationSubjects = asyncHandler(async (req, res, next) => {
 
     const subjects = await Subject.findAll({
       where,
-      attributes: ['id', 'subject_code', 'subject_name', 'semester', 'sem_type', 'type', 'credits', 'batch'],
+      attributes: ['id', 'subject_code', 'subject_name', 'programme', 'semester', 'sem_type', 'type', 'credits', 'batch'],
       order: [['semester', 'ASC'], ['subject_code', 'ASC']]
     });
 
@@ -655,7 +655,7 @@ export const getFacultyAllocationsBySemester = asyncHandler(async (req, res, nex
         model: Faculty, as: 'faculty', required: false, attributes: ['faculty_id', 'Name', 'email', 'designation', 'department_id', 'faculty_college_code'],
         include: [{ model: Department, as: 'department', required: false, attributes: ['id', 'short_name', 'full_name'] }]
       },
-      { model: Subject, as: 'subject', required: true, attributes: ['id', 'subject_code', 'subject_name', 'type', 'sem_type'] },
+      { model: Subject, as: 'subject', required: true, attributes: ['id', 'subject_code', 'subject_name', 'programme', 'type', 'sem_type'] },
       { model: ClassModel, as: 'class', required: false, attributes: ['id', 'name'] }
     ],
     order: [['faculty_id', 'ASC']]

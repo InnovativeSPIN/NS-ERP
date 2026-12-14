@@ -568,7 +568,7 @@ export default function Attendance() {
     setBulkSuccess("");
 
     if (!bulkDigits.trim()) {
-      setBulkError("Please enter at least one 2-digit number");
+      setBulkError("Please enter at least one 4-digit number");
       return;
     }
 
@@ -584,8 +584,8 @@ export default function Attendance() {
 
     const validDigits: string[] = [];
     for (const digit of digits) {
-      if (!/^\d{2}$/.test(digit)) {
-        setBulkError(`Invalid format: "${digit}" must be a 2-digit number (01-99)`);
+      if (!/^\d{4}$/.test(digit)) {
+        setBulkError(`Invalid format: "${digit}" must be the last 4 digits of a roll number`);
         return;
       }
       validDigits.push(digit);
@@ -596,8 +596,8 @@ export default function Attendance() {
 
     slotStudents.forEach((student) => {
       const roll = student.rollNumber || "";
-      const lastTwoDigits = roll.slice(-2);
-      if (validDigits.includes(lastTwoDigits)) {
+      const lastDigits = roll.slice(-4);
+      if (validDigits.includes(lastDigits)) {
         newAttendance[student.id] = bulkStatus;
         matchedCount++;
       } else {
@@ -1455,9 +1455,9 @@ export default function Attendance() {
             <h3 className="text-sm font-semibold text-foreground mb-4">Bulk Mark Attendance</h3>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <Label className="text-xs mb-2 block">Enter Last 2 Digits (comma-separated)</Label>
+                <Label className="text-xs mb-2 block">Enter Last 4 Digits (comma-separated)</Label>
                 <Input
-                  placeholder="e.g., 05, 12, 18"
+                  placeholder="e.g., 1005, 1012, 1018"
                   value={bulkDigits}
                   onChange={(e) => setBulkDigits(e.target.value)}
                   className="text-sm"

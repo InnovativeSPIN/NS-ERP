@@ -2,6 +2,7 @@ import ErrorResponse from '../../utils/errorResponse.js';
 import asyncHandler from '../../middleware/async.js';
 import { models } from '../../models/index.js';
 import { Op } from 'sequelize';
+import { createOnce } from '../../utils/createOnce.js';
 
 const { Faculty, FacultyIndustryExperience } = models;
 
@@ -64,7 +65,7 @@ export const addIndustryExperience = asyncHandler(async (req, res, next) => {
   if (!faculty) return next(new ErrorResponse('Faculty profile not found', 404));
 
   const data = { ...req.body, faculty_id: faculty.faculty_id };
-  const created = await FacultyIndustryExperience.create(data);
+  const created = await createOnce(FacultyIndustryExperience, data);
   res.status(201).json({ success: true, data: created });
 });
 

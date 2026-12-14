@@ -2,6 +2,7 @@
 // The period running right now is marked "Live".
 import { useEffect, useRef, useState } from 'react';
 import { formatPeriodTime } from '@/utils/periodTime';
+import { cellName, loadShortNames } from '@/utils/shortName';
 
 export interface GridPeriod { id: number; label: string; start?: string; end?: string; isBreak?: boolean }
 export interface GridEntry { name?: string; code?: string; lab?: boolean; details: [string, unknown][] }
@@ -18,9 +19,6 @@ const minutes = (time?: string) => {
   return Number.isFinite(m) ? (h < 7 ? h + 12 : h) * 60 + m : NaN;
 };
 
-const shortName = (e: GridEntry) => e.code
-  || (e.name && e.name.length > 8 ? e.name.split(/\s+/).map((w) => w[0]).join('').toUpperCase() : e.name) || '•';
-
 export function WeekGrid({ days, periods, entries }: {
   days: string[];
   periods: GridPeriod[];
@@ -29,6 +27,8 @@ export function WeekGrid({ days, periods, entries }: {
   const [now, setNow] = useState(() => new Date());
   const [open, setOpen] = useState<{ title: string; entries: GridEntry[]; live: boolean } | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
+  const [typed, setTyped] = useState<Record<string, string>>({});
+  useEffect(() => { loadShortNames().then(setTyped); }, []);
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 30000);
     return () => clearInterval(timer);
@@ -74,7 +74,7 @@ export function WeekGrid({ days, periods, entries }: {
                     <button type="button"
                       onClick={() => setOpen({ title: `${day} · ${p.label} ${range(p) && `(${range(p)})`}`, entries: found, live })}
                       className={`relative h-9 w-full min-w-[56px] truncate rounded-xl border px-2 text-xs font-semibold transition hover:shadow ${found[0].lab ? 'border-green-200 bg-green-50 text-green-900' : 'border-primary/20 bg-primary/5 text-gray-800'} ${live ? 'ring-2 ring-green-500' : ''}`}>
-                      {found.map(shortName).join(' / ')}
+                      {found.map((e) => cellName(e, typed)).join(' / ')}
                       {live && <span aria-label="Live now" className="absolute right-1 top-1 h-2 w-2 animate-pulse rounded-full bg-green-500" />}
                     </button>
                   </td>
