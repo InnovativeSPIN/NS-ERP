@@ -52,7 +52,8 @@ export const getClassTimetable = asyncHandler(async (req, res, next) => {
         tm.academic_year,
         tm.semester,
         s.session_type,
-        s.room
+        s.room,
+        s.notes
       FROM timetable_master_slots s
       INNER JOIN timetable_master tm ON s.master_id = tm.id
       INNER JOIN classes c ON tm.class_id = c.id
@@ -108,6 +109,7 @@ export const getClassTimetable = asyncHandler(async (req, res, next) => {
       },
       sessionType: slot.session_type || 'theory',
       room: slot.room || '',
+      notes: slot.notes || null,
     }));
 
     res.status(200).json({
@@ -179,7 +181,8 @@ export const getFacultyTimetable = asyncHandler(async (req, res, next) => {
         tm.academic_year,
         tm.semester,
         s.session_type,
-        s.room
+        s.room,
+        s.notes
       FROM timetable_master_slots s
       INNER JOIN timetable_master tm ON s.master_id = tm.id
       INNER JOIN classes c ON tm.class_id = c.id
@@ -230,6 +233,7 @@ export const getFacultyTimetable = asyncHandler(async (req, res, next) => {
       },
       sessionType: slot.session_type || 'theory',
       room: slot.room || '',
+      notes: slot.notes || null,
     }));
 
     res.status(200).json({

@@ -1,4 +1,4 @@
-import { WeekGrid } from '@/components/WeekGrid';
+import { WeekGrid, activityName } from '@/components/WeekGrid';
 import { useState, useEffect } from 'react';
 import { AdminLayout } from '@/pages/admin/executive/components/layout/AdminLayout';
 import { Button } from '@/pages/admin/superadmin/components/ui/button';
@@ -250,8 +250,8 @@ export default function ExecutiveTimeTable({ Layout = AdminLayout, title = 'Exec
               const mappedSlots: TimetableSlotData[] = rawSlots.map((s: any) => ({
                 day: s.day,
                 period_number: s.period?.id || s.period_slot_id || s.hour || 1,
-                subject_name: s.subject?.name || s.subject?.subject_name || 'Subject',
-                subject_code: s.subject?.code || s.subject?.subject_code || '',
+                subject_name: (!s.subject?.id && activityName(s.notes)?.name) || s.subject?.name || s.subject?.subject_name || 'Subject',
+                subject_code: (!s.subject?.id && activityName(s.notes)?.code) || s.subject?.code || s.subject?.subject_code || '',
                 faculty_name: s.faculty?.name || s.faculty?.Name || s.faculty_name || 'Faculty',
                 room: s.room || '',
                 session_type: s.sessionType || s.session_type || 'theory'
@@ -294,8 +294,8 @@ export default function ExecutiveTimeTable({ Layout = AdminLayout, title = 'Exec
               const mappedSlots: TimetableSlotData[] = rawSlots.map((s: any) => ({
                 day: s.day,
                 period_number: s.period?.id || s.period_slot_id || s.hour || 1,
-                subject_name: s.subject?.name || s.subject?.subject_name || (typeof s.subject === 'string' ? s.subject : 'Subject'),
-                subject_code: s.subject?.code || s.subject?.subject_code || s.subject_code || '',
+                subject_name: (!s.subject?.id && activityName(s.notes)?.name) || s.subject?.name || s.subject?.subject_name || (typeof s.subject === 'string' ? s.subject : 'Subject'),
+                subject_code: (!s.subject?.id && activityName(s.notes)?.code) || s.subject?.code || s.subject?.subject_code || s.subject_code || '',
                 class_name: s.class?.name || s.class_name || (s.section ? `${s.department || ''} (${s.section})` : 'Class'),
                 room: s.room || '',
                 session_type: s.sessionType || s.session_type || 'theory'

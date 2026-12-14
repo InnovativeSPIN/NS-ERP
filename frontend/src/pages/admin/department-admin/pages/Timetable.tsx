@@ -1,4 +1,4 @@
-import { WeekGrid } from '@/components/WeekGrid';
+import { WeekGrid, activityName } from '@/components/WeekGrid';
 import { useClassBranch } from '@/components/BranchSelect';
 import { CourseTemplates } from '@/components/common/CourseTemplates';
 import { useState, useEffect } from "react";
@@ -193,18 +193,21 @@ const TimetableTable = ({
     );
   }
 
+  const named = (x: { subject?: string }) => !!x.subject && x.subject !== 'Unknown';
+  const shown = (x: any) => x.sessionType !== 'break' && (named(x) || !!x.notes);
+
   return (
     <WeekGrid
       days={days}
       periods={displayPeriods.map((p) => {
         const [start, end] = (p.time || '').split(' - ');
-        const busy = days.some((day) => (data[day]?.[p.id] || []).some((x) => x.sessionType !== 'break' && x.subject && x.subject !== 'Unknown'));
+        const busy = days.some((day) => (data[day]?.[p.id] || []).some(shown));
         return { id: p.id, label: p.label, start, end, isBreak: p.isBreak && !busy };
       })}
       entries={(day, periodId) => (data[day]?.[periodId] || [])
-        .filter((x) => x.sessionType !== 'break' && x.subject && x.subject !== 'Unknown')
+        .filter(shown)
         .map((x) => ({
-          name: x.subject, code: x.subject_code, lab: x.sessionType?.toLowerCase().includes('lab'),
+          ...(named(x) ? { name: x.subject, code: x.subject_code } : activityName(x.notes)), lab: x.sessionType?.toLowerCase().includes('lab'),
           details: [
             ['Faculty', x.faculty], ['Substitute', x.substituteFaculty], ['Instead of', x.originalFaculty],
             ['Class', [x.year && `Year ${x.year}`, x.section].filter(Boolean).join(' ')], ['Department', x.department],

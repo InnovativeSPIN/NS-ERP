@@ -77,7 +77,9 @@ export function parseTimetableCsv(
       const period = Number(get(at.period));
       if (!Number.isInteger(period) || period < 1) throw new Error(`Period ID "${get(at.period)}" is not a number`);
       const codes = parts(get(at.subject));
-      const staff = parts(get(at.faculty)).map(facultyId);
+      const staff = parts(get(at.faculty)).flatMap((code) => {
+        try { return [facultyId(code)]; } catch (error) { if (codes.length) throw error; return []; }
+      });
       const groups = parts(get(at.group)).map((g) => g.toUpperCase()).filter((g) => GROUPS.includes(g));
       const split = codes.length > 1;
       const common = {

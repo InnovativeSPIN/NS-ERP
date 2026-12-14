@@ -1,4 +1,4 @@
-import { WeekGrid } from '@/components/WeekGrid';
+import { WeekGrid, activityName } from '@/components/WeekGrid';
 import { CourseTemplates } from '@/components/common/CourseTemplates';
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -251,12 +251,12 @@ const FacultyIndividualTimetable: React.FC = () => {
         days={DAYS}
         periods={periodDetails.map((p, i) => ({
           id: p.id ?? -(i + 1), label: p.label, start: p.startTime, end: p.endTime,
-          isBreak: p.isBreak && !timetable.slots.some((x) => x.period?.id === p.id && x.subject && x.sessionType !== 'break'),
+          isBreak: p.isBreak && !timetable.slots.some((x) => x.period?.id === p.id && (x.subject || x.notes) && x.sessionType !== 'break'),
         }))}
         entries={(day, periodId) => timetable.slots
-          .filter((x) => x.day === day && x.period?.id === periodId && x.subject && x.sessionType !== 'break')
+          .filter((x) => x.day === day && x.period?.id === periodId && (x.subject || x.notes) && x.sessionType !== 'break')
           .map((x) => ({
-            name: x.subject!.name, code: x.subject!.code, lab: x.sessionType?.toLowerCase().includes('lab'),
+            ...(x.subject ? { name: x.subject.name, code: x.subject.code } : activityName(x.notes)), lab: x.sessionType?.toLowerCase().includes('lab'),
             details: [['Class', timetable.class.name], ['Room', x.room], ['Type', x.sessionType], ['Notes', x.notes]],
           }))}
       />

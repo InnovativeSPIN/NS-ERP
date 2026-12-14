@@ -6,6 +6,12 @@ import { formatPeriodTime } from '@/utils/periodTime';
 export interface GridPeriod { id: number; label: string; start?: string; end?: string; isBreak?: boolean }
 export interface GridEntry { name?: string; code?: string; lab?: boolean; details: [string, unknown][] }
 
+/** An hour without a subject (NM, Fractal Course, Library...) is named by its note: "NM - Naan Mudhalvan - Mr.X". */
+export function activityName(notes?: unknown): { code: string; name: string } | null {
+  const [code, name] = String(notes || '').split(' - ').map((part) => part.trim());
+  return code ? { code, name: name || code } : null;
+}
+
 // afternoon times are sometimes stored without the 12 hours ("03:40"); no class starts before 7
 const minutes = (time?: string) => {
   const [h, m] = String(time || '').split(':').map(Number);

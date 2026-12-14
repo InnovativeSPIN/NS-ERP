@@ -1,4 +1,4 @@
-import { WeekGrid } from '@/components/WeekGrid';
+import { WeekGrid, activityName } from '@/components/WeekGrid';
 import { downloadTablePdf } from '@/utils/pdfReport';
 import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -348,9 +348,9 @@ const StudentClassTimetable: React.FC = () => {
               ? { id: -(i + 1), label: col.label, start: col.startTime, end: col.endTime, isBreak: true }
               : { id: col.period.id, label: col.period.label, start: col.period.startTime, end: col.period.endTime })}
             entries={(day, periodId) => timetable.slots
-              .filter((x) => x.day === day && x.period?.id === periodId && x.subject && x.sessionType !== 'break')
+              .filter((x) => x.day === day && x.period?.id === periodId && (x.subject || x.notes) && x.sessionType !== 'break')
               .map((x) => ({
-                name: x.subject!.name, code: x.subject!.code, lab: x.sessionType?.toLowerCase().includes('lab'),
+                ...(x.subject ? { name: x.subject.name, code: x.subject.code } : activityName(x.notes)), lab: x.sessionType?.toLowerCase().includes('lab'),
                 details: [['Faculty', x.faculty?.name], ['Room', x.room], ['Type', x.sessionType], ['Notes', x.notes]],
               }))}
           />
