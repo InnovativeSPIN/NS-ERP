@@ -149,11 +149,19 @@ export const addEvent = asyncHandler(async (req, res, next) => {
         }
     }
 
+    let endDate = null;
+    if (req.body.end_date) {
+        endDate = new Date(req.body.end_date);
+        if (isNaN(endDate.getTime())) return next(new ErrorResponse('Invalid end date format', 400));
+        if (eventDate && endDate < eventDate) return next(new ErrorResponse('To date cannot be before From date', 400));
+    }
+
     const eventData = {
         event_name: event_name || '',
         category: category || '',
         faculty_id: facultyId,
         event_date: eventDate,
+        end_date: endDate,
         organizer: req.body.organizer || uploaderName,
         organizer_type: req.body.organizer_type || 'participated',
         url: req.body.url || null
@@ -286,6 +294,12 @@ export const updateEvent = asyncHandler(async (req, res, next) => {
     if (updateData.name && !updateData.event_name) {
         updateData.event_name = updateData.name;
         delete updateData.name;
+    }
+
+    if (updateData.end_date === '') updateData.end_date = null;
+    const from = updateData.event_date ? new Date(updateData.event_date) : event.event_date;
+    if (updateData.end_date && from && new Date(updateData.end_date) < new Date(from)) {
+        return next(new ErrorResponse('To date cannot be before From date', 400));
     }
 
     // Handle file upload replacement if provided

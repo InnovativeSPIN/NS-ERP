@@ -1,0 +1,1 @@
+function c(e,n){const i=setInterval(()=>{document.hidden||e()},n),t=()=>{document.hidden||e()};return document.addEventListener("visibilitychange",t),()=>{clearInterval(i),document.removeEventListener("visibilitychange",t)}}export{c as p};

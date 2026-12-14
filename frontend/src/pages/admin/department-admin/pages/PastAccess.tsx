@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { poll } from '@/utils/poll';
 import { MainLayout } from '../components/layout/MainLayout';
 import PerformanceView from '@/components/performance/PerformanceView';
 import PastAccessPanel, { PastAccess as Access } from '@/components/performance/PastAccessPanel';
@@ -25,8 +26,7 @@ export default function PastAccess() {
 
   // the Super Admin may decide, or the day may end, while this page is open
   useEffect(() => {
-    const timer = setInterval(reload, 30000);
-    return () => clearInterval(timer);
+    return poll(reload, 60000);
   }, [reload]);
 
   const text = search.trim().toLowerCase();

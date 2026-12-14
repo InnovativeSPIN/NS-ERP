@@ -367,9 +367,9 @@ export default function ExecutiveAdminDashboard() {
 
   const handleStatClick = (label: string) => {
     const rows = label === 'Total Students'
-      ? [...countBy(students, (x) => `Year ${x.year || 'not recorded'}`), ...countBy(students, (x) => `${genderOf(x.gender)} students`)]
+      ? [...countBy(students, (x) => `Year ${x.year || 'not recorded'}`), ...countBy(students, (x) => `${genderOf(x.gender)} students`).filter((r) => !r.label.startsWith('Not recorded'))]
       : label === 'Total Faculty'
-        ? [...countBy(staff, (x) => x.designation || 'Designation not recorded'), ...countBy(staff, (x) => `${genderOf(x.gender)} faculty`)]
+        ? [...countBy(staff, (x) => x.designation || 'Designation not recorded'), ...countBy(staff, (x) => `${genderOf(x.gender)} faculty`).filter((r) => !r.label.startsWith('Not recorded'))]
         : label === 'Departments'
           ? departments.map((d) => ({ label: d.short_name || d.full_name || '', value: `${students.filter((x) => Number(x.departmentId) === d.id).length} students` }))
           : countBy(students, (x) => departmentName(x.departmentId)).map((r) => ({ label: r.label, value: `${r.value} students` }));

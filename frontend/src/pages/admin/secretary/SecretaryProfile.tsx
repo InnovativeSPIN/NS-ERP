@@ -91,6 +91,7 @@ interface EventDetail {
   organizer_type?: 'organized' | 'participated';
   organizer: string;
   event_date: string;
+  end_date?: string;
   url?: string;
   document_url?: string;
   created_at?: string;
@@ -379,6 +380,7 @@ export default function SecretaryProfile() {
                 organizer_type: r.organizer_type,
                 organizer: r.organizer,
                 event_date: r.event_date,
+                end_date: r.end_date,
                 document_url: r.document_url,
                 url: r.url,
                 created_at: r.created_at,
@@ -413,6 +415,7 @@ export default function SecretaryProfile() {
                 abstract: r.abstract,
                 keywords: r.keywords,
                 publication_date: r.publication_date,
+                end_date: r.end_date,
                 publisher_organizer: r.publisher_organizer,
                 issn_isbn: r.issn_isbn,
                 volume_issue: r.volume_issue,
@@ -475,7 +478,7 @@ export default function SecretaryProfile() {
 
   const [addingResearch, setAddingResearch] = useState(false);
   const [editingResearch, setEditingResearch] = useState<number | null>(null);
-  const [newResearch, setNewResearch] = useState({ title: "", publication_date: "", author_names: "", abstract: "", keywords: "", publisher_organizer: "", url: "", issn_isbn: "", volume_issue: "", pages: "", type: "International", status: "Published", research_type: "", impact_factor: "", indexed_in: "" });
+  const [newResearch, setNewResearch] = useState({ title: "", publication_date: "", end_date: "", author_names: "", abstract: "", keywords: "", publisher_organizer: "", url: "", issn_isbn: "", volume_issue: "", pages: "", type: "International", status: "Published", research_type: "", impact_factor: "", indexed_in: "" });
   const [tempResearch, setTempResearch] = useState<any>({});
 
   // Individual edit states for each field
@@ -558,7 +561,7 @@ export default function SecretaryProfile() {
   const [phdList, setPhdList] = useState<{ id?: number; orcidId: string; phdStatus: string; thesisTitle: string; registerNo: string; guideName: string }[]>([]);
   const [primaryPhdId, setPrimaryPhdId] = useState<number | null>(null);
   const [editingPhdIndex, setEditingPhdIndex] = useState<number | null>(null);
-  const [tempPhdEntry, setTempPhdEntry] = useState({ orcidId: "", phdStatus: "", thesisTitle: "", registerNo: "", guideName: "" });
+  const [tempPhdEntry, setTempPhdEntry] = useState<{ id?: number; orcidId: string; phdStatus: string; thesisTitle: string; registerNo: string; guideName: string }>({ orcidId: "", phdStatus: "", thesisTitle: "", registerNo: "", guideName: "" });
 
   function validateEmail(email: string) {
     return /^[\w-.]+@([\w-]+\.)+[\w-]{2,4}$/.test(email);
@@ -2031,6 +2034,7 @@ export default function SecretaryProfile() {
       const form = new FormData();
       form.append('event_name', newEvent.event_name!);
       form.append('event_date', newEvent.event_date!);
+      if (newEvent.end_date) form.append('end_date', newEvent.end_date);
       form.append('category', (newEvent.category || selectedEventCategory) as string);
       if (newEvent.organizer) form.append('organizer', newEvent.organizer);
       form.append('organizer_type', newEventOrganizerType || 'participated');
@@ -2058,6 +2062,7 @@ export default function SecretaryProfile() {
           organizer_type: result.data.organizer_type,
           organizer: result.data.organizer,
           event_date: result.data.event_date,
+          end_date: result.data.end_date,
           document_url: result.data.document_url,
           url: result.data.url,
           created_at: result.data.created_at,
@@ -2103,6 +2108,7 @@ export default function SecretaryProfile() {
         const form = new FormData();
         form.append('event_name', tempEvent.event_name as string);
         form.append('event_date', tempEvent.event_date as string);
+        form.append('end_date', (tempEvent.end_date as string) || '');
         if (tempEvent.category) form.append('category', tempEvent.category as string);
         if (tempEvent.organizer) form.append('organizer', tempEvent.organizer as string);
         if (tempEvent.organizer_type) form.append('organizer_type', tempEvent.organizer_type as string);
@@ -2124,6 +2130,7 @@ export default function SecretaryProfile() {
           body: JSON.stringify({
             event_name: tempEvent.event_name,
             event_date: tempEvent.event_date,
+            end_date: tempEvent.end_date || null,
             category: tempEvent.category,
             organizer: tempEvent.organizer,
             organizer_type: tempEvent.organizer_type,
@@ -2207,7 +2214,7 @@ export default function SecretaryProfile() {
 
   const handleAddResearch = () => {
     setAddingResearch(true);
-    setNewResearch({ title: "", publication_date: "", author_names: "", abstract: "", keywords: "", publisher_organizer: "", url: "", issn_isbn: "", volume_issue: "", pages: "", type: "International", status: "Published", research_type: "", impact_factor: "", indexed_in: "" });
+    setNewResearch({ title: "", publication_date: "", end_date: "", author_names: "", abstract: "", keywords: "", publisher_organizer: "", url: "", issn_isbn: "", volume_issue: "", pages: "", type: "International", status: "Published", research_type: "", impact_factor: "", indexed_in: "" });
   };
 
   const handleEditResearch = (index: number) => {
@@ -2234,6 +2241,7 @@ export default function SecretaryProfile() {
       form.append('category', selectedResearchCategory);
       form.append('title', newResearch.title);
       form.append('publication_date', newResearch.publication_date);
+      form.append('end_date', newResearch.end_date || '');
       form.append('author_names', newResearch.author_names);
       form.append('abstract', newResearch.abstract);
       form.append('keywords', newResearch.keywords);
@@ -2267,7 +2275,7 @@ export default function SecretaryProfile() {
       if (result.success) {
         setResearchData([...researchData, result.data]);
         setAddingResearch(false);
-        setNewResearch({ title: "", publication_date: "", author_names: "", abstract: "", keywords: "", publisher_organizer: "", url: "", issn_isbn: "", volume_issue: "", pages: "", type: "International", status: "Published", research_type: "", impact_factor: "", indexed_in: "" });
+        setNewResearch({ title: "", publication_date: "", end_date: "", author_names: "", abstract: "", keywords: "", publisher_organizer: "", url: "", issn_isbn: "", volume_issue: "", pages: "", type: "International", status: "Published", research_type: "", impact_factor: "", indexed_in: "" });
         if (fileInputRef.current) fileInputRef.current.value = '';
         toast({ title: 'Success', description: 'Research added successfully' });
       }
@@ -2299,6 +2307,7 @@ export default function SecretaryProfile() {
         form.append('title', tempResearch.title);
         form.append('category', tempResearch.category);
         if (tempResearch.publication_date) form.append('publication_date', tempResearch.publication_date);
+        form.append('end_date', tempResearch.end_date || '');
         if (tempResearch.author_names) form.append('author_names', tempResearch.author_names);
         if (tempResearch.abstract) form.append('abstract', tempResearch.abstract);
         if (tempResearch.keywords) form.append('keywords', tempResearch.keywords);
@@ -2327,6 +2336,7 @@ export default function SecretaryProfile() {
             title: tempResearch.title,
             category: tempResearch.category,
             publication_date: tempResearch.publication_date,
+            end_date: tempResearch.end_date,
             author_names: tempResearch.author_names,
             abstract: tempResearch.abstract,
             keywords: tempResearch.keywords,
@@ -2616,12 +2626,26 @@ export default function SecretaryProfile() {
     setTempPhdEntry({ ...phdList[index] });
   };
 
-  const handleSavePhdEntry = (index: number) => {
-    const updated = [...phdList];
-    updated[index] = { ...tempPhdEntry };
-    setPhdList(updated);
-    setEditingPhdIndex(null);
-    toast({ title: 'PhD record updated' });
+  const handleSavePhdEntry = async (index: number) => {
+    const entry = tempPhdEntry;
+    try {
+      if (entry.id) {
+        const res = await fetch(`/api/v1/faculty/phd/${entry.id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${localStorage.getItem('authToken')}` },
+          body: JSON.stringify({ status: entry.phdStatus, orcid_id: entry.orcidId, thesis_title: entry.thesisTitle, register_no: entry.registerNo, guide_name: entry.guideName })
+        });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok || body.success === false) throw new Error(body.message || 'Could not save the PhD record');
+      }
+      const updated = [...phdList];
+      updated[index] = { ...entry };
+      setPhdList(updated);
+      setEditingPhdIndex(null);
+      toast({ title: 'PhD record updated' });
+    } catch (error: any) {
+      toast({ title: 'Update Failed', description: error.message, variant: 'destructive' });
+    }
   };
 
   const handleDownloadProfile = async () => {

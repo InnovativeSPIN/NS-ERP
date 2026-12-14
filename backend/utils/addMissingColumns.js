@@ -2,11 +2,23 @@ import { DataTypes } from 'sequelize';
 import { models } from '../models/index.js';
 
 // Columns added to tables that already exist (sync() only creates whole tables).
-const ADDED = [['users', 'designation', { type: DataTypes.STRING(100), allowNull: true }]];
+const ADDED = [
+  ['users', 'designation', { type: DataTypes.STRING(100), allowNull: true }],
+  ['faculty_events', 'end_date', { type: DataTypes.DATE, allowNull: true }], // event_date is the From date
+  ['principal_events', 'owner_key', { type: DataTypes.STRING(60), allowNull: true }], // empty: a college event; otherwise one person's own
+  ['faculty_research', 'end_date', { type: DataTypes.STRING(50), allowNull: true }], // publication_date is the From date
+];
 
 export default async function addMissingColumns() {
   const query = models.User.sequelize.getQueryInterface();
   for (const [table, column, definition] of ADDED) {
-    if (!(await query.describeTable(table))[column]) await query.addColumn(table, column, definition);
+    let columns;
+    try { columns = await query.describeTable(table); } catch { continue; } // table not created yet
+    if (!columns[column]) await query.addColumn(table, column, definition);
+  }
+  // PhD status was Yes / No / Pursuing only; it now takes any stage (Synopsis submitted, Viva completed...)
+  const phd = (await query.describeTable('faculty_profiles')).phd_status;
+  if (phd && /enum/i.test(phd.type)) {
+    await query.changeColumn('faculty_profiles', 'phd_status', { type: DataTypes.STRING(100), allowNull: true, defaultValue: 'No' });
   }
 }

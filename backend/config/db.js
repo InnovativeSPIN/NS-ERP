@@ -15,7 +15,7 @@ const sequelize = new Sequelize(
     logging: false,
     // Connection pool settings to prevent exhaustion and hangs
     pool: {
-      max: 10,           // Maximum number of connections in the pool
+      max: Number(process.env.DB_POOL_MAX) || 30, // Maximum number of connections in the pool
       min: 0,            // Don't create connections until needed (was causing startup timeout)
       acquire: 90000,    // Max time in ms for acquiring a connection (90 seconds)
       idle: 20000,       // Max time ms connection can be idle before being released (20 seconds)

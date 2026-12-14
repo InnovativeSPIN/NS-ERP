@@ -119,6 +119,10 @@ export const addResearch = asyncHandler(async (req, res, next) => {
         }
     }
 
+    if (req.body.end_date && req.body.publication_date && req.body.end_date < req.body.publication_date) {
+        return next(new ErrorResponse('To date cannot be before From date', 400));
+    }
+
     // Normalize research category
     const category = req.body.category || '';
     
@@ -143,6 +147,7 @@ export const addResearch = asyncHandler(async (req, res, next) => {
         abstract: req.body.abstract || null,
         keywords: req.body.keywords || null,
         publication_date: req.body.publication_date || null,
+        end_date: req.body.end_date || null,
         publisher_organizer: req.body.publisher_organizer || null,
         issn_isbn: req.body.issn_isbn || null,
         volume_issue: req.body.volume_issue || null,
@@ -234,6 +239,11 @@ export const updateResearch = asyncHandler(async (req, res, next) => {
     }
 
     const updateData = { ...req.body };
+    if (updateData.end_date === '') updateData.end_date = null;
+    const startDate = updateData.publication_date ?? research.publication_date;
+    if (updateData.end_date && startDate && updateData.end_date < startDate) {
+        return next(new ErrorResponse('To date cannot be before From date', 400));
+    }
 
     // Validate category if provided
     if (updateData.category) {

@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { poll } from '@/utils/poll';
 import { motion, AnimatePresence } from "framer-motion";
 import { 
   User, Calendar, Clock, BookOpen, GraduationCap, 
@@ -15,9 +16,7 @@ export function AlterationRequestPopup() {
   useEffect(() => {
     // Initial check
     fetchRequests();
-    // Frequent check for alterations (every 10 seconds)
-    const interval = setInterval(fetchRequests, 10000);
-    return () => clearInterval(interval);
+    return poll(fetchRequests, 30000);
   }, []);
 
   const fetchRequests = async () => {

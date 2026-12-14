@@ -36,6 +36,10 @@ const FacultyEvents = (sequelize) => {
             type: DataTypes.DATE,
             allowNull: true,
         },
+        end_date: {
+            type: DataTypes.DATE,
+            allowNull: true,
+        },
         document_url: {
             type: DataTypes.TEXT,
             allowNull: true,

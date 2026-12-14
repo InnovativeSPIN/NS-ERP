@@ -40,6 +40,10 @@ const FacultyResearch = (sequelize) => {
             type: DataTypes.STRING(50),
             allowNull: true,
         },
+        end_date: {
+            type: DataTypes.STRING(50),
+            allowNull: true,
+        },
         publisher_organizer: {
             type: DataTypes.STRING(255),
             allowNull: true,

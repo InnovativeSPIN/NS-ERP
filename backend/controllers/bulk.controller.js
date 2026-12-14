@@ -12,10 +12,11 @@ import { createUser } from './admin/user.controller.js';
 import { allocateSubjectToFaculty } from './department-admin/faculty-allocation.controller.js';
 import { assignMentor } from './department-admin/mentorship.controller.js';
 import { createPlacementDrive, checkPlacementCoordinator } from './faculty/placement-coordinator.controller.js';
+import { addResearch } from './faculty/research.controller.js';
 import { addPeriod, masterOf, facultyBusy } from './timetable/admin-entry.controller.js';
 import { periodOfHour, usualBreakIds } from '../utils/hourLabels.js';
 
-const { Department, Class, User, Faculty, Student, Subject, FacultySubjectAssignment, MentorAllocation, PlacementDrive, TimetableMasterSlots } = models;
+const { Department, Class, User, Faculty, Student, Subject, FacultySubjectAssignment, MentorAllocation, PlacementDrive, TimetableMasterSlots, FacultyResearch } = models;
 
 const MAX_ROWS = 500;
 const SUPER = ['superadmin', 'super-admin'];
@@ -316,6 +317,54 @@ export const ENTITIES = {
       return {
         key: [row.company, row.position, date],
         body: { company_name: row.company, position: row.position, package: row.package, date, description: row.description || null },
+      };
+    },
+  },
+
+  research: {
+    title: 'Research publications',
+    roles: ['faculty', 'department-admin', 'executiveadmin'],
+    handler: addResearch,
+    columns: [
+      ['category', 'Category', true, 'Conference | Journal | Patent | Book Chapter'],
+      ['title', 'Title', true, ''],
+      ['from', 'From date', false, 'e.g. 2026-06-30'],
+      ['to', 'To date', false, 'e.g. 2026-07-02'],
+      ['authors', 'Author names', false, ''],
+      ['publisher', 'Publisher / organizer', false, ''],
+      ['status', 'Status', false, 'Published | Under Review | Accepted | Rejected (blank: Published)'],
+      ['level', 'Type', false, 'International | National (blank: International)'],
+      ['issn', 'ISSN / ISBN', false, ''],
+      ['volume', 'Volume / issue', false, ''],
+      ['pages', 'Pages', false, ''],
+      ['indexed', 'Indexed in', false, 'e.g. Scopus, Web of Science'],
+      ['impact', 'Impact factor', false, 'a number'],
+      ['url', 'Link', false, ''],
+      ['keywords', 'Keywords', false, ''],
+    ],
+    prepare: async (row, user) => {
+      const pick = (value, options, label, fallback) => {
+        if (!value) return fallback;
+        const found = options.find((o) => same(o, value));
+        if (!found) throw new Error(`${label} must be one of: ${options.join(', ')}`);
+        return found;
+      };
+      const category = pick(row.category, ['Conference', 'Journal', 'Patent', 'Book Chapter'], 'Category');
+      const from = dateValue(row.from, 'From date');
+      const to = dateValue(row.to, 'To date');
+      if (from && to && to < from) throw new Error('To date cannot be before From date');
+      if (row.impact && Number.isNaN(Number(row.impact))) throw new Error('Impact factor must be a number');
+      const existing = await FacultyResearch.findOne({ where: { faculty_id: user.faculty_id, title: row.title, category } });
+      if (existing) throw new Error('This publication is already entered');
+      return {
+        key: [category, row.title],
+        body: {
+          category, title: row.title, publication_date: from, end_date: to, author_names: row.authors || null,
+          publisher_organizer: row.publisher || null, status: pick(row.status, ['Published', 'Under Review', 'Accepted', 'Rejected'], 'Status', 'Published'),
+          type: pick(row.level, ['International', 'National'], 'Type', 'International'), issn_isbn: row.issn || null,
+          volume_issue: row.volume || null, pages: row.pages || null, indexed_in: row.indexed || null,
+          impact_factor: row.impact || null, url: row.url || null, keywords: row.keywords || null,
+        },
       };
     },
   },

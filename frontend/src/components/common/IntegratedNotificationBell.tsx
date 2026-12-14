@@ -1,4 +1,5 @@
 import { subscribeToPush } from '@/utils/webPush';
+import { poll } from '@/utils/poll';
 import { toast } from '@/components/ui/sonner';
 import { useState, useRef, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
@@ -280,9 +281,8 @@ export function IntegratedNotificationBell({ darkNav = false, className }: Integ
 
     useEffect(() => {
         fetchAnnouncements();
-        // Poll every 15 seconds so a new circular or alert shows without a refresh
-        const interval = setInterval(fetchAnnouncements, 15 * 1000);
-        return () => clearInterval(interval);
+        // a new circular or alert shows within a minute, without a refresh
+        return poll(fetchAnnouncements, 60 * 1000);
     }, []);
 
     // Close dropdown when clicking outside

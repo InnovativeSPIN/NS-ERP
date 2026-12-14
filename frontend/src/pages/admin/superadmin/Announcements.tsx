@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { poll } from '@/utils/poll';
 import { useNavigate } from "react-router-dom";
 import { AdminLayout } from "@/pages/admin/superadmin/components/layout/AdminLayout";
 import { motion } from "framer-motion";
@@ -82,8 +83,7 @@ export default function SuperAdminAnnouncements() {
 
     useEffect(() => {
         fetchAnnouncements();
-        const timer = setInterval(fetchAnnouncements, 15000);
-        return () => clearInterval(timer);
+        return poll(fetchAnnouncements, 60000);
     }, []);
 
     const handleDelete = async (id: string) => {

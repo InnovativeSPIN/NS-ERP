@@ -9,6 +9,7 @@ import mongoSanitize from 'express-mongo-sanitize';
 import helmet from 'helmet';
 import xss from 'xss-clean';
 import rateLimit from 'express-rate-limit';
+import jwt from 'jsonwebtoken';
 import hpp from 'hpp';
 import cors from 'cors';
 import fileupload from 'express-fileupload';
@@ -57,6 +58,7 @@ import generalSubjectRoutes from './routes/subject.routes.js';
 import classRoutes from './routes/class.routes.js';
 import supportStaffRoutes from './routes/support-staff.routes.js';
 import principalRoutes from './routes/principal.routes.js';
+import plannerRoutes from './routes/planner.routes.js';
 import studentMarksRoutes from './routes/student/studentMarks.routes.js';
 import studentProjectRoutes from './routes/student/studentProject.routes.js';
 import studentCertificationRoutes from './routes/student/studentCertification.routes.js';
@@ -294,10 +296,18 @@ const startServer = () => {
   app.use(['/api/v1/auth/login', '/api/v1/auth/student-login'], authLimiter({ skipSuccessfulRequests: true }));
   app.use(['/api/v1/auth/forgotpassword', '/api/v1/auth/verify-reset-code', '/api/v1/auth/resetpassword'], authLimiter());
 
-  // General request throttle per address (API_RATE_LIMIT overrides)
+  // General request throttle. A signed-in user is counted on their own, because a campus shares one
+  // internet address; everyone else is counted per address (API_RATE_LIMIT overrides).
+  const signedIn = (req) => {
+    try {
+      const decoded = jwt.verify(String(req.headers.authorization || '').replace(/^Bearer /, ''), process.env.JWT_SECRET);
+      return `${decoded.type}-${decoded.id}`;
+    } catch { return null; }
+  };
   app.use('/api', rateLimit({
     windowMs: 10 * 60 * 1000,
-    max: Number(process.env.API_RATE_LIMIT) || (process.env.NODE_ENV === 'production' ? 300 : 3000),
+    max: (req) => Number(process.env.API_RATE_LIMIT) || (signedIn(req) ? 1500 : 300),
+    keyGenerator: (req) => signedIn(req) || req.ip,
     message: { success: false, error: 'Too many requests. Please wait a few minutes.' },
     standardHeaders: true,
     legacyHeaders: false
@@ -343,6 +353,7 @@ const startServer = () => {
   app.use('/api/v1/classes', classRoutes);
   app.use('/api/v1/support-staff', supportStaffRoutes);
   app.use('/api/v1/principal', principalRoutes);
+  app.use('/api/v1/planner', plannerRoutes);
   app.use('/api/v1/transfer-certificates', transferCertificateRoutes);
   app.use('/api/v1/timetable', timetableRoutes);
   app.use('/api/v1/timetable-display', timetableDisplayRoutes);

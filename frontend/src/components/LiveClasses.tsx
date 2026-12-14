@@ -1,4 +1,5 @@
 // Which classes are running right now (own class for a student, the department's for staff).
+import { poll } from '@/utils/poll';
 import { useEffect } from 'react';
 import { useLiveData } from '@/hooks/useLiveData';
 import { formatPeriodTime } from '@/utils/periodTime';
@@ -8,8 +9,7 @@ interface Live { classId: number; className: string; subject: string | null; cod
 export function LiveClasses({ className = '' }: { className?: string }) {
   const [classes, reload] = useLiveData<Live[] | null>('/timetable-display/live', null);
   useEffect(() => {
-    const timer = setInterval(reload, 60000);
-    return () => clearInterval(timer);
+    return poll(reload, 60000);
   }, [reload]);
   if (!classes) return null;
   return (

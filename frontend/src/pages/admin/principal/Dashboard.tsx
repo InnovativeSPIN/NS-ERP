@@ -64,7 +64,7 @@ export default function PrincipalDashboard() {
 
   const columns = [
     ['programme', 'Programme'], ['department', 'Department'], ...(keys.includes('year') ? [['year', 'Year']] : []), ...(keys.includes('section') ? [['section', 'Section']] : []),
-    ['total', 'Total'], ['boys', 'Boys'], ['girls', 'Girls'], ['unknown', 'Gender not recorded'],
+    ['total', 'Total'], ['boys', 'Boys'], ['girls', 'Girls'],
     ...(group === 'Department' ? YEARS.map((y) => [y, `${y} Year`]) : []),
     ['present', 'Present'], ['absent', 'Absent'], ['od', 'OD'], ...(group === 'Department' ? [['pending', 'Classes not submitted']] : []),
   ] as [keyof (typeof breakdown)[number], string][];
@@ -97,7 +97,6 @@ export default function PrincipalDashboard() {
         <Stat label="Total students" value={strength.length} hint="Active" onClick={() => open('nominal-roll', { department })} />
         <Stat label="Boys" value={count(strength, (s) => s.gender === 'Male')} onClick={() => open('nominal-roll', { department, gender: 'Male' })} />
         <Stat label="Girls" value={count(strength, (s) => s.gender === 'Female')} onClick={() => open('nominal-roll', { department, gender: 'Female' })} />
-        <Stat label="Gender not recorded" value={count(strength, (s) => s.gender === 'Not recorded')} onClick={() => open('nominal-roll', { department, gender: 'Not recorded' })} />
         <Stat label="Present" value={count(rows, (r) => r.status === 'Present')} hint={shownDate(date)} onClick={() => open('attendance', { date, department, status: 'Present' })} />
         <Stat label="Absent" value={count(rows, (r) => r.status === 'Absent')} hint={shownDate(date)} onClick={() => open('attendance', { date, department, status: 'Absent' })} />
         <Stat label="On duty (OD)" value={count(rows, (r) => r.status === 'OD')} hint={shownDate(date)} onClick={() => open('attendance', { date, department, status: 'OD' })} />
@@ -124,7 +123,7 @@ export default function PrincipalDashboard() {
 
       <div className="grid gap-5 lg:grid-cols-2">
         <Panel title="Year-wise strength">
-          <DataTable name="Year-wise strength" rows={byYear} search={false} exports={false} columns={[['year', 'Year'], ['total', 'Total'], ['boys', 'Boys'], ['girls', 'Girls'], ['unknown', 'Not recorded']]} />
+          <DataTable name="Year-wise strength" rows={byYear} search={false} exports={false} columns={[['year', 'Year'], ['total', 'Total'], ['boys', 'Boys'], ['girls', 'Girls']]} />
         </Panel>
         <Panel title="Examination snapshot">
           <div className="grid grid-cols-2 gap-3">

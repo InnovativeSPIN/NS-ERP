@@ -55,7 +55,7 @@ const Faculty = (sequelize) => {
       allowNull: true,
     },
     phd_status: {
-      type: DataTypes.ENUM('Yes', 'No', 'Pursuing'),
+      type: DataTypes.STRING(100),
       defaultValue: 'No',
       allowNull: true,
     },

@@ -3,6 +3,7 @@ import { DataTypes as T, Op } from 'sequelize';
 import { sequelize } from '../config/db.js';
 import { models } from '../models/index.js';
 
+export const PLANNER_PAGE = { 'department-admin': '/admin/department-admin/planner', faculty: '/faculty/planner' };
 export const CATEGORIES = ['Examination', 'Academic', 'Department', 'Events', 'Administration', 'Holidays'];
 export const EVE_TIME = '17:00';
 export const DAY_TIME = '08:00';
@@ -17,6 +18,7 @@ export const PrincipalEvent = sequelize.define('PrincipalEvent', {
   notes: { type: T.STRING(500), allowNull: true },
   created_by: { type: T.STRING(100), allowNull: true },
   department_id: { type: T.INTEGER, allowNull: true }, // empty: the whole college
+  owner_key: { type: T.STRING(60), allowNull: true }, // 'role:id' of the person whose own event this is; empty: a college event
   reminded_eve: { type: T.BOOLEAN, allowNull: false, defaultValue: false },
   reminded_day: { type: T.BOOLEAN, allowNull: false, defaultValue: false },
 }, { tableName: 'principal_events', underscored: true });
@@ -49,9 +51,12 @@ export const remindEvents = async (now = new Date()) => {
     for (const event of await PrincipalEvent.findAll({ where: { event_date: date, [flag]: { [Op.not]: true } } })) {
       await event.update({ [flag]: true }); // marked first, so a failure is not repeated every minute
       const detail = [event.category, event.start_time, event.venue].filter(Boolean).join(' · ');
-      await models.PushNotification.bulkCreate((await recipients(event.department_id)).map((r) => ({
+      // a personal event reminds only its owner
+      const [ownerType, ownerId] = (event.owner_key || '').split(':');
+      const people = event.owner_key ? [{ type: ownerType, id: Number(ownerId) }] : await recipients(event.department_id);
+      await models.PushNotification.bulkCreate(people.map((r) => ({
         recipient_type: r.type, recipient_id: r.id, category: 'general', reference_id: event.id,
-        title: `${when}: ${event.title}`.slice(0, 200), message: detail, action_url: r.type === 'department-admin' ? '/admin/department-admin/planner' : '/admin/executive/planner',
+        title: `${when}: ${event.title}`.slice(0, 200), message: detail, action_url: PLANNER_PAGE[r.type] || '/admin/executive/planner',
       })));
     }
   }

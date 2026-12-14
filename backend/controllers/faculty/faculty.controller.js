@@ -1088,6 +1088,58 @@ export const getDepartmentColleagues = asyncHandler(async (req, res, next) => {
   }
 });
 
+// Every subject a faculty member handles: current allocations, past semesters and the timetable, with pass rates
+export const loadSubjectsHandled = async (facultyId) => {
+  const { sequelize } = await import('../../models/index.js');
+  
+  const category = (kind, lab) => (/theory\+practical/i.test(kind || '') ? 'TCL' : /practical|lab/i.test(kind || '') || lab ? 'P' : 'T');
+
+  // Every allocation, past semesters included, with the pass rate from entered results
+  const [allocated] = await sequelize.query(`
+    SELECT c.name AS program, a.semester, a.academic_year AS academicYear, sub.subject_code AS subjectCode,
+           sub.subject_name AS subjectName, sub.type AS kind, sub.is_laboratory AS lab, a.batch, a.status,
+           (SELECT COUNT(*) FROM student_marks m JOIN student_profile st ON st.id = m.studentId
+             WHERE m.subjectId = a.subject_id AND m.semester = a.semester AND m.academicYear = a.academic_year
+               AND st.classId = a.class_id) AS students,
+           (SELECT COUNT(*) FROM student_marks m JOIN student_profile st ON st.id = m.studentId
+             WHERE m.subjectId = a.subject_id AND m.semester = a.semester AND m.academicYear = a.academic_year
+               AND st.classId = a.class_id AND m.status = 'pass') AS passed
+    FROM faculty_subject_assignments a
+    JOIN subjects sub ON sub.id = a.subject_id
+    LEFT JOIN classes c ON c.id = a.class_id
+    WHERE a.faculty_id = :facultyId`, { replacements: { facultyId } });
+  // Timetable hours not covered by an allocation
+  const [timetabled] = await sequelize.query(`
+    SELECT class_name AS program, semester, subject_code AS subjectCode, subject_name AS subjectName, session_type AS kind, batch
+    FROM v_faculty_timetable
+    WHERE faculty_id = :facultyId AND subject_code IS NOT NULL
+    GROUP BY class_name, semester, subject_code, subject_name, session_type, batch`, { replacements: { facultyId } });
+
+  const rows = new Map();
+  for (const row of allocated) {
+    rows.set(`${row.program}|${row.semester}|${row.subjectCode}|${row.batch || ''}`, {
+      program: row.program, semester: row.semester, academicYear: row.academicYear, past: row.status !== 'active',
+      subject: `${row.subjectCode || ''} - ${row.subjectName || ''}`,
+      result: Number(row.students) ? `${Math.round((Number(row.passed) / Number(row.students)) * 100)}% pass (${row.passed}/${row.students})` : 'N/A',
+      category: category(row.kind, Number(row.lab)), url: '', batch: row.batch,
+    });
+  }
+  for (const row of timetabled) {
+    const key = `${row.program}|${row.semester}|${row.subjectCode}|${row.batch || ''}`;
+    if (!rows.has(key)) {
+      rows.set(key, {
+        program: row.program, semester: row.semester, academicYear: null, past: false,
+        subject: `${row.subjectCode || ''} - ${row.subjectName || ''}`, result: 'N/A',
+        category: row.kind === 'lab' ? 'P' : row.kind === 'lecture' ? 'T' : 'TCL', url: '', batch: row.batch,
+      });
+    }
+  }
+  // current semester first, then the latest past ones
+  const subjects = [...rows.values()].sort((x, y) => Number(x.past) - Number(y.past) || String(y.academicYear || '').localeCompare(String(x.academicYear || '')) || y.semester - x.semester);
+
+  return subjects;
+};
+
 // @desc      Get faculty subjects
 // @route     GET /api/v1/faculty/me/subjects
 // @access    Private/Faculty
@@ -1103,36 +1155,7 @@ export const getMySubjects = asyncHandler(async (req, res, next) => {
       return next(new ErrorResponse('Faculty ID not found', 400));
     }
 
-    const { sequelize } = await import('../../models/index.js');
-    
-    // Query v_faculty_timetable to get subjects
-    const query = `
-      SELECT 
-        class_name as program,
-        semester,
-        subject_code as subjectCode,
-        subject_name as subjectName,
-        session_type as category,
-        batch
-      FROM v_faculty_timetable
-      WHERE faculty_id = :facultyId
-        AND subject_code IS NOT NULL
-      GROUP BY class_name, semester, subject_code, subject_name, session_type, batch
-    `;
-    
-    const [results] = await sequelize.query(query, {
-      replacements: { facultyId }
-    });
-
-    const subjects = results.map(row => ({
-      program: row.program,
-      semester: row.semester,
-      subject: `${row.subjectCode || ''} - ${row.subjectName || ''}`,
-      result: "N/A", // Placeholder
-      category: row.category === 'lecture' ? 'T' : (row.category === 'lab' ? 'P' : 'TCL'),
-      url: "",
-      batch: row.batch
-    }));
+    const subjects = await loadSubjectsHandled(facultyId);
 
     res.status(200).json({
       success: true,

@@ -34,6 +34,7 @@ import './faculty.css';
 
 const queryClient = new QueryClient();
 
+import Planner from '@/pages/admin/principal/Planner';
 const FacultyRoutes = () => (
   <MentorProvider>
     <NotificationProvider>
@@ -48,6 +49,7 @@ const FacultyRoutes = () => (
               <Route path="profile" element={<Profile />} />
               <Route path="change-password" element={<ChangePassword />} />
               <Route path="timetable" element={<TimetableView />} />
+              <Route path="planner" element={<Planner />} />
               <Route path="timetable-management" element={<TimetableManagement />} />
               <Route path="timetable-management/:masterId/slots" element={<FacultyTimetableSlotsManagement />} />
 

@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { BulkUpload } from "@/components/common/BulkUpload";
 import ProfilePhotoControl from '@/components/common/ProfilePhotoControl';
 import { useAuth } from "@/contexts/AuthContext";
 import { normalizeImageUrl } from '@/utils/imageUrl';
@@ -91,6 +92,7 @@ interface EventDetail {
   organizer_type?: 'organized' | 'participated';
   organizer: string;
   event_date: string;
+  end_date?: string;
   url?: string;
   document_url?: string;
   created_at?: string;
@@ -115,7 +117,7 @@ const initialFacultyData = {
   age: "",
   dateOfJoining: "",
   email: "",
-  phone: "+918072435849",
+  phone: "",
   address: "",
   linkedinUrl: "",
   profilePhoto: "",
@@ -379,6 +381,7 @@ export default function Profile() {
                 organizer_type: r.organizer_type,
                 organizer: r.organizer,
                 event_date: r.event_date,
+                end_date: r.end_date,
                 document_url: r.document_url,
                 url: r.url,
                 created_at: r.created_at,
@@ -413,6 +416,7 @@ export default function Profile() {
                 abstract: r.abstract,
                 keywords: r.keywords,
                 publication_date: r.publication_date,
+                end_date: r.end_date,
                 publisher_organizer: r.publisher_organizer,
                 issn_isbn: r.issn_isbn,
                 volume_issue: r.volume_issue,
@@ -475,7 +479,7 @@ export default function Profile() {
 
   const [addingResearch, setAddingResearch] = useState(false);
   const [editingResearch, setEditingResearch] = useState<number | null>(null);
-  const [newResearch, setNewResearch] = useState({ title: "", publication_date: "", author_names: "", abstract: "", keywords: "", publisher_organizer: "", url: "", issn_isbn: "", volume_issue: "", pages: "", type: "International", status: "Published", research_type: "", impact_factor: "", indexed_in: "" });
+  const [newResearch, setNewResearch] = useState({ title: "", publication_date: "", end_date: "", author_names: "", abstract: "", keywords: "", publisher_organizer: "", url: "", issn_isbn: "", volume_issue: "", pages: "", type: "International", status: "Published", research_type: "", impact_factor: "", indexed_in: "" });
   const [tempResearch, setTempResearch] = useState<any>({});
 
   // Individual edit states for each field
@@ -558,7 +562,7 @@ export default function Profile() {
   const [phdList, setPhdList] = useState<{ id?: number; orcidId: string; phdStatus: string; thesisTitle: string; registerNo: string; guideName: string }[]>([]);
   const [primaryPhdId, setPrimaryPhdId] = useState<number | null>(null);
   const [editingPhdIndex, setEditingPhdIndex] = useState<number | null>(null);
-  const [tempPhdEntry, setTempPhdEntry] = useState({ orcidId: "", phdStatus: "", thesisTitle: "", registerNo: "", guideName: "" });
+  const [tempPhdEntry, setTempPhdEntry] = useState<{ id?: number; orcidId: string; phdStatus: string; thesisTitle: string; registerNo: string; guideName: string }>({ orcidId: "", phdStatus: "", thesisTitle: "", registerNo: "", guideName: "" });
 
   function validateEmail(email: string) {
     return /^[\w-.]+@([\w-]+\.)+[\w-]{2,4}$/.test(email);
@@ -2031,6 +2035,7 @@ export default function Profile() {
       const form = new FormData();
       form.append('event_name', newEvent.event_name!);
       form.append('event_date', newEvent.event_date!);
+      if (newEvent.end_date) form.append('end_date', newEvent.end_date);
       form.append('category', (newEvent.category || selectedEventCategory) as string);
       if (newEvent.organizer) form.append('organizer', newEvent.organizer);
       form.append('organizer_type', newEventOrganizerType || 'participated');
@@ -2058,6 +2063,7 @@ export default function Profile() {
           organizer_type: result.data.organizer_type,
           organizer: result.data.organizer,
           event_date: result.data.event_date,
+          end_date: result.data.end_date,
           document_url: result.data.document_url,
           url: result.data.url,
           created_at: result.data.created_at,
@@ -2103,6 +2109,7 @@ export default function Profile() {
         const form = new FormData();
         form.append('event_name', tempEvent.event_name as string);
         form.append('event_date', tempEvent.event_date as string);
+        form.append('end_date', (tempEvent.end_date as string) || '');
         if (tempEvent.category) form.append('category', tempEvent.category as string);
         if (tempEvent.organizer) form.append('organizer', tempEvent.organizer as string);
         if (tempEvent.organizer_type) form.append('organizer_type', tempEvent.organizer_type as string);
@@ -2124,6 +2131,7 @@ export default function Profile() {
           body: JSON.stringify({
             event_name: tempEvent.event_name,
             event_date: tempEvent.event_date,
+            end_date: tempEvent.end_date || null,
             category: tempEvent.category,
             organizer: tempEvent.organizer,
             organizer_type: tempEvent.organizer_type,
@@ -2207,7 +2215,7 @@ export default function Profile() {
 
   const handleAddResearch = () => {
     setAddingResearch(true);
-    setNewResearch({ title: "", publication_date: "", author_names: "", abstract: "", keywords: "", publisher_organizer: "", url: "", issn_isbn: "", volume_issue: "", pages: "", type: "International", status: "Published", research_type: "", impact_factor: "", indexed_in: "" });
+    setNewResearch({ title: "", publication_date: "", end_date: "", author_names: "", abstract: "", keywords: "", publisher_organizer: "", url: "", issn_isbn: "", volume_issue: "", pages: "", type: "International", status: "Published", research_type: "", impact_factor: "", indexed_in: "" });
   };
 
   const handleEditResearch = (index: number) => {
@@ -2234,6 +2242,7 @@ export default function Profile() {
       form.append('category', selectedResearchCategory);
       form.append('title', newResearch.title);
       form.append('publication_date', newResearch.publication_date);
+      form.append('end_date', newResearch.end_date || '');
       form.append('author_names', newResearch.author_names);
       form.append('abstract', newResearch.abstract);
       form.append('keywords', newResearch.keywords);
@@ -2267,7 +2276,7 @@ export default function Profile() {
       if (result.success) {
         setResearchData([...researchData, result.data]);
         setAddingResearch(false);
-        setNewResearch({ title: "", publication_date: "", author_names: "", abstract: "", keywords: "", publisher_organizer: "", url: "", issn_isbn: "", volume_issue: "", pages: "", type: "International", status: "Published", research_type: "", impact_factor: "", indexed_in: "" });
+        setNewResearch({ title: "", publication_date: "", end_date: "", author_names: "", abstract: "", keywords: "", publisher_organizer: "", url: "", issn_isbn: "", volume_issue: "", pages: "", type: "International", status: "Published", research_type: "", impact_factor: "", indexed_in: "" });
         if (fileInputRef.current) fileInputRef.current.value = '';
         toast({ title: 'Success', description: 'Research added successfully' });
       }
@@ -2299,6 +2308,7 @@ export default function Profile() {
         form.append('title', tempResearch.title);
         form.append('category', tempResearch.category);
         if (tempResearch.publication_date) form.append('publication_date', tempResearch.publication_date);
+        form.append('end_date', tempResearch.end_date || '');
         if (tempResearch.author_names) form.append('author_names', tempResearch.author_names);
         if (tempResearch.abstract) form.append('abstract', tempResearch.abstract);
         if (tempResearch.keywords) form.append('keywords', tempResearch.keywords);
@@ -2327,6 +2337,7 @@ export default function Profile() {
             title: tempResearch.title,
             category: tempResearch.category,
             publication_date: tempResearch.publication_date,
+            end_date: tempResearch.end_date,
             author_names: tempResearch.author_names,
             abstract: tempResearch.abstract,
             keywords: tempResearch.keywords,
@@ -2616,12 +2627,26 @@ export default function Profile() {
     setTempPhdEntry({ ...phdList[index] });
   };
 
-  const handleSavePhdEntry = (index: number) => {
-    const updated = [...phdList];
-    updated[index] = { ...tempPhdEntry };
-    setPhdList(updated);
-    setEditingPhdIndex(null);
-    toast({ title: 'PhD record updated' });
+  const handleSavePhdEntry = async (index: number) => {
+    const entry = tempPhdEntry;
+    try {
+      if (entry.id) {
+        const res = await fetch(`/api/v1/faculty/phd/${entry.id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${localStorage.getItem('authToken')}` },
+          body: JSON.stringify({ status: entry.phdStatus, orcid_id: entry.orcidId, thesis_title: entry.thesisTitle, register_no: entry.registerNo, guide_name: entry.guideName })
+        });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok || body.success === false) throw new Error(body.message || 'Could not save the PhD record');
+      }
+      const updated = [...phdList];
+      updated[index] = { ...entry };
+      setPhdList(updated);
+      setEditingPhdIndex(null);
+      toast({ title: 'PhD record updated' });
+    } catch (error: any) {
+      toast({ title: 'Update Failed', description: error.message, variant: 'destructive' });
+    }
   };
 
   const handleDownloadProfile = async () => {
@@ -2653,7 +2678,7 @@ export default function Profile() {
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `${facultyData.name.replace(/\s+/g, '_')}_Self_Appraisal.docx`;
+      a.download = `${facultyData.name.replace(/\s+/g, '_')}_Resume.docx`;
       document.body.appendChild(a);
       a.click();
       window.URL.revokeObjectURL(url);
@@ -2740,7 +2765,7 @@ export default function Profile() {
         <div className="flex items-center gap-3">
           <Button onClick={handleDownloadProfile} className="bg-secondary hover:bg-secondary/90 w-full sm:w-auto">
             <Download className="w-4 h-4 mr-2" />
-            Download Profile
+            Download Resume
           </Button>
         </div>
       </motion.div>
@@ -4440,6 +4465,7 @@ export default function Profile() {
                         <div className="border-b border-border pb-2">
                           <h4 className="text-lg font-bold text-foreground">
                             {subject.subject}
+                            {subject.past && <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">Past semester</span>}
                           </h4>
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-2 gap-x-4 text-sm">
@@ -4454,6 +4480,14 @@ export default function Profile() {
                           <div className="flex items-center">
                             <span className="text-muted-foreground w-24">Batch:</span>
                             <span className="font-medium text-foreground">{subject.batch || 'N/A'}</span>
+                          </div>
+                          <div className="flex items-center">
+                            <span className="text-muted-foreground w-24">Academic year:</span>
+                            <span className="font-medium text-foreground">{subject.academicYear || 'Current'}</span>
+                          </div>
+                          <div className="flex items-center">
+                            <span className="text-muted-foreground w-24">Result:</span>
+                            <span className="font-medium text-foreground">{subject.result || 'N/A'}</span>
                           </div>
                           <div className="flex items-center">
                             <span className="text-muted-foreground w-24">Category:</span>
@@ -4523,11 +4557,21 @@ export default function Profile() {
                       />
                     </div>
                     <div className="space-y-1">
-                      <label className="text-xs font-semibold text-muted-foreground ml-1">Date</label>
+                      <label className="text-xs font-semibold text-muted-foreground ml-1">From date</label>
                       <input
                         type="date"
                         value={newEvent.event_date}
                         onChange={(e) => setNewEvent({ ...newEvent, event_date: e.target.value })}
+                        className="input input-bordered w-full bg-white text-foreground"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-xs font-semibold text-muted-foreground ml-1">To date</label>
+                      <input
+                        type="date"
+                        value={newEvent.end_date || ""}
+                        min={newEvent.event_date}
+                        onChange={(e) => setNewEvent({ ...newEvent, end_date: e.target.value })}
                         className="input input-bordered w-full bg-white text-foreground"
                       />
                     </div>
@@ -4634,6 +4678,14 @@ export default function Profile() {
                             className="input input-bordered w-full text-foreground"
                           />
                           <input
+                            type="date"
+                            title="To date"
+                            value={tempEvent.end_date || ""}
+                            min={tempEvent.event_date}
+                            onChange={(e) => setTempEvent({ ...tempEvent, end_date: e.target.value })}
+                            className="input input-bordered w-full text-foreground"
+                          />
+                          <input
                             type="text"
                             value={tempEvent.organizer}
                             onChange={(e) => setTempEvent({ ...tempEvent, organizer: e.target.value })}
@@ -4670,7 +4722,7 @@ export default function Profile() {
                             <h4 className="font-bold text-foreground text-lg">{event.event_name}</h4>
                             <p className="text-sm text-muted-foreground font-medium flex items-center gap-2">
                               <Building className="w-3.5 h-3.5" /> {event.organizer} •
-                              <Calendar className="w-3.5 h-3.5 ml-1" /> {event.event_date}
+                              <Calendar className="w-3.5 h-3.5 ml-1" /> {String(event.event_date).slice(0, 10)}{event.end_date ? ` to ${String(event.end_date).slice(0, 10)}` : ""}
                             </p>
                             {event.organizer_type && (
                               <p className="text-xs text-muted-foreground mt-1">
@@ -4708,7 +4760,9 @@ export default function Profile() {
                   <FileText className="w-6 h-6 text-secondary" />
                   Research
                 </h3>
-                <Button
+                <div className="flex flex-wrap items-center gap-2">
+                  <BulkUpload entity="research" label="research publications" onDone={() => window.location.reload()} />
+                  <Button
                   size="sm"
                   onClick={handleAddResearch}
                   className="bg-primary hover:bg-primary/90 w-full sm:w-auto"
@@ -4716,6 +4770,7 @@ export default function Profile() {
                   <Plus className="w-4 h-4 mr-1" />
                   Add New Research
                 </Button>
+                </div>
               </div>
 
               <div className="mb-8 p-4 bg-muted/40 rounded-xl border border-border flex flex-col md:flex-row md:items-center gap-4 justify-between">
@@ -4759,11 +4814,21 @@ export default function Profile() {
                       />
                     </div>
                     <div className="space-y-1">
-                      <label className="text-xs font-semibold text-muted-foreground ml-1">Publication Date</label>
+                      <label className="text-xs font-semibold text-muted-foreground ml-1">From date</label>
                       <input
                         type="date"
                         value={newResearch.publication_date}
                         onChange={(e) => setNewResearch({ ...newResearch, publication_date: e.target.value })}
+                        className="input input-bordered w-full bg-white text-foreground"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-xs font-semibold text-muted-foreground ml-1">To date</label>
+                      <input
+                        type="date"
+                        value={newResearch.end_date || ""}
+                        min={newResearch.publication_date}
+                        onChange={(e) => setNewResearch({ ...newResearch, end_date: e.target.value })}
                         className="input input-bordered w-full bg-white text-foreground"
                       />
                     </div>
@@ -4945,11 +5010,21 @@ export default function Profile() {
                             />
                           </div>
                           <div className="space-y-1">
-                            <label className="text-xs font-semibold text-muted-foreground ml-1">Publication Date</label>
+                            <label className="text-xs font-semibold text-muted-foreground ml-1">From date</label>
                             <input
                               type="date"
                               value={tempResearch.publication_date || ""}
                               onChange={(e) => setTempResearch({ ...tempResearch, publication_date: e.target.value })}
+                              className="input input-bordered w-full bg-white text-foreground"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="text-xs font-semibold text-muted-foreground ml-1">To date</label>
+                            <input
+                              type="date"
+                              value={tempResearch.end_date || ""}
+                              min={tempResearch.publication_date}
+                              onChange={(e) => setTempResearch({ ...tempResearch, end_date: e.target.value })}
                               className="input input-bordered w-full bg-white text-foreground"
                             />
                           </div>
@@ -5118,7 +5193,7 @@ export default function Profile() {
                               <div className="flex items-center gap-2 mt-1 flex-wrap">
                                 <span className="text-xs font-semibold px-2 py-1 rounded-full bg-secondary/15 text-secondary">{item.category}</span>
                                 {item.status && <span className="text-xs font-semibold px-2 py-1 rounded-full bg-primary/15 text-primary">{item.status}</span>}
-                                {item.publication_date && <span className="text-xs text-muted-foreground">{new Date(item.publication_date).toLocaleDateString()}</span>}
+                                {item.publication_date && <span className="text-xs text-muted-foreground">{new Date(item.publication_date).toLocaleDateString()}{item.end_date ? ` to ${new Date(item.end_date).toLocaleDateString()}` : ""}</span>}
                               </div>
                             </div>
                           </div>

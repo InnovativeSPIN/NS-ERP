@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { poll } from '@/utils/poll';
 import { Clock, RefreshCw } from "lucide-react";
 import { toast } from "@/components/ui/sonner";
 
@@ -33,8 +34,7 @@ export function FirstHourNotice({ classId, subjectId, periodSlotId }: { classId:
   useEffect(() => {
     setInfo(null);
     load();
-    const timer = setInterval(load, 30000);
-    return () => clearInterval(timer);
+    return poll(load, 60000);
   }, [load]);
 
   if (!info?.applies) return null;
@@ -256,8 +256,7 @@ export function FirstHourPanel() {
 
   useEffect(() => {
     load();
-    const timer = setInterval(load, 30000);
-    return () => clearInterval(timer);
+    return poll(load, 60000);
   }, [load]);
 
   const run = async (work: () => Promise<void>) => {

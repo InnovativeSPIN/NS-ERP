@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { poll } from '@/utils/poll';
 import { motion, AnimatePresence } from "framer-motion";
 import { Bell, X, CheckCircle2, XCircle, Clock, CalendarDays } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -157,8 +158,7 @@ export function LeaveNotificationBell() {
 
     useEffect(() => {
         fetchCount();
-        const interval = setInterval(fetchCount, 30 * 1000); // poll every 30s
-        return () => clearInterval(interval);
+        return poll(fetchCount, 60 * 1000);
     }, []);
 
     useEffect(() => {

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { poll } from '@/utils/poll';
 import { Bell, AlertCircle } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useAuth } from '@/contexts/AuthContext';
@@ -119,11 +120,7 @@ export function NotificationBell() {
   useEffect(() => {
     if (!user?.faculty_id) return;
     
-    const interval = setInterval(() => {
-      fetchNotifications();
-    }, 30000);
-
-    return () => clearInterval(interval);
+    return poll(fetchNotifications, 60000);
   }, [user?.faculty_id]);
 
   const handleMarkAsRead = async (notificationId: number) => {

@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { poll } from '@/utils/poll';
 import { useLocation } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { AUDIENCE_LABEL } from "@/utils/audience";
@@ -97,8 +98,7 @@ export function AnnouncementsList() {
         };
         fetch_();
         // new circulars show up in an open tab without a refresh
-        const timer = setInterval(fetch_, 15000);
-        return () => clearInterval(timer);
+        return poll(fetch_, 60000);
     }, []);
 
     const remove = async (id: number) => {
