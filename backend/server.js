@@ -199,6 +199,7 @@ const startServer = () => {
   }
 
   // Handle missing uploads safely with directory traversal guard
+  const MISSING_PHOTO = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#e5e7eb"/><circle cx="50" cy="38" r="18" fill="#9ca3af"/><path d="M14 100c0-22 16-36 36-36s36 14 36 36z" fill="#9ca3af"/></svg>';
   app.use('/uploads', (req, res, next) => {
     try {
       const decodedPath = decodeURIComponent(req.path);
@@ -211,8 +212,10 @@ const startServer = () => {
       }
 
       if (!fs.existsSync(resolvedPath)) {
-        // File doesn't exist, serve a default image
-        return res.sendFile(path.join(__dirname, 'public/uploads/faculty/avatar_7.jpg'));
+        // A missing photo gets a plain placeholder (never an error); any other missing file is a 404
+        if (!/\.(jpe?g|png|gif|webp)$/i.test(resolvedPath)) return res.status(404).end();
+        res.set('Cache-Control', 'private, max-age=300');
+        return res.type('image/svg+xml').send(MISSING_PHOTO);
       }
     } catch (error) {
       console.error('Error checking file path:', error);
@@ -447,6 +450,12 @@ const startServer = () => {
   const server = app.listen(PORT)
     .on('listening', () => {
       console.log(`Server running in ${process.env.NODE_ENV} mode on port ${PORT}`.yellow.bold);
+      // On the live server only warnings and errors are logged: the per-request debug lines are large and
+      // slow every request. Set DEBUG_LOGS=1 to bring them back.
+      if (process.env.NODE_ENV === 'production' && !process.env.DEBUG_LOGS) {
+        console.log = () => {};
+        console.debug = () => {};
+      }
     })
     .on('error', (err) => {
       if (err.code === 'EADDRINUSE') {
