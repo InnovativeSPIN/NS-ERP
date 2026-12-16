@@ -2,7 +2,7 @@
 // Every route works from the signed-in person's own active allocation, so nobody can reach another's plan.
 import asyncHandler from '../../middleware/async.js';
 import ErrorResponse from '../../utils/errorResponse.js';
-import { fn, col } from 'sequelize';
+import { fn, col, Op } from 'sequelize';
 import fs from 'fs';
 import path from 'path';
 import { models, sequelize } from '../../models/index.js';
@@ -172,24 +172,24 @@ export const getMyCoursePlan = asyncHandler(async (req, res) => {
 });
 
 // ---------------------------------------------------------------------------------------------
-// HOD: read-only view of the course plans of the classes in their own department.
+// HOD: read-only view of the course plans of the classes in their own department, and of
+// what their own staff teach in other departments (those are approved by the class's HOD).
 
-const departmentInclude = (departmentId) => [
-  include[0],
-  { ...include[1], where: { department_id: departmentId || 0 } },
-  { model: Faculty, as: 'faculty', attributes: ['faculty_id', 'Name'] },
-];
+const departmentInclude = [...include, { model: Faculty, as: 'faculty', required: true, attributes: ['faculty_id', 'Name'] }];
+const inDepartment = (departmentId) => ({
+  [Op.or]: [{ '$class.department_id$': departmentId || 0 }, { '$faculty.department_id$': departmentId || 0 }],
+});
 
 // @route GET /api/v1/department-admin/academics/faculty-course-plans
 export const listDepartmentCoursePlans = asyncHandler(async (req, res) => {
-  res.json({ success: true, data: await listPlans({}, departmentInclude(req.user.department_id)) });
+  res.json({ success: true, data: await listPlans(inDepartment(req.user.department_id), departmentInclude) });
 });
 
 // @route GET /api/v1/department-admin/academics/faculty-course-plans/:assignmentId
 export const getDepartmentCoursePlan = asyncHandler(async (req, res, next) => {
   const assignment = await FacultySubjectAssignment.findOne({
-    where: { id: Number(req.params.assignmentId) || 0, status: 'active' },
-    include: departmentInclude(req.user.department_id),
+    where: { id: Number(req.params.assignmentId) || 0, status: 'active', ...inDepartment(req.user.department_id) },
+    include: departmentInclude,
   });
   if (!assignment || await isClosedClass(assignment.class_id)) return next(new ErrorResponse('Course plan not found in your department', 404));
   res.json({ success: true, data: await buildPlan(assignment) });
@@ -304,7 +304,7 @@ export const saveDetails = asyncHandler(async (req, res) => {
 export const saveProgressSection = asyncHandler(async (req, res, next) => {
   const assignment = await ownAssignment(req);
   const { template, document } = await readyDocument(assignment);
-  const field = template.progress.find((f) => f.key === req.params.section);
+  const field = [...template.progress, ...(template.syllabus || [])].find((f) => f.key === req.params.section);
   if (!field) return next(new ErrorResponse('Unknown section', 404));
   const value = cleanField(field, req.body?.value);
   await document.update({ progress: { ...(document.progress || {}), [field.key]: value } });
@@ -346,14 +346,41 @@ async function renumber(assignment) {
   }
 }
 
-// A new or changed topic goes to the HOD for approval, as the existing course plan screens do.
-const forApproval = (assignment) => ({
-  approval_status: 'pending',
+// A new or changed topic is a draft (no approval status) until the staff member submits it to the HOD.
+const asDraft = () => ({
+  approval_status: null,
   approved_by: null,
   approved_date: null,
   approval_remarks: null,
-  batch_submission_date: new Date(),
-  upload_batch_id: `${assignment.faculty_id}_${assignment.subject_id}_${assignment.class_id}_${Date.now()}`,
+  batch_submission_date: new Date(), // when it last changed: a Principal's "verified" mark goes by this
+  upload_batch_id: null,
+});
+
+// @route POST /api/v1/faculty/academics/my-course-plans/:assignmentId/submit
+export const submitLessons = asyncHandler(async (req, res, next) => {
+  const assignment = await ownAssignment(req);
+  const where = { ...lessonWhere(assignment), approval_status: null };
+  const [count] = await CourseLessonPlan.update({
+    approval_status: 'pending',
+    upload_batch_id: `${assignment.faculty_id}_${assignment.subject_id}_${assignment.class_id}_${Date.now()}`,
+  }, { where });
+  if (!count) return next(new ErrorResponse('There is nothing new to submit. Add or change a topic first.', 400));
+
+  // the HOD of the class approves, whichever department the staff member is from
+  try {
+    const departmentId = assignment.class.department?.id;
+    const hods = departmentId ? await Faculty.findAll({ where: { role_id: 7, department_id: departmentId }, attributes: ['faculty_id'], raw: true }) : [];
+    const first = await CourseLessonPlan.findOne({ where: { ...lessonWhere(assignment), approval_status: 'pending' }, attributes: ['id'], order: [['sno', 'ASC']] });
+    for (const hod of hods) {
+      await models.CourseLessonPlanNotification.create({
+        course_lesson_plan_id: first?.id, faculty_id: assignment.faculty_id, subject_id: assignment.subject_id, class_id: assignment.class_id,
+        recipient_type: 'department-admin', recipient_id: hod.faculty_id, notification_type: 'approval_request', is_read: false,
+      });
+    }
+  } catch (error) {
+    console.warn('[submitLessons] HOD notification failed:', error.message);
+  }
+  res.json({ success: true, data: { submitted: count } });
 });
 
 // @route POST /api/v1/faculty/academics/my-course-plans/:assignmentId/lessons
@@ -367,7 +394,7 @@ export const addLesson = asyncHandler(async (req, res, next) => {
   const row = await CourseLessonPlan.create({
     ...values,
     ...lessonWhere(assignment),
-    ...forApproval(assignment),
+    ...asDraft(),
     academic_year: key.academicYear,
     semester: key.semester,
     sno: last + 1,
@@ -393,7 +420,7 @@ export const updateLesson = asyncHandler(async (req, res) => {
   const values = lessonValues(req.body || {});
   await row.update({
     ...values,
-    ...forApproval(assignment),
+    ...asDraft(),
     is_completed: row.periods_taken >= values.periods_required,
     updated_by: assignment.faculty_id,
   });
@@ -423,6 +450,7 @@ export const deleteLesson = asyncHandler(async (req, res, next) => {
 
 const partOf = (req) => {
   if (!Object.hasOwn(PARTS, req.params.part)) throw new ErrorResponse('Unknown template', 404);
+  // the project format has no syllabus form
   return req.params.part;
 };
 
@@ -431,6 +459,7 @@ export const downloadDocxTemplate = asyncHandler(async (req, res) => {
   const part = partOf(req);
   const assignment = await ownAssignment(req);
   const template = await templateOf(assignment);
+  if (part === 'syllabus' && !template.syllabus) throw new ErrorResponse('This course plan format has no syllabus form', 404);
   const info = await summary(assignment);
   const name = `${info.subjectCode} ${SUBJECT_TYPE_LABELS[assignment.subject.type]} - ${PARTS[part]}.docx`.replace(/[^\w .()-]+/g, '_');
   res.set({
@@ -490,7 +519,7 @@ async function replaceLessons(assignment, entries) {
   if (all.length > 127) throw new ErrorResponse(`A course plan can have at most 127 topics; this would make ${all.length}`, 400);
 
   const key = planKey(assignment);
-  const approval = forApproval(assignment);
+  const approval = asDraft();
   await sequelize.transaction(async (transaction) => {
     for (const row of free.filter((r) => !taught.has(r.id))) {
       if (models.CourseLessonPlanNotification) {
@@ -520,8 +549,9 @@ export const uploadDocx = asyncHandler(async (req, res) => {
   const part = partOf(req);
   const assignment = await ownAssignment(req);
   const template = await templateOf(assignment);
+  if (part === 'syllabus' && !template.syllabus) throw new ErrorResponse('This course plan format has no syllabus form', 404);
   const buffer = uploadedDocx(req);
-  const ready = part === 'plan' ? await readyDocument(assignment) : null;
+  const ready = part === 'details' ? null : await readyDocument(assignment);
   const { values, lessons, problems } = await readDocxTemplate(buffer, template, part);
   if (!Object.keys(values).length && !lessons.length && !problems.length) {
     throw new ErrorResponse('Nothing is filled in this file. Type your details inside the tables, save it and upload again.', 400);
@@ -540,7 +570,7 @@ export const uploadDocx = asyncHandler(async (req, res) => {
   const entries = lessons.map(lessonValues); // every row is checked before anything changes
   const topics = entries.length ? await replaceLessons(assignment, entries) : 0;
   const progress = { ...(ready.document.progress || {}) };
-  for (const field of template.progress) {
+  for (const field of part === 'syllabus' ? template.syllabus : template.progress) {
     if (values[field.key] !== undefined) progress[field.key] = cleanField(field, values[field.key]);
   }
   if (Object.keys(values).length) await ready.document.update({ progress });

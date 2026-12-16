@@ -30,8 +30,9 @@ export const blankCourseFile = async (templateKey) => {
   const children = [
     para('NADAR SARASWATHI COLLEGE OF ENGINEERING AND TECHNOLOGY', { bold: true, size: 26, alignment: AlignmentType.CENTER }),
     para(t.leafTitle, { bold: true, size: 24, alignment: AlignmentType.CENTER }),
-    para(`Format No. ${t.format}    Rev. No. ${t.revision}`, { alignment: AlignmentType.CENTER }),
+    para(`Format No. ${t.formats?.leaf.number || t.format}    Rev. No. ${t.formats?.leaf.revision || t.revision}`, { alignment: AlignmentType.CENTER }),
     para('Staff name: ____________________   Course / Subject code & name: ____________________   Class: ________   Academic year: ________'),
+    ...(t.syllabus ? [para('SYLLABUS', { bold: true, size: 22, alignment: AlignmentType.CENTER }), ...t.syllabus.flatMap(fieldBlock)] : []),
     ...t.details.flatMap(fieldBlock),
     ...(t.lessons ? [para(t.lessons.title, { bold: true, heading: HeadingLevel.HEADING_3 }), lessonTable(t.lessons)] : []),
     ...t.progress.flatMap(fieldBlock),

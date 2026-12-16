@@ -2,7 +2,7 @@ import ErrorResponse from '../../utils/errorResponse.js';
 import asyncHandler from '../../middleware/async.js';
 import { models } from '../../models/index.js';
 import { Op } from 'sequelize';
-import { createOnce } from '../../utils/createOnce.js';
+import { createOnce, blankDatesToNull } from '../../utils/createOnce.js';
 
 const { Faculty, FacultyExperience } = models;
 
@@ -107,7 +107,7 @@ export const updateExperience = asyncHandler(async (req, res, next) => {
         return next(new ErrorResponse('Not authorized to update this record', 401));
     }
 
-    experience = await experience.update(req.body);
+    experience = await experience.update(blankDatesToNull({ ...req.body }));
 
     res.status(200).json({
         success: true,

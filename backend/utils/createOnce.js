@@ -15,7 +15,14 @@ export const sameRecord = (row, data) =>
   Object.keys(data).every((key) => key === 'document_url' || norm(row[key]) === norm(data[key]));
 
 // ponytail: compares against one staff member's own rows; a unique index if that list ever gets large.
+// A date box left empty (To Date of a current job) arrives as '', which MySQL refuses.
+export const blankDatesToNull = (data) => {
+  for (const key of Object.keys(data)) if (/date/i.test(key) && data[key] === '') data[key] = null;
+  return data;
+};
+
 export const createOnce = async (Model, data) => {
+  blankDatesToNull(data);
   const rows = await Model.findAll({ where: { faculty_id: data.faculty_id } });
   const found = rows.find((row) => sameRecord(row, data));
   if (!found) return Model.create(data);

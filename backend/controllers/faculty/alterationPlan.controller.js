@@ -28,6 +28,17 @@ async function purgeOldConstraints() {
 }
 
 // Helper to notify dept admin and timetable incharge (informational only — no action buttons)
+async function teachesBetween(facultyId, departmentId, startDate, endDate) {
+  const names = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const days = new Set();
+  for (let d = new Date(startDate); d <= new Date(endDate) && days.size < 7; d.setDate(d.getDate() + 1)) days.add(names[d.getDay()]);
+  if (!days.size) return false;
+  return (await models.TimetableMasterSlots.count({
+    where: { faculty_id: facultyId, day: { [Op.in]: [...days] }, session_type: { [Op.notIn]: ['break', 'free'] } },
+    include: [{ model: TimetableMaster, as: 'master', required: true, attributes: [], where: { status: 'active', department_id: departmentId } }],
+  })) > 0;
+}
+
 async function notifyAdminAndIncharge(departmentId, senderId, senderName, title, message, leaveId = null, notifType = 'submitted') {
   try {
     if (!departmentId) {
@@ -398,6 +409,25 @@ export const acceptPeriodAlteration = asyncHandler(async (req, res, next) => {
     `${actorLabel} has confirmed to cover ${record.absent_faculty?.Name || 'a faculty'}'s ${periodInfo.period_label || 'period'} on ${dateStr}.`,
   );
 
+  // The HOD's bell on the website reads push notifications
+  try {
+    const hod = await Faculty.findOne({ where: { department_id: departmentId, role_id: 7, status: 'active' }, attributes: ['faculty_id'], raw: true });
+    if (hod) {
+      await models.PushNotification.create({
+        recipient_type: 'department-admin',
+        recipient_id: hod.faculty_id,
+        department_id: departmentId,
+        category: 'hour_alteration',
+        reference_id: record.id,
+        title: 'Hour Alteration Accepted',
+        message: `${substituteInfo?.Name || 'A staff member'} will take ${record.absent_faculty?.Name || 'a colleague'}'s ${periodInfo.period_label || 'period'}${periodInfo.class_name ? ` (${periodInfo.class_name})` : ''} on ${dateStr}. No action is needed.`,
+        action_url: '/admin/department-admin/attendance',
+      });
+    }
+  } catch (err) {
+    console.warn('HOD notification failed:', err.message);
+  }
+
   res.status(200).json({ success: true, message: 'Period accepted. Original faculty notified.' });
 });
 
@@ -515,8 +545,12 @@ export const submitLeaveWithPlan = asyncHandler(async (req, res, next) => {
     return next(new ErrorResponse('Please provide all required fields', 400));
   }
 
-  if (!plan_record_ids || !Array.isArray(plan_record_ids) || plan_record_ids.length === 0) {
+  if (!Array.isArray(plan_record_ids)) {
     return next(new ErrorResponse('No alteration plan records provided', 400));
+  }
+  // Leave needs substitutes only for hours the applicant actually teaches in those dates
+  if (plan_record_ids.length === 0 && await teachesBetween(facultyId, departmentId, startDate, endDate)) {
+    return next(new ErrorResponse('You have classes on these dates. Arrange a substitute for each class first.', 400));
   }
 
   // Map acronyms to DB Enums
@@ -583,7 +617,7 @@ export const submitLeaveWithPlan = asyncHandler(async (req, res, next) => {
       reason,
       applicantType: 'faculty',
       affected_periods,
-      substitute_faculty_id: planRecords[0].substitute_faculty_id, // primary substitute
+      substitute_faculty_id: planRecords[0]?.substitute_faculty_id ?? null, // primary substitute
       overall_status: 'substitute_approved', // already approved in planning phase
       substitute_approval_status: 'approved',
       admin_approval_status: 'pending', // Pending Department Admin Approval
@@ -609,7 +643,7 @@ export const submitLeaveWithPlan = asyncHandler(async (req, res, next) => {
   await notifyAdminAndIncharge(
     departmentId, facultyId, applicant.Name,
     `Leave Application Submitted — ${applicant.Name}`,
-    `${applicant.Name} has formally submitted a ${leaveType} leave from ${startStr} to ${endStr} (${totalDays} day${totalDays > 1 ? 's' : ''}). All ${planRecords.length} class period${planRecords.length > 1 ? 's' : ''} have confirmed substitutes.`,
+    `${applicant.Name} has formally submitted a ${leaveType} leave from ${startStr} to ${endStr} (${totalDays} day${totalDays > 1 ? 's' : ''}). ${planRecords.length ? `All ${planRecords.length} class period${planRecords.length > 1 ? 's' : ''} have confirmed substitutes.` : 'They have no classes on these dates.'}`,
     leave.id,
     'leave_submitted'
   );

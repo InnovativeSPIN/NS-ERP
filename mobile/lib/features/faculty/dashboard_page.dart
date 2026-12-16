@@ -59,7 +59,7 @@ class FacultyDashboardPage extends ConsumerWidget {
             ),
           ]),
           const SizedBox(height: 16),
-          SizedBox(height: 104, child: Row(children: [
+          SizedBox(height: 40 + MediaQuery.textScalerOf(context).scale(64), child: Row(children: [
             Expanded(child: StatTile(label: 'Classes today', value: classes.value == null ? '–' : '${classes.value!.slots.length}', icon: Icons.class_outlined, filled: true)),
             const SizedBox(width: 10),
             Expanded(child: StatTile(label: 'Mentees', value: mentees.value == null ? '–' : '${mentees.value!.length}', icon: Icons.groups_outlined)),

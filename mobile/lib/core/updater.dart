@@ -21,7 +21,7 @@ class Updater {
   static bool _checking = false;
 
   static Future<void> check(GlobalKey<NavigatorState> navKey) async {
-    if (_checking) return;
+    if (_checking || AppConfig.playStore) return;
     _checking = true;
     try {
       final res = await Dio(BaseOptions(

@@ -14,6 +14,7 @@ const FOLDER = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'pr
 const KINDS = {
   theory: { label: 'Theory', fileName: 'Theory Course File', blank: 'theory' },
   theory_lab: { label: 'Theory cum Lab', fileName: 'Theory cum Lab Course File', blank: 'theorylab' },
+  lab: { label: 'Lab', fileName: 'Lab Course File', blank: 'lab' },
   project: { label: 'Project', fileName: 'Project Course File', blank: 'project' },
 };
 const EXTENSIONS = ['.docx', '.doc', '.pdf'];

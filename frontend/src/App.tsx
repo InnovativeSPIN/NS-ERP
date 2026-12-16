@@ -47,7 +47,9 @@ import ForcePasswordChange from './components/common/ForcePasswordChange';
 import Login from './pages/auth/Login';
 import Landing from './pages/auth/Landing';
 const PrincipalHome = lazy(() => import('./pages/admin/executive/Home'));
-const SecretaryProfile = lazy(() => import('./pages/admin/secretary/SecretaryAccount'));
+const AccountProfile = lazy(() => import('./components/common/AccountProfile'));
+const AcademicLayout = lazy(() => import('./pages/admin/academic/components/layout/AdminLayout').then((m) => ({ default: m.AdminLayout })));
+const SecretaryProfile = lazy(() => import('./components/common/OwnProfile'));
 import ForgotPassword from './pages/auth/ForgotPassword';
 const ChangePassword = lazy(() => import('./pages/auth/ChangePassword'));
 import RequireRole from './components/common/RequireRole';
@@ -137,6 +139,7 @@ const AppRoutes = () => (
 
         {/* Super Admin Routes */}
         <Route path="/admin/superadmin" element={guard(SUPER, <SuperAdminDashboard />)} />
+        <Route path="/admin/superadmin/profile" element={guard(SUPER, <SuperAdminLayout><AccountProfile /></SuperAdminLayout>)} />
         <Route path="/admin/superadmin/admins" element={guard(SUPER, <SuperAdminAdmins />)} />
         <Route path="/admin/superadmin/timetable" element={guard(SUPER, <SuperAdminTimeTable />)} />
         <Route path="/admin/superadmin/students" element={guard(SUPER, <SuperAdminStudents />)} />
@@ -163,6 +166,7 @@ const AppRoutes = () => (
 
         {/* Academic Admin Routes */}
         <Route path="/admin/academic" element={guard(ACADEMIC, <AcademicAdminDashboard />)} />
+        <Route path="/admin/academic/profile" element={guard(ACADEMIC, <AcademicLayout><AccountProfile /></AcademicLayout>)} />
         <Route path="/admin/academic/students" element={guard(ACADEMIC, <AcademicStudents />)} />
         <Route path="/admin/academic/faculty" element={guard(ACADEMIC, <AcademicFaculty />)} />
         <Route path="/admin/academic/departments" element={guard(ACADEMIC, <AcademicDepartments />)} />

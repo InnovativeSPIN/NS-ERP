@@ -27,7 +27,7 @@ class FacultyMorePage extends ConsumerWidget {
         // The server does not give the Vice Principal the announcements list
         if (!user.isReadOnlyPrincipal) (Icons.campaign_outlined, 'Announcements', '/account/announcements', 0),
         if (user.isPrincipal) (Icons.event_outlined, 'Calendar', '/account/calendar', 0),
-        if (user.isPrincipal) (Icons.person_outline, 'My Profile', '/account/profile', 0),
+        (Icons.person_outline, 'My Profile', '/account/profile', 0),
         (Icons.lock_outline, 'Change Password', '/account/change-password', 0),
       ] else ...[
         (Icons.person_outline, 'My Profile', '/faculty/profile', 0),

@@ -134,7 +134,47 @@ function ProgressSection({ plan, field, reload }: { plan: CoursePlan; field: Fie
   );
 }
 
-type Tab = 'details' | 'plan' | 'view';
+function SyllabusForm({ plan, reload }: { plan: CoursePlan; reload: () => Promise<void> }) {
+  const fields = plan.template.syllabus || [];
+  const [data, setData] = useState<Record<string, any>>(plan.progress);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const save = async () => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      // one at a time: each section is merged into the same saved record
+      for (const field of fields) {
+        const empty = field.kind === 'list' || field.kind === 'table' ? [] : '';
+        await call(`/${plan.info.assignmentId}/progress/${field.key}`, 'PUT', { value: data[field.key] ?? empty });
+      }
+      await reload();
+      setMessage({ ok: true, text: 'Saved. It prints in View / Print, before the course plan.' });
+    } catch (e: any) {
+      setMessage({ ok: false, text: e.message });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      {fields.map((field) => (
+        <div key={field.key} className="bg-white rounded-xl shadow p-4 md:p-5">
+          <h3 className="font-semibold text-gray-900 text-sm mb-2">{field.label}</h3>
+          <FieldInput field={field} data={data} value={data[field.key]} onChange={(v) => { setData((d) => ({ ...d, [field.key]: v })); setMessage(null); }} />
+        </div>
+      ))}
+      <div className="sticky bottom-16 lg:bottom-0 bg-white border-t rounded-lg shadow p-3 flex flex-wrap items-center gap-3">
+        <button type="button" onClick={save} disabled={busy} className={primary}>{busy ? 'Saving...' : 'Save syllabus'}</button>
+        {message && <span role="status" className={`text-sm ${message.ok ? 'text-green-700' : 'text-red-600'}`}>{message.text}</span>}
+      </div>
+    </div>
+  );
+}
+
+type Tab = 'details' | 'syllabus' | 'plan' | 'view';
 
 function Subject({ id, onBack }: { id: number; onBack: () => void }) {
   const [plan, setPlan] = useState<CoursePlan | null>(null);
@@ -168,7 +208,8 @@ function Subject({ id, onBack }: { id: number; onBack: () => void }) {
   const { info, template } = plan;
   const tabs: { key: Tab; label: string }[] = [
     { key: 'details', label: '1. Course details' },
-    { key: 'plan', label: '2. Course plan' },
+    ...(template.syllabus ? [{ key: 'syllabus' as Tab, label: '2. Syllabus' }] : []),
+    { key: 'plan', label: `${template.syllabus ? 3 : 2}. Course plan` },
     { key: 'view', label: 'View / Print' },
   ];
 
@@ -204,6 +245,12 @@ function Subject({ id, onBack }: { id: number; onBack: () => void }) {
         <>
           <DocxUpload plan={plan} part="details" onUploaded={uploaded} />
           <DetailsForm key={version} plan={plan} reload={reload} />
+        </>
+      )}
+      {tab === 'syllabus' && (
+        <>
+          <DocxUpload plan={plan} part="syllabus" onUploaded={uploaded} />
+          <SyllabusForm key={version} plan={plan} reload={reload} />
         </>
       )}
       {tab === 'plan' && (

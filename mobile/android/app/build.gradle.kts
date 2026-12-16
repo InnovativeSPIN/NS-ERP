@@ -49,6 +49,11 @@ android {
         }
     }
 
+    // Google Play build (publish-apk.mjs --play): drop the permissions Play does not allow this app
+    if (System.getenv("NSERP_PLAY") == "true") {
+        sourceSets.getByName("release").manifest.srcFile("src/play/AndroidManifest.xml")
+    }
+
     buildTypes {
         debug {
             // plain-HTTP is allowed only in debug builds, for a backend on the local network

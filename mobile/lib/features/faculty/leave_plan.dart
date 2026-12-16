@@ -307,7 +307,8 @@ class _LeavePlanState extends State<LeavePlanPage> {
   Widget build(BuildContext context) {
     final records = [for (final p in _periods) recordFor(p, _records)];
     final open = records.where((r) => r?['leave_id'] == null).toList();
-    final ready = open.isNotEmpty && open.length == _periods.length && open.every((r) => r?['status'] == 'approved');
+    final noClasses = _searched && _periods.isEmpty;
+    final ready = noClasses || (open.isNotEmpty && open.length == _periods.length && open.every((r) => r?['status'] == 'approved'));
     int count(String? status) => open.where((r) => r?['status'] == status).length;
     return Scaffold(
       appBar: AppBar(title: const Text('Leave with substitutes'), actions: [
@@ -331,7 +332,7 @@ class _LeavePlanState extends State<LeavePlanPage> {
           if (_searched && _periods.isEmpty)
             const Padding(
               padding: EdgeInsets.all(24),
-              child: Text('No classes on these days. Use Apply on the Leave screen.', textAlign: TextAlign.center),
+              child: Text('You have no classes on these days, so no substitute is needed. Apply for the leave below.', textAlign: TextAlign.center),
             ),
           if (_periods.isNotEmpty) ...[
             Text('Confirmed ${count('approved')}  •  Waiting ${count('pending')}  •  Rejected ${count('rejected')}  •  Unassigned ${count(null)}',

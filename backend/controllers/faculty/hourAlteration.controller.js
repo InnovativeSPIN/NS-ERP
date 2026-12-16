@@ -184,6 +184,8 @@ export const listHourAlterations = asyncHandler(async (req, res, next) => {
   res.status(200).json({ success: true, count: rows.length, data: rows });
 });
 
+const staffName = async (id) => (await Faculty.findByPk(id, { attributes: ['Name'], raw: true }))?.Name || 'A staff member';
+
 // Puts the agreed substitute into the timetable for that one day
 const applyToTimetable = async (alt, createdBy, transaction) => {
   const change = {
@@ -256,9 +258,15 @@ export const respondToAlteration = asyncHandler(async (req, res, next) => {
         recipient_type: 'department-admin',
         recipient_id: hod.faculty_id,
         title: 'Hour Alteration Applied',
-        message: `Two staff agreed an hour change on ${when}. No action is needed.`,
+        message: `${await staffName(alt.substitute_faculty_id)} will take ${await staffName(alt.requesting_faculty_id)}'s hour on ${when}. No action is needed.`,
         action_url: '/admin/department-admin/attendance',
       });
+      // the app's notification list reads this table
+      await models.LeaveNotification.create({
+        recipientId: hod.faculty_id, recipientType: 'faculty', departmentId: alt.department_id, senderId: facultyId,
+        leaveId: null, type: 'submitted', title: 'Hour Alteration Accepted',
+        message: `${await staffName(alt.substitute_faculty_id)} will take ${await staffName(alt.requesting_faculty_id)}'s hour on ${when}. No action is needed.`,
+      }).catch((err) => console.warn('HOD app notification failed:', err.message));
     }
   }
 

@@ -12,6 +12,7 @@ const STATUS: Record<string, string> = {
   pending: 'bg-amber-100 text-amber-700',
   rejected: 'bg-red-100 text-red-700',
   revision_requested: 'bg-red-100 text-red-700',
+  draft: 'bg-gray-200 text-gray-700',
 };
 
 /** The course plan rows. Added one at a time as the course goes on. */
@@ -24,6 +25,10 @@ export function LessonPlan({ plan, reload }: { plan: CoursePlan; reload: () => P
   const [error, setError] = useState('');
 
   const base = `/${info.assignmentId}/lessons`;
+  const drafts = lessons.filter((row) => !row.approval_status).length;
+  const sendToHod = () => {
+    if (window.confirm(`Send ${drafts} ${drafts === 1 ? 'row' : 'rows'} to the HOD for approval?`)) run(() => call(`/${info.assignmentId}/submit`, 'POST'));
+  };
   const outcomes: { code?: string }[] = details.outcomes || [];
   const set = (key: keyof typeof EMPTY, value: string) => setForm((f) => ({ ...f, [key]: value }));
 
@@ -82,14 +87,14 @@ export function LessonPlan({ plan, reload }: { plan: CoursePlan; reload: () => P
   return (
     <div className="bg-white rounded-xl shadow p-4 md:p-5">
       <h3 className="font-bold text-gray-900 mb-1">{config.title}</h3>
-      <p className="text-sm text-gray-500 mb-4">Add topics as you go. Each new or changed topic is sent to the HOD for approval.</p>
+      <p className="text-sm text-gray-500 mb-4">Add {config.experiment ? 'experiments' : 'topics'} as you go. They stay as a draft until you press Submit to HOD.</p>
 
       {lessons.length > 0 && (
         <div className="overflow-x-auto mb-4">
           <table className="w-full text-sm">
             <thead className="bg-gray-50 border-b text-left text-gray-700">
               <tr>
-                {['S.No', 'Date', config.groupLabel, config.topicLabel, 'CO', ...(config.showBtl ? ['BTL'] : []), 'Delivery',
+                {['S.No', 'Date', ...(config.experiment ? [] : [config.groupLabel]), config.topicLabel, 'CO', ...(config.showBtl ? ['BTL'] : []), ...(config.experiment ? [] : ['Delivery']),
                   ...(config.showReference ? ['Reference'] : []), 'Periods', 'Total', 'Status', ''].map((h) => (
                   <th key={h} className="px-2 py-2 font-semibold">{h}</th>
                 ))}
@@ -100,17 +105,17 @@ export function LessonPlan({ plan, reload }: { plan: CoursePlan; reload: () => P
                 <tr key={row.id} className={editing === row.id ? 'bg-amber-50' : ''}>
                   <td className="px-2 py-2">{row.sno}</td>
                   <td className="px-2 py-2 whitespace-nowrap">{dateText(row.tentative_date)}</td>
-                  <td className="px-2 py-2">{row.unit_label}</td>
+                  {!config.experiment && <td className="px-2 py-2">{row.unit_label}</td>}
                   <td className="px-2 py-2 min-w-[12rem]">{row.topic}</td>
                   <td className="px-2 py-2">{row.co_number}</td>
                   {config.showBtl && <td className="px-2 py-2">{row.btl}</td>}
-                  <td className="px-2 py-2">{row.delivery_mode}</td>
+                  {!config.experiment && <td className="px-2 py-2">{row.delivery_mode}</td>}
                   {config.showReference && <td className="px-2 py-2">{row.reference_book}</td>}
                   <td className="px-2 py-2">{row.periods_required}</td>
                   <td className="px-2 py-2">{row.cumulative_periods}</td>
                   <td className="px-2 py-2">
-                    <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${STATUS[row.approval_status || 'pending']}`} title={row.approval_remarks || ''}>
-                      {row.is_completed ? 'taught' : (row.approval_status || 'pending').replace('_', ' ')}
+                    <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${STATUS[row.approval_status || 'draft']}`} title={row.approval_remarks || ''}>
+                      {row.is_completed ? 'taught' : (row.approval_status || 'draft').replace('_', ' ')}
                     </span>
                   </td>
                   <td className="px-2 py-2 whitespace-nowrap">
@@ -131,10 +136,10 @@ export function LessonPlan({ plan, reload }: { plan: CoursePlan; reload: () => P
       )}
 
       <form onSubmit={submit} className="border border-gray-200 rounded-lg p-3 bg-gray-50">
-        <p className="text-sm font-semibold text-gray-700 mb-2">{editing ? 'Edit topic' : 'Add a topic'}</p>
+        <p className="text-sm font-semibold text-gray-700 mb-2">{editing ? `Edit ${config.experiment ? 'experiment' : 'topic'}` : `Add ${config.experiment ? 'an experiment' : 'a topic'}`}</p>
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {label(`${config.groupLabel} number`, <input type="number" min={1} max={127} className={inputClass} value={form.unit_number} onChange={(e) => set('unit_number', e.target.value)} />)}
-          {label(config.groupLabel, <input className={inputClass} maxLength={50} value={form.unit_label} onChange={(e) => set('unit_label', e.target.value)} />)}
+          {!config.experiment && label(`${config.groupLabel} number`, <input type="number" min={1} max={127} className={inputClass} value={form.unit_number} onChange={(e) => set('unit_number', e.target.value)} />)}
+          {!config.experiment && label(config.groupLabel, <input className={inputClass} maxLength={50} value={form.unit_label} onChange={(e) => set('unit_label', e.target.value)} />)}
           {label('Tentative date', <input type="date" className={inputClass} value={form.tentative_date} onChange={(e) => set('tentative_date', e.target.value)} />)}
           {label(config.topicLabel, <textarea rows={2} required className={inputClass} value={form.topic} onChange={(e) => set('topic', e.target.value)} />, true)}
           {label('Course outcome', (
@@ -151,7 +156,7 @@ export function LessonPlan({ plan, reload }: { plan: CoursePlan; reload: () => P
               {[1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={`L${n}`}>L{n}</option>)}
             </select>
           ))}
-          {label('Delivery mode', (
+          {!config.experiment && label('Delivery mode', (
             <>
               <input className={inputClass} list="delivery-modes" title={config.deliveryHelp} value={form.delivery_mode} onChange={(e) => set('delivery_mode', e.target.value)} />
               <datalist id="delivery-modes">{config.deliveryOptions.map((d) => <option key={d} value={d} />)}</datalist>
@@ -164,7 +169,7 @@ export function LessonPlan({ plan, reload }: { plan: CoursePlan; reload: () => P
         {error && <p className="text-sm text-red-600 mt-2" role="alert">{error}</p>}
         <div className="flex gap-2 mt-3">
           <button type="submit" disabled={busy} className="px-4 py-2 bg-[#511414] hover:bg-[#511414] text-white text-sm font-semibold rounded-lg disabled:opacity-50">
-            {editing ? 'Save changes' : 'Add topic'}
+            {editing ? 'Save changes' : config.experiment ? 'Add experiment' : 'Add topic'}
           </button>
           {editing && (
             <button type="button" onClick={() => { setEditing(null); setForm({ ...EMPTY }); }} className="px-4 py-2 text-sm border rounded-lg text-gray-700">
@@ -173,6 +178,17 @@ export function LessonPlan({ plan, reload }: { plan: CoursePlan; reload: () => P
           )}
         </div>
       </form>
+
+      {lessons.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3 mt-4 pt-4 border-t">
+          <button type="button" disabled={busy || !drafts || editing !== null} onClick={sendToHod} className="px-5 py-2 bg-green-700 hover:bg-green-800 text-white text-sm font-semibold rounded-lg disabled:opacity-50">
+            Submit to HOD
+          </button>
+          <span className="text-sm text-gray-600">
+            {drafts ? `${drafts} not submitted yet. Submit when your course plan is complete.` : 'Everything here has been submitted.'}
+          </span>
+        </div>
+      )}
     </div>
   );
 }

@@ -104,7 +104,8 @@ let knownCirculars: { token: string | null; ids: Set<number> } | null = null;
 
 function getSeenIds(): Set<string> {
     try {
-        const raw = sessionStorage.getItem(SEEN_NOTIFS_KEY);
+        // localStorage: a new tab must not pop up what another tab already showed
+        const raw = localStorage.getItem(SEEN_NOTIFS_KEY);
         return new Set(raw ? JSON.parse(raw) : []);
     } catch {
         return new Set();
@@ -113,7 +114,7 @@ function getSeenIds(): Set<string> {
 
 function persistSeenIds(ids: Set<string>) {
     try {
-        sessionStorage.setItem(SEEN_NOTIFS_KEY, JSON.stringify([...ids]));
+        localStorage.setItem(SEEN_NOTIFS_KEY, JSON.stringify([...ids].slice(-500)));
     } catch { /* ignore */ }
 }
 
@@ -178,12 +179,18 @@ export function IntegratedNotificationBell({ darkNav = false, className }: Integ
             // Fetch role/user push notifications (pending attendance, corrections, alterations, approvals)
             if (token) {
                 try {
+                    // opened from a popup (see sw.js): that notification is read
+                    const tapped = window.location.hash.match(/^#read-push=(\d+)$/);
+                    if (tapped) {
+                        window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+                        await fetch(`/api/v1/notifications/push/${tapped[1]}/read`, { method: 'PATCH', headers }).catch(() => {});
+                    }
                     const pushRes = await fetch('/api/v1/notifications/push', { headers });
                     const pushJson = await pushRes.json().catch(() => ({ success: false }));
                     if (pushJson.success && Array.isArray(pushJson.data)) {
                         setPushItems(pushJson.data);
                         const seen = getSeenIds();
-                        const freshUnread = pushJson.data.filter((p: any) => !p.is_read && !seen.has(`push-${p.id}`));
+                        const freshUnread = pushJson.data.filter((p: any) => !p.is_read && !seen.has(`push-${p.id}`) && !getClearedIds().has(`push-${p.id}`));
                         if (freshUnread.length > 0 && typeof Notification !== 'undefined' && Notification.permission === 'granted' && 'serviceWorker' in navigator) {
                             const reg = await navigator.serviceWorker.ready.catch(() => null);
                             // A subscribed browser already gets these from the server

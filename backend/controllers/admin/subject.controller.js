@@ -41,6 +41,7 @@ export const getSubjects = asyncHandler(async (req, res, next) => {
     if (status) where.status = status;
     if (is_elective !== undefined) where.is_elective = is_elective === 'true';
     if (academic_year) where.academic_year = academic_year;
+    if (['UG', 'PG'].includes(req.query.programme)) where.programme = req.query.programme;
     const timing = subjectPeriod(period); // subjects of promoted (closed) classes are hidden unless asked for
     if (timing) where[Op.and] = [timing];
     const term = String(search || '').trim();
@@ -62,6 +63,7 @@ export const getSubjects = asyncHandler(async (req, res, next) => {
         code: subject.subject_code,
         name: subject.subject_name,
         short_name: subject.short_name,
+        programme: subject.programme,
         description: subject.description,
         department_id: subject.department_id,
         department: subject.department,

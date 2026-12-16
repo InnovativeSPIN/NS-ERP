@@ -74,12 +74,12 @@ class AppUser {
         'mustChangePassword': mustChangePassword,
       };
 
-  AppUser copyWith({String? avatar, bool? mustChangePassword}) => AppUser(
+  AppUser copyWith({String? avatar, bool clearAvatar = false, bool? mustChangePassword}) => AppUser(
         id: id,
         name: name,
         email: email,
         role: role,
-        avatar: avatar ?? this.avatar,
+        avatar: clearAvatar ? null : avatar ?? this.avatar,
         rollNo: rollNo,
         department: department,
         year: year,
@@ -146,14 +146,21 @@ class SessionNotifier extends Notifier<SessionState> {
 
   /// After a password change the server issues a replacement token.
   Future<void> passwordChanged(String newToken) async {
-    await TokenStore.setToken(newToken);
-    final u = state.user;
-    if (u != null) state = SessionState(user: u.copyWith(mustChangePassword: false), restoring: false);
+    final u = state.user?.copyWith(mustChangePassword: false);
+    if (u == null) return TokenStore.setToken(newToken);
+    // saved with the token: otherwise the next launch asks for a new password again
+    await TokenStore.save(newToken, jsonEncode(u.toJson()));
+    state = SessionState(user: u, restoring: false);
   }
 
   void updateAvatar(String? avatar) {
     final u = state.user;
-    if (u != null) state = SessionState(user: u.copyWith(avatar: avatar), restoring: false);
+    if (u == null) return;
+    final next = u.copyWith(avatar: avatar, clearAvatar: avatar == null || avatar.isEmpty);
+    state = SessionState(user: next, restoring: false);
+    TokenStore.token().then((t) {
+      if (t != null) TokenStore.save(t, jsonEncode(next.toJson()));
+    });
   }
 }
 

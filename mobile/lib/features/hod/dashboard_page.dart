@@ -59,7 +59,7 @@ class HodDashboardPage extends ConsumerWidget {
           ]),
           const SizedBox(height: 16),
           SizedBox(
-            height: 104,
+            height: 40 + MediaQuery.textScalerOf(context).scale(64),
             child: Row(children: [
               Expanded(child: StatTile(label: 'Students', value: count(students), icon: Icons.school_outlined, filled: true)),
               const SizedBox(width: 10),

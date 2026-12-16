@@ -47,6 +47,7 @@ export function AcademicAdminSidebar({
     { label: 'Circulars', path: '/admin/academic/announcements', icon: <Bell className="w-5 h-5" /> },
     { label: 'Reports', path: '/admin/academic/reports', icon: <FileText className="w-5 h-5" /> },
     { label: 'Past Records', path: '/admin/academic/past-records', icon: <FileText className="w-5 h-5" /> },
+    { label: 'Profile', path: '/admin/academic/profile', icon: <Users className="w-5 h-5" /> },
   ];
 
   const handleLogout = () => {

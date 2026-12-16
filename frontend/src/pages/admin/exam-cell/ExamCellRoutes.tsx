@@ -6,6 +6,7 @@ import ReviewMarks from './ReviewMarks';
 import PublishedResults from './PublishedResults';
 import ExamCellNotifications from './Notifications';
 import PastRecords from '@/components/common/PastRecords';
+import AccountProfile from '@/components/common/AccountProfile';
 
 export default function ExamCellRoutes() {
   return (
@@ -17,6 +18,7 @@ export default function ExamCellRoutes() {
         <Route path="/results" element={<PublishedResults />} />
         <Route path="/past-records" element={<PastRecords />} />
         <Route path="/notifications" element={<ExamCellNotifications />} />
+        <Route path="/profile" element={<AccountProfile />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </AdminLayout>

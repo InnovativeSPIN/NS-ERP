@@ -59,6 +59,7 @@ export default function SuperAdminSubjectManagement() {
     status: '',
     semester: '',
     academic_year: '',
+    programme: '',
     period: 'current',
     search: ''
   });
@@ -155,6 +156,7 @@ export default function SuperAdminSubjectManagement() {
       if (filters.semester) params.append('semester', filters.semester);
       params.append('period', filters.period);
       if (filters.academic_year) params.append('academic_year', filters.academic_year);
+      if (filters.programme) params.append('programme', filters.programme);
       if (filters.search.trim()) params.append('search', filters.search.trim());
 
       const response = await fetch(`/api/v1/admin/subjects?${params}`);
@@ -544,7 +546,19 @@ export default function SuperAdminSubjectManagement() {
                 placeholder="Search by subject code, name or lab name"
               />
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">UG / PG</label>
+                <Select value={filters.programme || 'all'} onValueChange={(value) => setFilters({ ...filters, programme: value === 'all' ? '' : value })}>
+                  <SelectTrigger><SelectValue placeholder="UG and PG" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">UG and PG</SelectItem>
+                    <SelectItem value="UG">UG</SelectItem>
+                    <SelectItem value="PG">PG</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">Department</label>
                 <Select value={filters.department_id} onValueChange={(value) => setFilters({ ...filters, department_id: value === 'all' ? '' : value })}>

@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/api.dart';
+import '../../core/session.dart';
 import '../../core/form_page.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -78,8 +79,9 @@ class FacultyProfilePage extends ConsumerWidget {
       final picked = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1000, imageQuality: 85);
       if (picked == null) return;
       try {
-        await Api.instance.postForm('/auth/avatar',
+        final res = await Api.instance.postForm('/auth/avatar',
             FormData.fromMap({'file': await MultipartFile.fromFile(picked.path, filename: picked.name)}));
+        if (res is Map && res['data'] != null) ref.read(sessionProvider.notifier).updateAvatar('${res['data']}');
         ref.invalidate(facultyProfileProvider);
       } on ApiException catch (e) {
         if (context.mounted) showSnack(context, e.message, error: true);
@@ -89,6 +91,7 @@ class FacultyProfilePage extends ConsumerWidget {
     Future<void> removePhoto() async {
       try {
         await Api.instance.delete('/auth/avatar');
+        ref.read(sessionProvider.notifier).updateAvatar(null);
         ref.invalidate(facultyProfileProvider);
         if (context.mounted) showSnack(context, 'Photo removed');
       } on ApiException catch (e) {

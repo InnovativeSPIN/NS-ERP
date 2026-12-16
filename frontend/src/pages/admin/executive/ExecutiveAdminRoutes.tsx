@@ -1,6 +1,6 @@
 import { Routes, Route, Navigate } from 'react-router-dom';
 import ExecutiveProtectedRoute from './components/common/ProtectedRoute';
-import Profile from './Profile';
+import Profile from '@/components/common/OwnProfile';
 import PrincipalHome from './Home';
 import PrincipalAttendance from '@/pages/admin/principal/Attendance';
 import { NominalRoll, StudentProfiles } from '@/pages/admin/principal/Students';

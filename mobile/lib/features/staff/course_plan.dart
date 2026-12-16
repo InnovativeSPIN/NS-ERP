@@ -257,6 +257,26 @@ class _PlanState extends State<_PlanPage> {
     if (saved) await _load();
   }
 
+  Future<void> _submit(int drafts) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(title: const Text('Submit to HOD?'), content: Text('$drafts row(s) will be sent to the HOD for approval.'), actions: [
+        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+        TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Submit')),
+      ]),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await Api.instance.post('${widget.path}/submit');
+      if (mounted) showSnack(context, 'Sent to the HOD for approval');
+      await _load();
+    } on ApiException catch (e) {
+      if (mounted) showSnack(context, e.message, error: true);
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
   Future<void> _delete(Json row) async {
     final ok = await showDialog<bool>(
       context: context,
@@ -305,9 +325,11 @@ class _PlanState extends State<_PlanPage> {
     final progress = Map<String, dynamic>.from(p['progress'] as Map? ?? {});
     final complete = p['complete'] == true;
     final lessons = _rows(p['lessons']);
+    final drafts = lessons.where((l) => l['approval_status'] == null).length;
+    final syllabus = _rows(template['syllabus']);
     const locked = EmptyState(icon: Icons.lock_outline, title: 'Fill in the course details first');
     return DefaultTabController(
-      length: 4,
+      length: syllabus.isEmpty ? 4 : 5,
       child: Scaffold(
         appBar: AppBar(
           title: Text('${info['subjectCode']}  ${info['className']}'),
@@ -320,11 +342,12 @@ class _PlanState extends State<_PlanPage> {
                 onPressed: _busy ? null : _verify,
               ),
           ],
-          bottom: const TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: [
-            Tab(text: 'Details'),
-            Tab(text: 'Lessons'),
-            Tab(text: 'Course plan'),
-            Tab(text: 'Students'),
+          bottom: TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: [
+            const Tab(text: 'Details'),
+            if (syllabus.isNotEmpty) const Tab(text: 'Syllabus'),
+            const Tab(text: 'Lessons'),
+            const Tab(text: 'Course plan'),
+            const Tab(text: 'Students'),
           ]),
         ),
         body: TabBarView(children: [
@@ -347,6 +370,18 @@ class _PlanState extends State<_PlanPage> {
                 child: FilledButton(onPressed: _changed && !_busy ? _saveDetails : null, child: const Text('Save details')),
               ),
           ]),
+          if (syllabus.isNotEmpty)
+            ListView(padding: const EdgeInsets.all(12), children: [
+              for (final f in syllabus)
+                _fieldTile(f, progress[f['key']], (v) async {
+                  try {
+                    await Api.instance.put('${widget.path}/progress/${f['key']}', data: {'value': v});
+                    await _load();
+                  } on ApiException catch (e) {
+                    if (context.mounted) showSnack(context, e.message, error: true);
+                  }
+                }),
+            ]),
           !complete && !widget.readOnly
               ? locked
               : Scaffold(
@@ -356,11 +391,20 @@ class _PlanState extends State<_PlanPage> {
                   body: lessons.isEmpty
                       ? const EmptyState(icon: Icons.list_alt, title: 'No topics yet')
                       : ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
+                          if (!widget.readOnly)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: FilledButton.icon(
+                                icon: const Icon(Icons.send),
+                                label: Text(drafts == 0 ? 'Submitted to HOD' : 'Submit to HOD ($drafts not sent)'),
+                                onPressed: drafts == 0 || _busy ? null : () => _submit(drafts),
+                              ),
+                            ),
                           for (final l in lessons)
                             Card(
                               child: ListTile(
                                 title: Text('${l['sno']}. ${l['topic']}'),
-                                subtitle: Text('${'${l['unit_label'] ?? ''}'.isEmpty ? '' : '${l['unit_label']}  •  '}${l['periods_taken'] ?? 0}/${l['periods_required']} periods  •  ${l['approval_status']}'
+                                subtitle: Text('${'${l['unit_label'] ?? ''}'.isEmpty ? '' : '${l['unit_label']}  •  '}${l['periods_taken'] ?? 0}/${l['periods_required']} periods  •  ${l['approval_status'] ?? 'draft'}'
                                     '${l['approval_remarks'] != null ? '\n${l['approval_remarks']}' : ''}'),
                                 onTap: widget.readOnly ? null : () => _lesson(l),
                                 trailing: widget.readOnly

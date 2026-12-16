@@ -87,6 +87,7 @@ const navItemsByRole: Record<string, NavItem[]> = {
     { label: 'Past Records', path: '/admin/exam-cell/past-records', icon: <FileText className="h-5 w-5" /> },
     { label: 'Results', path: '/admin/exam-cell/results', icon: <GraduationCap className="h-5 w-5" /> },
     { label: 'Notifications', path: '/admin/exam-cell/notifications', icon: <Bell className="h-5 w-5" /> },
+    { label: 'Profile', path: '/admin/exam-cell/profile', icon: <User className="h-5 w-5" /> },
     { label: 'Security', path: '/admin/change-password', icon: <ShieldCheck className="h-5 w-5" /> },
   ],
   faculty: [

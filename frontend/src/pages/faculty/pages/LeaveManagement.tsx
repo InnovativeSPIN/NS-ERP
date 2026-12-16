@@ -159,6 +159,7 @@ export default function FacultyLeaveManagement() {
     endDate: "" 
   });
   const [fetchingPeriods, setFetchingPeriods] = useState(false);
+  const [noClasses, setNoClasses] = useState(false);
   const [periods, setPeriods] = useState<Period[]>([]);
   const [availableSubjects, setAvailableSubjects] = useState<AvailableSubject[]>([]);
   // facultyMap: { [periodKey]: SubstituteFaculty[] }
@@ -261,6 +262,7 @@ export default function FacultyLeaveManagement() {
       return;
     }
     setFetchingPeriods(true);
+    setNoClasses(false);
     setPeriods([]); setPlanRecords([]); setFacultyMap({});
     setSelSubstitute({}); setSelSubject({}); setCustomSubject({});
 
@@ -271,7 +273,12 @@ export default function FacultyLeaveManagement() {
       );
 
       if (!r.success || !r.data?.periods?.length) {
-        if (showToasts) toast.info("No classes found for the selected dates");
+        if (r.success) {
+          // nothing to hand over: go straight to applying for the leave
+          setNoClasses(true);
+          setActiveTab("apply");
+          if (showToasts) toast.info("You have no classes on these dates. You can apply for leave now.");
+        } else if (showToasts) toast.error(r.error || "Failed to fetch periods");
         setFetchingPeriods(false);
         return;
       }
@@ -501,7 +508,7 @@ export default function FacultyLeaveManagement() {
     if (r.success) {
       toast.success("Leave application submitted!");
       setLeaveForm({ leaveType: "", reason: "" });
-      setPeriods([]); setPlanRecords([]);
+      setPeriods([]); setPlanRecords([]); setNoClasses(false);
       setPlanDates({ startDate: "", endDate: "" });
       setActiveTab("applications");
       fetchMyLeaves();
@@ -539,7 +546,7 @@ export default function FacultyLeaveManagement() {
   const unassignedCount = periods.filter(p => !getRec(p)).length;
   
   const activePeriods = periods.length - submittedCount;
-  const allConfirmed = activePeriods > 0 && confirmedCount === activePeriods;
+  const allConfirmed = noClasses || (activePeriods > 0 && confirmedCount === activePeriods);
   const fullySubmitted = periods.length > 0 && submittedCount === periods.length;
 
   const totalDays = (() => {
@@ -635,6 +642,7 @@ export default function FacultyLeaveManagement() {
                   <Input type="date" value={planDates.startDate}
                     onChange={e => { 
                       setPlanDates(d => ({ ...d, startDate: e.target.value })); 
+                      setNoClasses(false);
                       setPeriods([]); setPlanRecords([]); 
                     }} />
                 </div>
@@ -643,6 +651,7 @@ export default function FacultyLeaveManagement() {
                   <Input type="date" value={planDates.endDate}
                     onChange={e => { 
                       setPlanDates(d => ({ ...d, endDate: e.target.value })); 
+                      setNoClasses(false);
                       setPeriods([]); setPlanRecords([]); 
                     }} />
                 </div>
@@ -770,6 +779,7 @@ export default function FacultyLeaveManagement() {
               {/* Confirmed plan summary */}
               <div className="bg-muted/30 border border-border rounded-lg p-4">
                 <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-3">Confirmed Coverage Plan</p>
+                {noClasses && <p className="text-sm text-muted-foreground">You have no classes on these dates, so no substitute is needed.</p>}
                 <div className="space-y-2">
                   {periods.map((p, i) => {
                     const rec = getRecordForPeriod(p);

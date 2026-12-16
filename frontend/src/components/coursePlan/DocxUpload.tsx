@@ -8,6 +8,11 @@ const TEXT = {
     help: 'Download the Word template, type your details in it, then upload it here. No need to type them again below.',
     file: 'course details',
   },
+  syllabus: {
+    title: 'Fill the syllabus from a Word file',
+    help: 'Download the Word template, type or paste the syllabus in it, then upload it here. You can also type it in the boxes below.',
+    file: 'syllabus',
+  },
   plan: {
     title: 'Fill the course plan from a Word file',
     help: 'Download the Word template, type one topic per row, then upload it here.',
@@ -40,7 +45,7 @@ export function DocxUpload({ plan, part, onUploaded }: { plan: CoursePlan; part:
     await onUploaded();
     setMessage({
       ok: true,
-      text: part === 'details'
+      text: part !== 'plan'
         ? 'Uploaded and saved.'
         : `Uploaded: ${result.topics} topic(s)${result.sections ? ` and ${result.sections} other section(s)` : ''} saved.`,
     });

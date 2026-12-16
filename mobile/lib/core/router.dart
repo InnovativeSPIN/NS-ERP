@@ -17,6 +17,7 @@ import '../features/faculty/mark_attendance_page.dart';
 import '../features/faculty/mentees_page.dart';
 import '../features/faculty/more_page.dart';
 import '../features/faculty/notifications_page.dart';
+import '../features/account_profile.dart';
 import '../features/faculty/profile_page.dart';
 import '../features/faculty/timetable_page.dart';
 import '../features/hod/approvals_page.dart';
@@ -104,6 +105,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/', builder: (_, __) => const _Splash()),
       GoRoute(path: '/login', builder: (_, __) => const LoginPage()),
       GoRoute(path: '/exam', builder: (_, __) => const ExamCellHome()),
+      GoRoute(path: '/exam/profile', builder: (_, __) => const AccountProfilePage()),
       GoRoute(path: '/exam/change-password', builder: (_, __) => const ChangePasswordPage()),
       GoRoute(
           path: '/no-screens',
@@ -225,7 +227,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/staff/academics', builder: (_, __) => const AcademicsPage()),
       GoRoute(path: '/staff/course-plans', builder: (_, __) => const CoursePlansPage()),
       GoRoute(path: '/staff/department-course-plans', builder: (_, __) => const CoursePlansPage(department: true)),
-      GoRoute(path: '/account/profile', builder: (_, __) => const FacultyProfilePage()),
+      GoRoute(path: '/account/profile', builder: (_, __) => const AccountProfilePage()),
       GoRoute(path: '/staff/timetable-editor', builder: (_, __) => const TimetableMastersPage()),
       GoRoute(path: '/account/announcements', builder: (_, __) => const AnnouncementsPage()),
       GoRoute(path: '/account/calendar', builder: (_, __) => const CalendarPage()),

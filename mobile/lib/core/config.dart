@@ -5,6 +5,9 @@ class AppConfig {
   static const apiBase =
       String.fromEnvironment('API_BASE', defaultValue: 'http://10.0.2.2:3030/api/v1');
 
+  /// Set for the Google Play build: Play forbids an app updating itself.
+  static const playStore = bool.fromEnvironment('PLAY_STORE');
+
   /// Where the website is. The backend serves it unless WEB_BASE says otherwise.
   static const _web = String.fromEnvironment('WEB_BASE');
   static String get webBase => _web.isEmpty ? fileOrigin : _web;

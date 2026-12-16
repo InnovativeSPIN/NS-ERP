@@ -111,6 +111,10 @@ export function AppSidebar({
       {/* Logo Section */}
       <div className="h-24 flex-shrink-0 overflow-hidden p-4 border-b border-sidebar-border flex items-center justify-between">
         <div className="flex items-center gap-3">
+          {/* User Photo: stays when the menu is collapsed */}
+          <div className={cn("flex-shrink-0", effectiveCollapsed && "ml-1")}>
+            <ProfilePhotoButton />
+          </div>
           <AnimatePresence>
             {!effectiveCollapsed && (
               <motion.div
@@ -119,10 +123,8 @@ export function AppSidebar({
                 exit={{ opacity: 0, width: 0 }}
                 className="overflow-hidden flex items-center"
               >
-                {/* User Photo */}
-                <ProfilePhotoButton />
                 {/* Name and Role */}
-                <div className="flex flex-col ml-3">
+                <div className="flex flex-col">
                   <span className="font-serif font-bold text-white text-lg whitespace-nowrap">
                     {user?.name || 'Head of Department'}
                   </span>

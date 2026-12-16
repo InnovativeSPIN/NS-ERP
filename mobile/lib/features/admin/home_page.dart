@@ -21,15 +21,16 @@ Widget _header(AppUser user, String title) => Row(children: [
       ),
     ]);
 
-Widget _tiles(List<(String, String, IconData)> items) => SizedBox(
-      height: 104,
+Widget _tiles(List<(String, String, IconData)> items) => Builder(
+    builder: (context) => SizedBox(
+      height: 40 + MediaQuery.textScalerOf(context).scale(64),
       child: Row(children: [
         for (var i = 0; i < items.length; i++) ...[
           if (i > 0) const SizedBox(width: 10),
           Expanded(child: StatTile(label: items[i].$1, value: items[i].$2, icon: items[i].$3, filled: i == 0)),
         ],
       ]),
-    );
+    ));
 
 /// Per-department totals from the class rows. The server files an M.E. class under its B.E.
 /// department, but here an M.E. department (one with a parent) counts on its own.

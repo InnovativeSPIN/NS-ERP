@@ -29,7 +29,7 @@ import {
   downloadDocxTemplate,
   uploadDocx,
   saveProgressSection,
-  addLesson,
+  addLesson, submitLessons,
   updateLesson,
   deleteLesson
 } from '../../controllers/faculty/coursePlan.controller.js';
@@ -54,6 +54,7 @@ router.put('/my-course-plans/:assignmentId/details', saveDetails);
 router.get('/my-course-plans/:assignmentId/template/:part', downloadDocxTemplate);
 router.post('/my-course-plans/:assignmentId/upload/:part', uploadDocx);
 router.put('/my-course-plans/:assignmentId/progress/:section', saveProgressSection);
+router.post('/my-course-plans/:assignmentId/submit', submitLessons);
 router.post('/my-course-plans/:assignmentId/lessons', addLesson);
 router.put('/my-course-plans/:assignmentId/lessons/:lessonId', updateLesson);
 router.delete('/my-course-plans/:assignmentId/lessons/:lessonId', deleteLesson);

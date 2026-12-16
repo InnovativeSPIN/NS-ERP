@@ -45,7 +45,8 @@ class SuperDashboard extends ConsumerWidget {
 
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           SizedBox(
-            height: 104,
+            // grows with the phone's font size, or the numbers overflow their tiles
+            height: 40 + MediaQuery.textScalerOf(context).scale(64),
             child: Row(children: [
               Expanded(child: StatTile(label: 'Students', value: '${stats['totalStudents'] ?? 0}', icon: Icons.groups_outlined, filled: true)),
               const SizedBox(width: 8),
@@ -59,8 +60,12 @@ class SuperDashboard extends ConsumerWidget {
             title: 'Students by department',
             child: departments.isEmpty
                 ? const Text('No data yet', style: TextStyle(color: AppColors.muted))
-                : SizedBox(
+                : LayoutBuilder(builder: (_, box) => SingleChildScrollView(
+                    // every department needs room for its name; scroll when they do not all fit
+                    scrollDirection: Axis.horizontal,
+                    child: SizedBox(
                     height: 190,
+                    width: box.maxWidth > 34 + departments.length * 46.0 ? box.maxWidth : 34 + departments.length * 46.0,
                     child: BarChart(BarChartData(
                       gridData: const FlGridData(drawVerticalLine: false),
                       borderData: FlBorderData(show: false),
@@ -90,7 +95,7 @@ class SuperDashboard extends ConsumerWidget {
                           ]),
                       ],
                     )),
-                  ),
+                  ))),
           ),
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(

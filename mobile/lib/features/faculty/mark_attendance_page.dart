@@ -233,7 +233,7 @@ class _State extends ConsumerState<MarkAttendancePage> {
                 ),
               if (_correcting) const Text('Change the students below, then send it to your HOD.', style: TextStyle(color: AppColors.muted)),
               if (_locked) const SizedBox(height: 8),
-              SizedBox(height: 104, child: Row(children: [
+              SizedBox(height: 40 + MediaQuery.textScalerOf(context).scale(64), child: Row(children: [
                 Expanded(child: StatTile(label: 'Present', value: '${_count('present')}', icon: Icons.check_circle_outline)),
                 const SizedBox(width: 8),
                 Expanded(child: StatTile(label: 'Absent', value: '${_count('absent')}', icon: Icons.cancel_outlined)),

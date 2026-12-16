@@ -61,6 +61,7 @@ export function AppSidebar({
     { label: 'Circulars', path: '/admin/superadmin/announcements', icon: <Bell className="w-5 h-5" /> },
     { label: 'Reports', path: '/admin/superadmin/reports', icon: <FileText className="w-5 h-5" /> },
     { label: 'Backup', path: '/admin/superadmin/backup', icon: <Database className="w-5 h-5" /> },
+    { label: 'Profile', path: '/admin/superadmin/profile', icon: <Users className="w-5 h-5" /> },
   ];
 
   const handleLogout = () => {

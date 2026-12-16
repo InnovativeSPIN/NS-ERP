@@ -1,4 +1,4 @@
-// Runs every minute: reminds staff every 10 minutes until their hour is marked, and tells HODs what needs them.
+// Runs every minute: reminds staff every 10 minutes until their hour is marked or they have read the reminder, and tells HODs what needs them.
 // An hour that passes its cut-off without attendance is kept as pending (nobody is marked absent), and the
 // HOD and class in-charge are warned until it is entered. No reminders are sent on holidays.
 import { Op } from 'sequelize';
@@ -130,13 +130,15 @@ export async function watchAttendance(now = new Date()) {
     FirstHourPermission.findAll({ where: { attendance_date: date }, raw: true }),
     models.Faculty.findAll({ where: { role_id: 7, status: 'active' }, attributes: ['faculty_id', 'department_id'], raw: true }),
     models.PushNotification.findAll({
-      where: { createdAt: { [Op.gte]: new Date(`${date}T00:00:00`) } }, attributes: ['recipient_type', 'recipient_id', 'title', 'createdAt'],
+      where: { createdAt: { [Op.gte]: new Date(`${date}T00:00:00`) } }, attributes: ['recipient_type', 'recipient_id', 'title', 'createdAt', 'is_read'],
       order: [['createdAt', 'ASC']], raw: true,
     }),
   ]);
   const done = new Set(saved.map((r) => `${r.studentId}|${r.periodSlotId}`));
   // when each message was last sent today
   const told = new Map(sent.map((n) => [`${n.recipient_type}|${n.recipient_id}|${n.title}`, new Date(n.createdAt).getTime()]));
+  // messages whose latest copy the person has already read: those are not repeated
+  const seen = new Map(sent.map((n) => [`${n.recipient_type}|${n.recipient_id}|${n.title}`, Boolean(n.is_read)]));
   const hodOf = new Map(hods.map((h) => [h.department_id, h.faculty_id]));
 
   // once a day, or again after `every` milliseconds when given
@@ -175,6 +177,7 @@ export async function watchAttendance(now = new Date()) {
       const remind = async (title, message, every = REPEAT_MS) => {
         const titles = [`Mark attendance: ${label}`, `Last ${WARN_MINUTES} minutes: ${label}`, `Deadline passed: ${label}`];
         const key = `${staff.recipient_type}|${staff.recipient_id}|${title}`;
+        if (seen.get(key)) return false;
         const due = !told.has(key) || (every && now.getTime() - told.get(key) >= every);
         if (due) await models.PushNotification.update({ is_read: true }, { where: { ...staff, title: titles, is_read: false } });
         return notify(staff, h.facultyDepartmentId, title, message, '/faculty/attendance', 'pending_attendance', every);

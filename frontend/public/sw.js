@@ -20,6 +20,11 @@ self.addEventListener('push', (event) => {
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const url = event.notification.data?.url || '/';
-  const targetUrl = new URL(url, self.location.origin).origin === self.location.origin ? url : '/';
+  const target = new URL(url, self.location.origin);
+  if (target.origin !== self.location.origin) target.href = self.location.origin;
+  // the page marks it as read, so a reminder that was opened is not sent again
+  const id = /^push-(\d+)$/.exec(event.notification.tag || '')?.[1];
+  if (id) target.hash = `read-push=${id}`;
+  const targetUrl = target.href;
   event.waitUntil(self.clients.openWindow(targetUrl));
 });

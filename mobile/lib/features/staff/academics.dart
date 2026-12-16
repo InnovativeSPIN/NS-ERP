@@ -279,7 +279,7 @@ class _SyllabusState extends State<_Syllabus> {
                                           : AppColors.muted,
                                 ),
                                 title: Text('${t['topic']}'),
-                                subtitle: Text('${t['periods_taken'] ?? 0}/${t['periods_required']} periods  •  ${t['approval_status']}'
+                                subtitle: Text('${t['periods_taken'] ?? 0}/${t['periods_required']} periods  •  ${t['approval_status'] ?? 'draft'}'
                                     '${t['deviation_reason'] != null ? '\nReason: ${t['deviation_reason']}' : ''}'),
                                 onTap: () => _record(t),
                               ),

@@ -9,17 +9,20 @@ import {
 } from 'docx';
 import JSZip from 'jszip';
 
-export const PARTS = { details: 'Course details', plan: 'Course plan' };
+export const PARTS = { details: 'Course details', syllabus: 'Syllabus', plan: 'Course plan' };
 
 const PAGE_WIDTH = 14000; // usable width of a landscape A4 page, in twentieths of a point
 const CO_ROWS = 6;
 
-export const lessonColumns = (lessons) => [
+export const lessonColumns = (lessons) => (lessons.experiment ? [
+  ['topic', lessons.topicLabel, 46], ['periods_required', 'Periods', 10], ['co_number', 'Course outcome', 12], ['btl', 'BTL', 8],
+  ['tentative_date', 'Date (DD-MM-YYYY)', 14],
+] : [
   ['unit_number', 'Unit no.', 6], ['unit_label', lessons.groupLabel, 14], ['topic', lessons.topicLabel, 34],
   ['periods_required', 'Periods', 7], ['co_number', 'CO', 7], ...(lessons.showBtl ? [['btl', 'BTL', 7]] : []),
   ['delivery_mode', 'Delivery mode', 10], ...(lessons.showReference ? [['reference_book', 'Reference', 10]] : []),
   ['tentative_date', 'Tentative date (DD-MM-YYYY)', 11],
-];
+]);
 
 const headerOf = (col) => (col.type === 'date' ? `${col.label} (DD-MM-YYYY)` : col.label);
 
@@ -78,13 +81,16 @@ function fieldSection(field) {
 
 const HELP = {
   details: 'Type inside the tables, then upload this file in "Course details". Add rows with the Tab key in the last cell. Do not change the table titles.',
+  syllabus: 'Type or paste the syllabus inside the tables, then upload this file in "Syllabus". One objective, outcome, experiment or book per row. Add rows with the Tab key in the last cell. Do not change the table titles.',
   plan: 'Type one topic per row, then upload this file in "Course plan". An empty unit number or heading repeats the one above. Fill the other tables only if you have them. Do not change the table titles.',
 };
+
+const fieldsOf = (template, part) => ({ details: template.details, syllabus: template.syllabus, plan: template.progress })[part];
 
 const marker = (template, part) => `${template.title} - ${PARTS[part]} upload form`;
 
 export function buildDocxTemplate(template, part, info = {}) {
-  const fields = part === 'details' ? template.details : template.progress;
+  const fields = fieldsOf(template, part);
   const lessons = template.lessons;
   const columns = lessonColumns(lessons);
   const children = [
@@ -224,7 +230,7 @@ function readLessons(lessons, rows, problems) {
     if (!filled(Object.values(entry))) return;
     const where = `${lessons.title}, row ${i + 1}`;
     // "UNIT II" or "2" both mean unit 2
-    const written = entry.unit_number.replace(/unit/i, '').trim();
+    const written = (entry.unit_number || '').replace(/unit/i, '').trim();
     const roman = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'].indexOf(written.toUpperCase()) + 1;
     const number = roman || parseInt(written, 10);
     if (number) unit = { unit_number: String(number), unit_label: entry.unit_label };
@@ -261,7 +267,7 @@ export async function readDocxTemplate(buffer, template, part) {
   const byTitle = new Map(tables.filter((t) => t.length).map((t) => [norm(t[0].join(' ')), t.slice(1)]));
   const problems = [];
   const values = {};
-  for (const field of part === 'details' ? template.details : template.progress) {
+  for (const field of fieldsOf(template, part)) {
     const rows = byTitle.get(norm(field.label));
     if (!rows) continue;
     const value = readField(field, rows, problems);

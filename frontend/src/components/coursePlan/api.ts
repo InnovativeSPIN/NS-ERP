@@ -18,6 +18,8 @@ export interface Field {
   minItems?: number;
   columns?: any[]; // Column[] for tables, string[] for the CO-PO matrix
   rowsFrom?: string;
+  unnumbered?: boolean;
+  twoColumns?: boolean;
   items?: string[];
   options?: string[];
 }
@@ -30,10 +32,16 @@ export interface LessonConfig {
   deliveryHelp: string;
   showBtl: boolean;
   showReference: boolean;
+  experiment?: boolean;
 }
 
 export interface Template {
-  key: 'theory' | 'theorylab' | 'project';
+  key: 'theory' | 'theorylab' | 'lab' | 'project';
+  codeLabel?: string;
+  nameLabel?: string;
+  leafSignatures?: string[];
+  syllabus?: Field[];
+  formats?: Record<'leaf' | 'plan', import('./Letterhead').FormatNumbers>;
   title: string;
   leafTitle: string;
   format: string;
@@ -137,7 +145,7 @@ const docxRequest = async (path: string, init: RequestInit = {}) => {
   return res;
 };
 
-export const downloadTemplate = async (assignmentId: number, part: 'details' | 'plan') => {
+export const downloadTemplate = async (assignmentId: number, part: 'details' | 'syllabus' | 'plan') => {
   const res = await docxRequest(`/${assignmentId}/template/${part}`);
   const link = document.createElement('a');
   link.href = URL.createObjectURL(await res.blob());
@@ -146,7 +154,7 @@ export const downloadTemplate = async (assignmentId: number, part: 'details' | '
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 };
 
-export const uploadTemplate = async (assignmentId: number, part: 'details' | 'plan', file: File) => {
+export const uploadTemplate = async (assignmentId: number, part: 'details' | 'syllabus' | 'plan', file: File) => {
   const form = new FormData();
   form.append('file', file);
   const res = await docxRequest(`/${assignmentId}/upload/${part}`, { method: 'POST', body: form });

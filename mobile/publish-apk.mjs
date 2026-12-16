@@ -1,6 +1,7 @@
 // Builds the release APKs and publishes them for over-the-air updates.
 //
 //   node publish-apk.mjs --api-base https://erp.example.edu/api/v1 [--notes "What changed"] [--min 3] [--debug]
+//   node publish-apk.mjs --api-base https://erp.example.edu/api/v1 --play     (Google Play bundle)
 //
 // 1. Reads the version from pubspec.yaml (e.g. 1.0.3+7 -> versionName 1.0.3, versionCode 7).
 // 2. Builds one APK per CPU type (small downloads).
@@ -33,6 +34,18 @@ const flutter = process.platform === 'win32' ? 'flutter.bat' : 'flutter';
 const build = ['build', 'apk', debug ? '--debug' : '--release', '--split-per-abi', `--dart-define=API_BASE=${apiBase}`];
 console.log(`Building ${versionName}+${versionCode} ...`);
 const env = { ...process.env, NSERP_ALLOW_HTTP: String(apiBase.startsWith('http://')) };
+
+// Google Play: one app bundle, no self-update. Its version number starts at 5000 so it installs over
+// the APKs sent out directly (those carry 1000 x CPU type, up to 4000, on top of the build number).
+if (args.includes('--play')) {
+  const code = 5000 + Number(versionCode);
+  execFileSync(flutter, ['build', 'appbundle', '--release', `--build-number=${code}`, `--dart-define=API_BASE=${apiBase}`, '--dart-define=PLAY_STORE=true'],
+    { cwd: here, stdio: 'inherit', shell: process.platform === 'win32', env: { ...env, NSERP_PLAY: 'true' } });
+  const target = path.join(here, '..', `ns-erp-play-${versionName}-${code}.aab`);
+  copyFileSync(path.join(here, 'build', 'app', 'outputs', 'bundle', 'release', 'app-release.aab'), target);
+  console.log('Play bundle:', target);
+  process.exit(0);
+}
 execFileSync(flutter, build, { cwd: here, stdio: 'inherit', shell: process.platform === 'win32', env });
 
 const out = path.join(here, 'build', 'app', 'outputs', 'flutter-apk');

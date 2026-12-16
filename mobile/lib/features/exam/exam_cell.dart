@@ -66,10 +66,12 @@ class _HomeState extends ConsumerState<ExamCellHome> {
             PopupMenuButton<String>(
               onSelected: (v) {
                 if (v == 'out') ref.read(sessionProvider.notifier).logout();
+                if (v == 'profile') context.push('/exam/profile');
                 if (v == 'password') context.push('/exam/change-password');
                 if (v == 'past') Navigator.of(context).push(MaterialPageRoute(builder: (_) => pastRecords));
               },
               itemBuilder: (_) => const [
+                PopupMenuItem(value: 'profile', child: Text('My profile')),
                 PopupMenuItem(value: 'past', child: Text('Past records')),
                 PopupMenuItem(value: 'password', child: Text('Change password')),
                 PopupMenuItem(value: 'out', child: Text('Sign out')),
@@ -129,7 +131,7 @@ class _Dashboard extends ConsumerWidget {
           final recent = ref.watch(_submissions('')).value ?? const <Row_>[];
           return ListView(padding: const EdgeInsets.all(16), children: [
             SizedBox(
-              height: 104,
+              height: 40 + MediaQuery.textScalerOf(context).scale(64),
               child: Row(children: [
                 tile('Pending', 'pending', 'submitted', Icons.hourglass_empty),
                 const SizedBox(width: 8),
@@ -138,7 +140,7 @@ class _Dashboard extends ConsumerWidget {
             ),
             const SizedBox(height: 8),
             SizedBox(
-              height: 104,
+              height: 40 + MediaQuery.textScalerOf(context).scale(64),
               child: Row(children: [
                 tile('Published', 'published', 'published', Icons.verified_outlined),
                 const SizedBox(width: 8),

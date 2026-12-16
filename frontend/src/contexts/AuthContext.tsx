@@ -292,7 +292,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
               name: freshData.name || freshData.Name || prev.name,
               email: freshData.email || prev.email,
               designation: freshData.designation || prev.designation,
-              avatar: normalizeImageUrl(freshData.avatar || freshData.profile_image_url || prev.avatar) || prev.avatar,
+              avatar: 'avatar' in freshData || 'profile_image_url' in freshData
+                ? (normalizeImageUrl(freshData.avatar || freshData.profile_image_url) || '') // none on the server: it was removed
+                : prev.avatar,
               department: freshDept || prev.department,
               is_timetable_incharge: freshData.is_timetable_incharge || false,
               is_placement_coordinator: freshData.is_placement_coordinator || false,

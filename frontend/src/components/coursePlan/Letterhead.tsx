@@ -46,14 +46,19 @@ export function PrintWatermark() {
 // One grid for every header row, so the vertical lines run straight and the format box
 // sits exactly above Strength / Credit: label, value, label, value, label, value.
 const COLUMNS = [15, 24, 15, 18, 14, 14];
-const FORMAT = [['Format No.', 'NAC/TLP-08a'], ['Rev. No.', '03'], ['Date', '01-07-2024'], ['Total Pages', '01']];
+export type FormatNumbers = { number: string; revision: string; date: string; pages: string };
+const DEFAULT_FORMAT: FormatNumbers = { number: 'NAC/TLP-08a', revision: '03', date: '01-07-2024', pages: '01' };
 
-export function Letterhead({ title, year, info, details }: {
+export function Letterhead({ title, year, info, details, codeLabel = 'Course Code / Subject Code / Choice', nameLabel = 'Subject Name', format = DEFAULT_FORMAT }: {
+  format?: FormatNumbers;
+  codeLabel?: string;
+  nameLabel?: string;
   title: string;
   year: string;
   info: CourseInfo;
   details: Record<string, any>;
 }) {
+  const FORMAT = [['Format No.', format.number], ['Rev. No.', format.revision], ['Date', format.date], ['Total Pages', format.pages]];
   return (
     <>
       <table className="letterhead">
@@ -66,7 +71,7 @@ export function Letterhead({ title, year, info, details }: {
                   <div className="college">
                     <img src={logo} alt="College logo" />
                     <div>
-                      <p>Theni Melapatti Hindu Nadargal Uravinmurai</p>
+                      <p>Theni Melapettai Hindu Nadargal Uravinmurai</p>
                       <p className="name">Nadar Saraswathi College of Engineering and Technology</p>
                       <p className="small">Approved by AICTE, New Delhi &amp; Affiliated to Anna University, Chennai</p>
                       <p className="small">Accredited by NAAC with &lsquo;A&rsquo; Grade; An ISO 9001: 2015 Certified Institution</p>
@@ -92,9 +97,9 @@ export function Letterhead({ title, year, info, details }: {
             <th>Credit</th><td>{info.credits}</td>
           </tr>
           <tr>
-            <th>Course Code / Subject Code / Choice</th>
+            <th>{codeLabel}</th>
             <td>{[details.course_code, info.subjectCode, details.choice].filter(Boolean).join(' / ')}</td>
-            <th>Subject Name</th><td colSpan={3}>{info.subjectName} ({info.className})</td>
+            <th>{nameLabel}</th><td colSpan={3}>{info.subjectName} ({info.className})</td>
           </tr>
         </tbody>
       </table>

@@ -1,1 +1,0 @@
-import{r as t}from"./vendor-DCoENlZU.js";function a(){const[n,s]=t.useState({minimum:80,medical:75,condonation:65});return t.useEffect(()=>{fetch("/api/v1/college-settings").then(e=>e.json()).then(e=>e.success&&s(e.data.percentages)).catch(()=>{})},[]),n}export{a as u};

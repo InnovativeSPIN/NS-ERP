@@ -54,11 +54,34 @@ import {
 import { handleDownloadProfile } from '../../controllers/faculty/handleDownloadProfile.js';
 
 import { protect, authorize } from '../../middleware/auth.js';
+import { models } from '../../models/index.js';
 
 const router = express.Router();
 
 // All routes require authentication
 router.use(protect);
+
+// The Vice Principal signs in with an office login but is also a staff member.
+// On their own profile (and nothing else here) they act as that staff record.
+const STAFF_RECORD_OF = { 'vp_academic@nscet.org': 'sathya@nscet.org' };
+const OWN_PROFILE = /^\/(me\/profile|me\/subjects|update-profile|download-profile|(education|experience|events|research|phd)(\/.*)?)$/;
+router.use(async (req, res, next) => {
+  try {
+    const email = req.user.constructor.name === models.User.name && STAFF_RECORD_OF[String(req.user.email).toLowerCase()];
+    if (!email || String(req.user.role).toLowerCase() !== 'vice-principal' || !OWN_PROFILE.test(req.path)) return next();
+    const staff = await models.Faculty.findOne({
+      where: { email, status: 'active' },
+      include: [{ model: models.Department, as: 'department', attributes: ['short_name', 'full_name'] }],
+    });
+    if (staff) {
+      req.user = staff;
+      req.user.role = 'faculty';
+    }
+    next();
+  } catch (error) {
+    next(error);
+  }
+});
 
 // Faculty, department-admins, and executive admins can access their own profile
 router.get('/me/profile', authorize('faculty', 'department-admin', 'executiveadmin', 'superadmin'), getMyProfile);

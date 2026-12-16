@@ -28,7 +28,8 @@ const removeUploadedFile = (url) => {
 export const removeAvatar = asyncHandler(async (req, res, next) => {
   const account = await selfRecord(req);
   if (!account) return next(new ErrorResponse('Account not found', 404));
-  const field = account.constructor === Student ? 'photo' : account.constructor === Faculty ? 'profile_image_url' : 'avatar';
+  // selfRecord returns an unscoped copy of the model, so match on the model's name, not the class itself
+  const field = { [Student.name]: 'photo', [Faculty.name]: 'profile_image_url' }[account.constructor.name] || 'avatar';
   const current = account.getDataValue(field);
   const key = account.constructor.primaryKeyAttribute;
   await account.constructor.update({ [field]: null }, { where: { [key]: account.getDataValue(key) } });
@@ -97,7 +98,7 @@ export const uploadAvatar = asyncHandler(async (req, res, next) => {
 
   // Create custom filename using name
   const cleanName = userName.replace(/[^a-zA-Z0-9]/g, '_').toLowerCase();
-  file.name = `${cleanName}_${req.user.faculty_id || req.user.id}${path.extname(file.name).toLowerCase()}`;
+  file.name = `${cleanName}_${req.user.faculty_id || req.user.id}_${Date.now()}${path.extname(file.name).toLowerCase()}`; // new name each time: the old one is cached by browsers and phones
 
   try {
     const dirPath = path.resolve(process.env.FILE_UPLOAD_PATH, roleFolder);
@@ -469,7 +470,7 @@ export const getMe = asyncHandler(async (req, res, next) => {
 // @access    Private
 export const updateDetails = asyncHandler(async (req, res, next) => {
   const user = await selfRecord(req);
-  if (!user || user.constructor !== User) {
+  if (!user || user.constructor.name !== User.name) { // selfRecord returns an unscoped copy of the model
     return next(new ErrorResponse('Please use your profile page to update your details', 403));
   }
   const { name, email, phone } = req.body;

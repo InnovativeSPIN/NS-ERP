@@ -73,6 +73,25 @@ function Value({ field, data }: { field: Field; data: Record<string, any> }) {
       </table>
     );
   }
+  if (field.kind === 'checklist' && field.twoColumns) {
+    const items = field.items!;
+    const half = Math.ceil(items.length / 2);
+    const cells = (i: number) => (
+      <>
+        <td style={{ textAlign: 'center' }}>{items[i] ? `${i + 1}.` : ''}</td>
+        <td>{items[i]}{items[i] && (value || []).includes(items[i]) ? ' ✓' : ''}</td>
+      </>
+    );
+    return (
+      <table>
+        <colgroup>{[7, 43, 7, 43].map((w, i) => <col key={i} style={{ width: `${w}%` }} />)}</colgroup>
+        <thead><tr><th>S. No.</th><th>CONTENTS</th><th>S. No.</th><th>CONTENTS</th></tr></thead>
+        <tbody>
+          {Array.from({ length: half }, (_, i) => <tr key={i}>{cells(i)}{cells(i + half)}</tr>)}
+        </tbody>
+      </table>
+    );
+  }
   if (field.kind === 'checklist') {
     return (
       <table className="numbered">
@@ -84,6 +103,56 @@ function Value({ field, data }: { field: Field; data: Record<string, any> }) {
     );
   }
   return <div style={{ whiteSpace: 'pre-wrap', marginLeft: 22 }}>{value || ''}</div>;
+}
+
+const hasSyllabus = (plan: CoursePlan) => (plan.template.syllabus || []).some((f) => {
+  const value = plan.progress[f.key];
+  return Array.isArray(value) ? value.length > 0 : Boolean(value);
+});
+
+/** The syllabus page, laid out like the college's theory and lab syllabus sheets. */
+function Syllabus({ plan }: { plan: CoursePlan }) {
+  const p = plan.progress;
+  const list = (key: string): string[] => (Array.isArray(p[key]) ? p[key] : []);
+  const units: Record<string, string>[] = Array.isArray(p.syllabus_units) ? p.syllabus_units : [];
+  const items = (title: string, key: string, ordered = true) => list(key).length > 0 && (
+    <>
+      <h3>{title}</h3>
+      {ordered
+        ? <ol>{list(key).map((v, i) => <li key={i}>{v}</li>)}</ol>
+        : <ul style={{ margin: '2px 0 2px 40px', listStyle: 'disc' }}>{list(key).map((v, i) => <li key={i}>{v}</li>)}</ul>}
+    </>
+  );
+  return (
+    <div className="syllabus">
+      <h2>SYLLABUS</h2>
+      <h3 style={{ textAlign: 'center' }}>
+        {plan.info.subjectCode} {String(plan.info.subjectName || '').toUpperCase()}
+        {p.syllabus_ltpc && <><br />L T P C : {p.syllabus_ltpc}</>}
+      </h3>
+      {items('COURSE OBJECTIVES:', 'syllabus_objectives', false)}
+      {units.map((u, i) => (
+        <div key={i}>
+          <h3>{u.unit} &nbsp; {String(u.title || '').toUpperCase()} {u.periods && <span style={{ float: 'right' }}>{u.periods}</span>}</h3>
+          <div style={{ whiteSpace: 'pre-wrap', textAlign: 'justify' }}>{u.content}</div>
+        </div>
+      ))}
+      {(p.syllabus_tools || list('syllabus_experiments').length > 0) && <h3>LIST OF EXPERIMENTS</h3>}
+      {p.syllabus_tools && <div style={{ whiteSpace: 'pre-wrap' }}><b>Tools:</b> {p.syllabus_tools}</div>}
+      {list('syllabus_experiments').length > 0 && <ol>{list('syllabus_experiments').map((v, i) => <li key={i}>{v}</li>)}</ol>}
+      {p.syllabus_total && <h3 style={{ textAlign: 'right' }}>TOTAL: {p.syllabus_total} PERIODS</h3>}
+      {list('syllabus_outcomes').length > 0 && (
+        <>
+          <h3>COURSE OUTCOMES:</h3>
+          <div>Upon successful completion of this course, the students will be able to:</div>
+          {list('syllabus_outcomes').map((v, i) => <div key={i}>{/^CO\s*\d/i.test(v) ? v : `CO${i + 1}: ${v}`}</div>)}
+        </>
+      )}
+      {items('TEXT BOOKS', 'syllabus_textbooks')}
+      {items('REFERENCES', 'syllabus_references')}
+      <div className="signatures"><span>Staff In charge</span><span>HOD</span></div>
+    </div>
+  );
 }
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII', 'XIX', 'XX', 'XXI', 'XXII', 'XXIII', 'XXIV', 'XXV'];
@@ -114,7 +183,7 @@ export function DocumentView({ plan }: { plan: CoursePlan }) {
   };
 
   // The same college header on every part of the document
-  const heading = (title: string) => <Letterhead title={title} year={year} info={info} details={details} />;
+  const heading = (title: string) => <Letterhead title={title} year={year} info={info} details={details} codeLabel={template.codeLabel} nameLabel={template.nameLabel} format={template.formats?.[title === template.leafTitle ? 'leaf' : 'plan']} />;
 
   const signatures = (
     <div className="signatures">{template.signatures.map((s) => <span key={s}>{s}</span>)}</div>
@@ -127,9 +196,9 @@ export function DocumentView({ plan }: { plan: CoursePlan }) {
   const later = template.progress.filter((f) => f.kind !== 'checklist');
   // Reviewer and review tables follow the action plan in the project format; experiments follow the lesson plan
   let n = 0;
-  const section = (title: string, body: React.ReactNode, key: string) => (
+  const section = (title: string, body: React.ReactNode, key: string, unnumbered = false) => (
     <div key={key}>
-      <h3>{ROMAN[n++]}. {title}</h3>
+      <h3>{unnumbered ? '' : `${ROMAN[n++]}. `}{title}</h3>
       {body}
     </div>
   );
@@ -160,16 +229,40 @@ export function DocumentView({ plan }: { plan: CoursePlan }) {
                 blank={3}
               />
               <div style={{ marginTop: 12 }}>Staff Alteration (If any): ______________________ from ______________.</div>
-              {signatures}
+              {template.leafSignatures
+                ? <div className="signatures">{template.leafSignatures.map((s) => <span key={s}>{s}</span>)}</div>
+                : signatures}
+            </div>
+          )}
+
+          {hasSyllabus(plan) && (
+            <div className="page" style={{ pageBreakAfter: 'always' }}>
+              <Watermark />
+              {heading(template.leafTitle)}
+              <Syllabus plan={plan} />
             </div>
           )}
 
           <div className="page">
           <Watermark />
           {heading(template.title)}
-          {details_.map((f) => section(f.label, <Value field={f} data={details} />, f.key))}
+          {details_.map((f) => section(f.label, <Value field={f} data={details} />, f.key, f.unnumbered))}
 
-          {section(config.title, (
+          {section(config.title, config.experiment ? (
+            <table className="numbered">
+              <thead>
+                <tr><th>S.No</th><th>Date</th><th>{config.topicLabel}</th><th>Course Outcome</th><th>BTL</th><th>Cumulative Periods</th></tr>
+              </thead>
+              <tbody>
+                {lessons.map((row) => (
+                  <tr key={row.id}>
+                    <td>{row.sno}</td><td>{dateText(row.tentative_date)}</td><td>{row.topic}</td><td>{row.co_number}</td><td>{row.btl}</td><td>{row.cumulative_periods}</td>
+                  </tr>
+                ))}
+                {!lessons.length && <tr><td colSpan={6}>No experiments added yet.</td></tr>}
+              </tbody>
+            </table>
+          ) : (
             <table className="numbered">
               <thead>
                 <tr>
@@ -195,9 +288,9 @@ export function DocumentView({ plan }: { plan: CoursePlan }) {
               </tbody>
             </table>
           ), 'lessons')}
-          <div style={{ fontSize: 11 }}>{config.deliveryHelp}</div>
+          {config.deliveryHelp && <div style={{ fontSize: 11 }}>{config.deliveryHelp}</div>}
 
-          {later.map((f) => section(f.label, <Value field={f} data={progress} />, f.key))}
+          {later.map((f) => section(f.label, <Value field={f} data={progress} />, f.key, f.unnumbered))}
           {signatures}
           </div>
 

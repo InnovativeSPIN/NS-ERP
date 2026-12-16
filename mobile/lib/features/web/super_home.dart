@@ -23,6 +23,7 @@ class SuperHome extends ConsumerWidget {
           const SizedBox(height: 12),
           Card(
             child: Column(children: [
+              ListTile(leading: const Icon(Icons.person_outline), title: const Text('My Profile'), onTap: () => context.push('/account/profile')),
               ListTile(leading: const Icon(Icons.lock_outline), title: const Text('Change Password'), onTap: () => context.push('/account/change-password')),
               ListTile(leading: const Icon(Icons.logout), title: const Text('Log out'), onTap: () => ref.read(sessionProvider.notifier).logout()),
             ]),

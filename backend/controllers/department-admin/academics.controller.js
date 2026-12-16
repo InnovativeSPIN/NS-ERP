@@ -115,9 +115,7 @@ export const getApprovedCourseLessonPlanHistory = asyncHandler(async (req, res, 
           {
             model: Faculty,
             as: 'faculty',
-            attributes: ['faculty_id', 'faculty_college_code', 'Name', 'email'],
-            where: { department_id: departmentId },
-            required: true
+            attributes: ['faculty_id', 'faculty_college_code', 'Name', 'email']
           },
           {
             model: Subject,
@@ -127,7 +125,10 @@ export const getApprovedCourseLessonPlanHistory = asyncHandler(async (req, res, 
           {
             model: ClassModel,
             as: 'class',
-            attributes: ['id', 'name', 'section']
+            attributes: ['id', 'name', 'section'],
+            // the HOD of the class approves, whichever department the staff member is from
+            where: { department_id: departmentId },
+            required: true
           }
         ],
         order: [['approved_date', 'DESC'], ['created_at', 'DESC']],
@@ -545,9 +546,7 @@ export const getPendingCourseLessonPlanApprovals = asyncHandler(async (req, res,
           {
             model: Faculty,
             as: 'faculty',
-            attributes: ['faculty_id', 'faculty_college_code', 'Name', 'email'],
-            where: { department_id: departmentId },
-            required: true
+            attributes: ['faculty_id', 'faculty_college_code', 'Name', 'email']
           },
           {
             model: Subject,
@@ -557,7 +556,10 @@ export const getPendingCourseLessonPlanApprovals = asyncHandler(async (req, res,
           {
             model: ClassModel,
             as: 'class',
-            attributes: ['id', 'name', 'section']
+            attributes: ['id', 'name', 'section'],
+            // the HOD of the class approves, whichever department the staff member is from
+            where: { department_id: departmentId },
+            required: true
           }
         ],
         order: [['created_at', 'DESC']],
@@ -571,9 +573,7 @@ export const getPendingCourseLessonPlanApprovals = asyncHandler(async (req, res,
             {
               model: Faculty,
               as: 'faculty',
-              attributes: ['faculty_id', 'faculty_college_code', 'Name', 'email'],
-              where: { department_id: departmentId },
-              required: true
+              attributes: ['faculty_id', 'faculty_college_code', 'Name', 'email']
             },
             {
               model: Subject,
@@ -583,7 +583,10 @@ export const getPendingCourseLessonPlanApprovals = asyncHandler(async (req, res,
             {
               model: ClassModel,
               as: 'class',
-              attributes: ['id', 'name', 'section']
+              attributes: ['id', 'name', 'section'],
+              // the HOD of the class approves, whichever department the staff member is from
+              where: { department_id: departmentId },
+              required: true
             }
           ],
           order: [['created_at', 'DESC']],
@@ -663,8 +666,8 @@ export const approveCourseLessonPlan = asyncHandler(async (req, res, next) => {
       },
       include: [
         {
-          model: Faculty,
-          as: 'faculty',
+          model: ClassModel,
+          as: 'class',
           attributes: ['department_id']
         }
       ]
@@ -675,8 +678,8 @@ export const approveCourseLessonPlan = asyncHandler(async (req, res, next) => {
     }
 
     // Check department authorization
-    if (batchPlans[0].faculty.department_id !== departmentId) {
-      return next(new ErrorResponse('Not authorized to approve this plan', 403));
+    if (batchPlans.some(plan => plan.class?.department_id !== departmentId)) {
+      return next(new ErrorResponse('Only the HOD of the class can approve this course plan', 403));
     }
 
     // Update all plans in batch
@@ -755,8 +758,8 @@ export const rejectCourseLessonPlan = asyncHandler(async (req, res, next) => {
       },
       include: [
         {
-          model: Faculty,
-          as: 'faculty',
+          model: ClassModel,
+          as: 'class',
           attributes: ['department_id']
         }
       ]
@@ -767,8 +770,8 @@ export const rejectCourseLessonPlan = asyncHandler(async (req, res, next) => {
     }
 
     // Check department authorization
-    if (batchPlans[0].faculty.department_id !== departmentId) {
-      return next(new ErrorResponse('Not authorized to reject this plan', 403));
+    if (batchPlans.some(plan => plan.class?.department_id !== departmentId)) {
+      return next(new ErrorResponse('Only the HOD of the class can reject this course plan', 403));
     }
 
     // Update all plans in batch

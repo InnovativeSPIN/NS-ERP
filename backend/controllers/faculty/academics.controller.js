@@ -329,7 +329,7 @@ export const getCourseLessonPlans = asyncHandler(async (req, res, next) => {
     let approvalStatusWhere = {};
 
     if (isOwnPlan || isAdmin || includePending === 'true') {
-      approvalStatusWhere = { [Op.in]: ['pending', 'approved', 'rejected', 'revision_requested', null] };
+      approvalStatusWhere = { [Op.or]: [{ [Op.in]: ['pending', 'approved', 'rejected', 'revision_requested'] }, { [Op.is]: null }] }; // null = draft, not yet submitted
     } else {
       approvalStatusWhere = { [Op.in]: ['approved', null] };
     }
@@ -627,7 +627,8 @@ export const createCourseLessonPlanBulk = asyncHandler(async (req, res, next) =>
 
     // Send notification to department admins for approval (non-critical — errors are swallowed)
     try {
-      const departmentId = req.user.department_id;
+      // the HOD of the class approves, whichever department the staff member is from
+      const departmentId = (await ClassModel.findByPk(classIdNum, { attributes: ['department_id'], raw: true }))?.department_id;
       if (departmentId) {
         const departmentAdmins = await Faculty.findAll({
           where: { role_id: 7, department_id: departmentId },
@@ -1113,7 +1114,7 @@ export const uploadCoursePlan = asyncHandler(async (req, res, next) => {
       const departmentAdmins = await Faculty.findAll({
         where: {
           role_id: 7,
-          department_id: departmentId,
+          department_id: (await ClassModel.findByPk(classIdNum, { attributes: ['department_id'], raw: true }))?.department_id ?? departmentId,
           status: 'active'
         },
         attributes: ['faculty_id'],

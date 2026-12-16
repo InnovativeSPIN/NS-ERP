@@ -71,7 +71,7 @@ class FacultyLeavePage extends ConsumerWidget {
         },
         builder: (rows) => ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 96), children: [
           SizedBox(
-            height: 104,
+            height: 40 + MediaQuery.textScalerOf(context).scale(64),
             child: ListView(
               scrollDirection: Axis.horizontal,
               children: [

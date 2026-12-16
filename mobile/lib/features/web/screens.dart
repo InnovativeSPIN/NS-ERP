@@ -342,7 +342,7 @@ const subjects = ResourcePage(Res(
   show: ('period', {'Current subjects': 'current', 'Earlier semesters (promoted)': 'earlier', 'All subjects': 'all'}),
   line: '{code}  {name}',
   sub: '{department.short_name} • Sem {semester} • {type} • {credits} credits',
-  filters: ['department.short_name', 'semester', 'type', 'batch'],
+  filters: ['programme', 'department.short_name', 'semester', 'type', 'batch'],
   add: _subjectFields,
   edit: _subjectFields,
   deletePath: '/admin/subjects/{id}',

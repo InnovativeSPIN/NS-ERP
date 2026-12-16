@@ -7,8 +7,8 @@
 const BLOOMS = ['Remember', 'Understand', 'Apply', 'Analyze', 'Evaluate', 'Create'];
 export const PO_COLUMNS = [...Array.from({ length: 12 }, (_, i) => `PO${i + 1}`), 'PSO1', 'PSO2', 'PSO3'];
 
-export const SUBJECT_TYPES = { Theory: 'theory', 'Theory+Practical': 'theorylab', Project: 'project' };
-export const SUBJECT_TYPE_LABELS = { Theory: 'Theory', 'Theory+Practical': 'Theory cum Lab', Project: 'Project' };
+export const SUBJECT_TYPES = { Theory: 'theory', 'Theory+Practical': 'theorylab', Practical: 'lab', Project: 'project' };
+export const SUBJECT_TYPE_LABELS = { Theory: 'Theory', 'Theory+Practical': 'Theory cum Lab', Practical: 'Lab', Project: 'Project' };
 
 const text = (key, label, extra = {}) => ({ key, label, kind: 'text', required: false, ...extra });
 const area = (key, label, extra = {}) => ({ key, label, kind: 'textarea', required: false, ...extra });
@@ -132,7 +132,72 @@ const lessons = (title, extra = {}) => ({
   ...extra,
 });
 
+const LAB_FILE_CONTENTS = [
+  'Syllabus', 'Course plan', 'Students name list', 'Individual time table', 'Lab manual', 'Content beyond syllabus with materials',
+  'Viva question and answers', 'Internal practical exam 1, 2 question', 'Internal practical exam 1, 2 answer papers (best, average and poor)',
+  'Slow learners lists and action taken / impact analysis', 'Internal practical mark statement & result analysis report, sample records',
+  'Internal assessment consolidated report', 'Previous CO attainment analysis report, CO attainment analysis (current sem) & analysis report with proof',
+  'Course exit survey (indirect attainment)', 'University practical mark statement & result analysis',
+  'POs and COs attainment (after publishing university results with indirect)',
+];
+
+// The syllabus printed in front of the course plan. Saved with `progress`, filled on the web, in the app or from Word.
+const syl = {
+  ltpc: text('syllabus_ltpc', 'L T P C (e.g. 3 0 0 3)'),
+  objectives: list('syllabus_objectives', 'Course objectives', { minItems: 5, placeholder: 'To understand ...' }),
+  units: table('syllabus_units', 'Units', [
+    col('unit', 'Unit (e.g. UNIT I)'), col('title', 'Unit title'), col('periods', 'Periods', 'number'), col('content', 'Topics', 'textarea'),
+  ]),
+  tools: area('syllabus_tools', 'Tools'),
+  experiments: list('syllabus_experiments', 'List of experiments'),
+  total: text('syllabus_total', 'Total periods', { type: 'number' }),
+  outcomes: list('syllabus_outcomes', 'Course outcomes (one per line)', { minItems: 5 }),
+  textbooks: list('syllabus_textbooks', 'Text books', { placeholder: 'Author, "Title", Publisher, Year' }),
+  references: list('syllabus_references', 'References', { placeholder: 'Author, "Title", Publisher, Year' }),
+};
+const THEORY_SYLLABUS = [syl.ltpc, syl.objectives, syl.units, syl.total, syl.outcomes, syl.textbooks, syl.references];
+const THEORY_LAB_SYLLABUS = [syl.ltpc, syl.objectives, syl.units, syl.tools, syl.experiments, syl.total, syl.outcomes, syl.textbooks, syl.references];
+const LAB_SYLLABUS = [syl.ltpc, syl.objectives, syl.tools, syl.experiments, syl.total, syl.outcomes, syl.references];
+
 export const TEMPLATES = {
+  // Laboratory subjects. The experiment plan is the list of lessons, so it goes to the HOD and is ticked off as taught.
+  lab: {
+    key: 'lab', title: 'Course Plan (Lab)', leafTitle: 'Course File Leaf (Lab)', format: 'NAC/TLP-08a', revision: '03',
+    codeLabel: 'Course Code / Laboratory Code', nameLabel: 'Laboratory Name',
+    details: [
+      text('course_code', 'Course code (as in the course file, e.g. AD408)'),
+      list('objectives', 'Instructional objectives', { minItems: 5, placeholder: 'To develop ...' }),
+      text('prerequisites', 'Pre-requisites'),
+      outcomes('Course outcomes - at the end of the course, the student should be able to'),
+      mapping('CO-PO, PSO correlation matrix (3 - Strong, 2 - Moderate, 1 - Low)'),
+      elearning,
+      { ...batches, label: 'No. of students / batch' },
+      text('lab_location', 'Lab location'),
+      { ...evaluation('evaluation_direct', 'Method of evaluation - CO assessment direct', [
+        'Int 1,2 / Mod 1,2', 'Unit / CAT', 'Case study', 'Assignment', 'Seminar', 'Quiz', 'GD', 'RP', 'Project / Lab', 'University (external)',
+      ]), unnumbered: true },
+      { ...evaluation('evaluation_indirect', 'CO assessment indirect', ['Course exit survey']), unnumbered: true },
+      attainment('attainment', 'CO attainment analysis', [
+        ['Weightage', 'Model exam 25%, Lab experiments 75%'],
+        ['Internal exam threshold', 'Class average less than 75%: threshold is 50%. Class average 75% and above: threshold is 75%'],
+        ['University exam threshold', 'Class average less than 70%: threshold is 50%. Class average 70% and above: threshold is 70%'],
+        ...LEVELS, ...CALCULATIONS,
+      ]),
+    ],
+    syllabus: LAB_SYLLABUS,
+    lessons: lessons('Experiment plan', { experiment: true, showReference: false, deliveryHelp: '' }),
+    progress: [
+      { ...evaluation('cyclic_order', 'Experiments in cyclic order', ['Cyclic order'], { options: ['Yes', 'No'] }), unnumbered: true },
+      { ...beyondSyllabus, columns: beyondSyllabus.columns.filter((c) => c.key !== 'source') },
+      table('internal_tests', 'Model practical test', [
+        col('date', 'Tentative date', 'date'), col('portion', 'Portion'), col('total', 'Total', 'number'),
+        col('appeared', 'Appear', 'number'), col('passed', 'Pass', 'number'), col('pass', '%', 'number'),
+      ]),
+      { ...contents(LAB_FILE_CONTENTS), twoColumns: true },
+    ],
+    signatures: ['Staff In Charge', 'Head of the Department', 'Vice-Principal', 'Principal'],
+    leafSignatures: ['Staff In Charge', 'Head of the Department', 'Principal'],
+  },
   theory: {
     key: 'theory', title: 'Course Plan (Theory)', leafTitle: 'Course File Leaf (Theory)', format: 'NAC/TLP-08a', revision: '03',
     details: [
@@ -145,6 +210,7 @@ export const TEMPLATES = {
       books, elearning, direct(false), indirect,
       attainment('attainment', 'CO attainment analysis', THEORY_ATTAINMENT),
     ],
+    syllabus: THEORY_SYLLABUS,
     lessons: lessons('Lesson plan'),
     progress: [
       beyondSyllabus, schedule, unitTests('CAT / slip test'), internalTests('Internal / model test'),
@@ -170,6 +236,7 @@ export const TEMPLATES = {
         ...LEVELS, ...CALCULATIONS,
       ]),
     ],
+    syllabus: THEORY_LAB_SYLLABUS,
     lessons: lessons('Lesson plan'),
     progress: [
       table('experiments', 'Experiment plan', [
@@ -185,33 +252,47 @@ export const TEMPLATES = {
     signatures: ['Staff In Charge', 'Head of the Department', 'Principal'],
   },
   project: {
-    key: 'project', title: 'Action Plan (Project)', leafTitle: 'Project File Leaf', format: 'NAC/TLP-07a.2', revision: '03',
+    key: 'project', title: 'Action Plan (Project)', leafTitle: 'Project File Leaf', format: 'NAC/TLP-09.2', revision: '04',
+    codeLabel: 'Course Code / Subject Code / Choice',
+    // the project format has its own numbers on the header: one set for the file leaf, one for the action plan
+    formats: {
+      leaf: { number: 'NAC/TLP-09', revision: '05', date: '10-03-2026', pages: '01' },
+      plan: { number: 'NAC/TLP-09.2', revision: '04', date: '10-03-2026', pages: '05' },
+    },
     details: [
       courseCode, choice,
       list('objectives', 'Instructional objectives - the student should be made to', { minItems: 5 }),
       list('prerequisites', 'Pre-requisites'),
       list('guidelines', 'Guidelines (for base paper selections)'),
       outcomes('Course outcomes - at the end of this course, the students will be able to'),
-      mapping('PO - CO correlation matrix'),
-      text('internal_count', 'No. of students - internal', { type: 'number' }),
-      text('external_count', 'No. of students - external', { type: 'number' }),
-      batches,
-      text('lab_location', 'Project lab location'),
+      mapping('PO - CO correlation matrix (3 - Strong, 2 - Moderate, 1 - Low)'),
+      { ...batches, label: 'No. of students / batch' },
+      text('internal_count', 'No. of students - internal', { type: 'number', unnumbered: true }),
+      text('external_count', 'No. of students - external', { type: 'number', unnumbered: true }),
+      text('lab_location', 'Project - lab location'),
       area('assessment', 'Project assessment', { default: 'As per University for Internal and External Examination.' }),
-      evaluation('evaluation_direct', 'CO assessment - direct (attach reports)', [
+      table('assessment_marks', 'Assessment marks', [
+        col('review1', 'Review I'), col('review2', 'Review II'), col('review3', 'Review III'),
+        col('report_internal', 'Project report - Internal'), col('report_external', 'Project report - External'),
+        col('viva_internal', 'Viva-voce - Internal'), col('viva_external', 'Viva-voce - External'), col('supervisor', 'Viva-voce - Supervisor'),
+      ], {
+        unnumbered: true,
+        defaults: [{ review1: '10', review2: '15', review3: '15', report_internal: '10', report_external: '10', viva_internal: '10', viva_external: '20', supervisor: '10' }],
+      }),
+      evaluation('evaluation_direct', 'Method of evaluation - CO assessment direct (attach reports)', [
         '0th review', '1st review', '2nd review', '3rd review', 'Thesis submission', 'Viva voce', 'University exam (external)',
-      ]),
-      indirect,
+      ], { default: { '0th review': 'Yes', '1st review': 'No', '2nd review': 'No', '3rd review': 'No', 'Thesis submission': 'Yes', 'Viva voce': 'Yes', 'University exam (external)': 'Yes' } }),
+      { ...indirect, label: 'CO assessment indirect', unnumbered: true, default: { 'Course exit survey': 'Yes' } },
       attainment('attainment', 'Attainment levels & calculation', [
-        ['Target competence threshold', 'Internal: 50 marks and 50% marks and above. University: equivalent to B / E or higher'],
+        ['Target competence threshold (50%)', 'Internal: 50 marks and above. Others: 50% marks. University: equivalent to B / E or higher'],
         ...LEVELS,
         ['Direct attainment of COs', '0.8 x CO attainment (University) + 0.2 x CO attainment (Internal overall)'],
-        ['Overall attainment of CO', '0.8 x CO attainment (Direct) + 0.2 x CO attainment (Indirect)'],
+        ['Overall attainment of CO', '0.8 x CO attainment (Direct) + 0.2 x CO attainment (In-direct)'],
         ...CALCULATIONS.slice(2),
       ]),
     ],
-    lessons: lessons('Action plan (project)', {
-      groupLabel: 'Month', topicLabel: 'Date / action plan', showBtl: false, showReference: false,
+    lessons: lessons('Action plan project', {
+      groupLabel: 'Month', topicLabel: 'Action plan (project periods)', showBtl: false, showReference: false,
       deliveryOptions: ['BB', 'VD', 'GD', 'RP', 'SEM', 'DM', 'WS', 'PJ', 'CG', 'NA'],
       deliveryHelp: 'BB - Blackboard, VD - Videos, GD - Group discussion, RP - Role play, SEM - Seminar, DM - Demo/Lab, WS - Web search, PJ - Project, CG - GAP, NA - Others',
     }),
@@ -223,7 +304,7 @@ export const TEMPLATES = {
         col('date', 'Review date', 'date'), col('particulars', 'Review particulars', 'text', { suggestions: ['Zeroth review', 'First review', 'Second review', 'Third review'] }),
         col('total', 'Total batch', 'number'), col('attended', 'Attended batch', 'number'), col('absent', 'Absent batch', 'number'), col('progress', 'Progress in %', 'number'),
       ], { required: false }),
-      contents(PROJECT_CONTENTS),
+      { ...contents(PROJECT_CONTENTS), twoColumns: true },
     ],
     signatures: ['Staff In Charge', 'Head of the Department', 'Principal'],
   },
@@ -238,7 +319,7 @@ const asArray = (value) => (Array.isArray(value) ? value.slice(0, MAX_ROWS) : []
 const asObject = (value) => (value && typeof value === 'object' && !Array.isArray(value) ? value : {});
 
 const cleanRows = (field, value) => asArray(value)
-  .map((row) => Object.fromEntries(field.columns.map((c) => [c.key, clip(asObject(row)[c.key])])))
+  .map((row) => Object.fromEntries(field.columns.map((c) => [c.key, clip(asObject(row)[c.key], c.type === 'textarea' ? 4000 : 1000)])))
   .filter((row) => Object.values(row).some(Boolean));
 
 /** Keeps only what the template knows about, in the shape it expects. */

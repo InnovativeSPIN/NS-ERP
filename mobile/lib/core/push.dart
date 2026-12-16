@@ -35,7 +35,9 @@ class PushService {
     await _local.initialize(
       settings: const InitializationSettings(android: android),
       onDidReceiveNotificationResponse: (r) {
-        if (r.payload != null) onOpen?.call(r.payload!);
+        // payload: "<tag>\n<path>"
+        final parts = (r.payload ?? '').split('\n');
+        if (parts.length == 2) _open(parts[1], parts[0]);
       },
     );
     await _local
@@ -55,13 +57,13 @@ class PushService {
         notificationDetails: const NotificationDetails(
             android: AndroidNotificationDetails(channelId, 'NS-ERP notifications',
                 importance: Importance.high, priority: Priority.high)),
-        payload: m.data['action_url'],
+        payload: "${m.data['tag'] ?? ''}\n${m.data['action_url'] ?? ''}",
       );
     });
     // Tapped while in the background / from a cold start
-    FirebaseMessaging.onMessageOpenedApp.listen((m) => _open(m.data['action_url']));
+    FirebaseMessaging.onMessageOpenedApp.listen((m) => _open(m.data['action_url'], m.data['tag']));
     final first = await fm.getInitialMessage();
-    if (first != null) _open(first.data['action_url']);
+    if (first != null) _open(first.data['action_url'], first.data['tag']);
 
     fm.onTokenRefresh.listen((t) {
       _token = t;
@@ -70,7 +72,10 @@ class PushService {
     _ready = true;
   }
 
-  void _open(String? path) {
+  void _open(String? path, String? tag) {
+    // Opened means read, so a reminder is not sent again
+    final id = RegExp(r'^push-(\d+)$').firstMatch(tag ?? '')?.group(1);
+    if (id != null) Api.instance.patch('/notifications/push/$id/read').ignore();
     if (path != null && path.isNotEmpty) onOpen?.call(path);
   }
 
