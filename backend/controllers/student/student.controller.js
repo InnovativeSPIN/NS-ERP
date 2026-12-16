@@ -715,15 +715,17 @@ export const updateMyProfile = asyncHandler(async (req, res, next) => {
     return next(new ErrorResponse('Student profile not found', 404));
   }
 
-  // Core fields a student may change. Register number, department, class, semester, year and status stay with the college.
+  // Core fields a student may change. Department, class, semester, year and status stay with the college.
   const core = {};
-  for (const k of ['firstName', 'lastName', 'gender', 'admissionNo', 'emisNo', 'admissionDate', 'admissionType', 'batch']) {
+  for (const k of ['studentId', 'rollNumber', 'firstName', 'lastName', 'gender', 'admissionNo', 'emisNo', 'admissionDate', 'admissionType', 'batch']) {
     if (req.body[k] === undefined) continue;
     core[k] = typeof req.body[k] === 'string' ? req.body[k].trim() : req.body[k];
   }
   if (email) core.email = email;
   if (phone) core.phone = phone;
 
+  if (core.studentId === '' || core.studentId === null) return next(new ErrorResponse('Register number is required', 400));
+  if (core.rollNumber === '' || core.rollNumber === null) return next(new ErrorResponse('Roll number is required', 400));
   if (core.firstName === '' || core.firstName === null) return next(new ErrorResponse('First name is required', 400));
   if (core.lastName === null) core.lastName = '';
   if (core.batch === '' || core.batch === null) return next(new ErrorResponse('Batch is required', 400));

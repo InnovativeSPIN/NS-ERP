@@ -58,13 +58,14 @@ const RESIDENCE_TYPE_LABELS = {
 
 const GENDERS = ['male', 'female', 'other'];
 const ADMISSION_TYPES = ['regular', 'lateral', 'management'];
-const IDENTITY_KEYS = ['firstName', 'lastName', 'admissionNo', 'emisNo', 'aadharNo', 'admissionDate', 'admissionType', 'batch'] as const;
+const IDENTITY_KEYS = ['firstName', 'lastName', 'studentId', 'rollNumber', 'admissionNo', 'emisNo', 'aadharNo', 'admissionDate', 'admissionType', 'batch'] as const;
 type Section = 'contact' | 'identity' | 'academic' | 'address';
 
 const defaultPersonalData = {
   firstName: '',
   lastName: '',
-  registerNo: '',
+  studentId: '',
+  rollNumber: '',
   email: '',
   linkedinUrl: '',
   phone: '',
@@ -124,7 +125,8 @@ export default function PersonalInfo() {
           const newPersonalData = {
             firstName: apiData.firstName || '',
             lastName: apiData.lastName || '',
-            registerNo: apiData.studentId || apiData.rollNumber || '',
+            studentId: apiData.studentId || '',
+            rollNumber: apiData.rollNumber || '',
             email: apiData.email || '',
             linkedinUrl: bio.linkedinUrl || '',
             phone: apiData.phone || '',
@@ -201,6 +203,8 @@ export default function PersonalInfo() {
     } else if (editSection === 'identity') {
       if (!formValues.firstName?.trim()) errors.firstName = 'First name is required';
       if (!formValues.batch?.trim()) errors.batch = 'Batch is required';
+      if (!formValues.studentId?.trim()) errors.studentId = 'Register number is required';
+      if (!formValues.rollNumber?.trim()) errors.rollNumber = 'Roll number is required';
       if (formValues.aadharNo && !/^\d{12}$/.test(formValues.aadharNo.replace(/\s/g, ''))) errors.aadharNo = 'Aadhar number must be 12 digits';
     } else if (editSection === 'academic') {
       if (!formValues.dob) errors.dob = 'Date of Birth is required';
@@ -290,7 +294,7 @@ export default function PersonalInfo() {
           updatedData.alternatePhone = formValues.alternatePhone;
         } else if (editSection === 'identity') {
           for (const k of IDENTITY_KEYS) updatedData[k] = formValues[k];
-          updateUserData({ name: `${formValues.firstName} ${formValues.lastName || ''}`.trim() });
+          updateUserData({ name: `${formValues.firstName} ${formValues.lastName || ''}`.trim(), studentId: formValues.studentId });
         } else if (editSection === 'academic') {
           updatedData.gender = formValues.gender;
           updatedData.bloodGroup = formValues.bloodGroup;
@@ -402,7 +406,7 @@ export default function PersonalInfo() {
                     <div className="flex flex-wrap justify-center sm:justify-start gap-4 text-xs sm:text-sm font-medium text-gray-500 uppercase tracking-widest">
                       <div className="flex items-center gap-1.5">
                         <span className="text-gray-400">Reg No:</span>
-                        <span className="text-gray-900 font-bold">{personalData.registerNo || 'N/A'}</span>
+                        <span className="text-gray-900 font-bold">{personalData.studentId || 'N/A'}</span>
                       </div>
                       <div className="flex items-center gap-1.5">
                         <span className="text-gray-400">EMIS:</span>
@@ -511,6 +515,10 @@ export default function PersonalInfo() {
             className="shadow-lg h-full"
           >
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-6 sm:gap-y-8 gap-x-4 sm:gap-x-6">
+              <div>
+                <label className="text-xs font-bold text-muted-foreground uppercase tracking-widest mb-1.5 block">Roll Number</label>
+                <p className="text-lg font-bold text-foreground bg-muted/30 px-3 py-2 rounded-lg border border-border/50">{personalData.rollNumber || 'N/A'}</p>
+              </div>
               <div>
                 <label className="text-xs font-bold text-muted-foreground uppercase tracking-widest mb-1.5 block">Admission Number</label>
                 <p className="text-lg font-bold text-foreground bg-muted/30 px-3 py-2 rounded-lg border border-border/50">{personalData.admissionNo || 'N/A'}</p>
@@ -627,14 +635,6 @@ export default function PersonalInfo() {
 
           <div className="grid grid-cols-1 gap-4 mt-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <Label>Name</Label>
-                <Input value={user?.name || ''} disabled />
-              </div>
-              <div>
-                <Label>Register Number (set by the college)</Label>
-                <Input value={personalData.registerNo || ''} disabled />
-              </div>
             </div>
 
             {editSection === 'contact' && (
@@ -695,6 +695,8 @@ export default function PersonalInfo() {
                 {([
                   ['firstName', 'First name', 'text'],
                   ['lastName', 'Last name / initial', 'text'],
+                  ['studentId', 'Register number', 'text'],
+                  ['rollNumber', 'Roll number', 'text'],
                   ['admissionNo', 'Admission number', 'text'],
                   ['emisNo', 'EMIS number', 'text'],
                   ['aadharNo', 'Aadhar number', 'text'],

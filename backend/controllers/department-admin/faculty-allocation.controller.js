@@ -3,7 +3,7 @@ import ErrorResponse from '../../utils/errorResponse.js';
 import { models, sequelize } from '../../models/index.js';
 import { Op } from 'sequelize';
 import { oldSubjectSql } from '../../utils/pastRecords.js';
-import { pgDepartments } from '../../utils/pgDepartments.js';
+import { pgDepartments, isPgClass, programmeOf } from '../../utils/pgDepartments.js';
 
 const { FacultySubjectAssignment, Subject, Faculty, Class: ClassModel, Department, SubjectClassMapping } = models;
 
@@ -266,15 +266,17 @@ export const getFacultyAllocations = asyncHandler(async (req, res, next) => {
           // past (archived) subjects show only when a status filter asks for history
           ...(status && status !== 'active' ? {} : { where: { [Op.and]: [sequelize.literal(`NOT ${oldSubjectSql('subject')}`)] } })
         },
-        { model: ClassModel, as: 'class', required: false, attributes: ['id', 'name'] }
+        { model: ClassModel, as: 'class', required: false, attributes: ['id', 'name', 'branch_department_id'] }
       ],
       order: [['academic_year', 'DESC'], ['semester', 'ASC'], ['faculty_id', 'ASC']]
     });
 
     // Map subject fields to match frontend expectations
+    const pg = await pgDepartments();
     const mappedAllocations = allocations.map(allocation => {
       const allocationData = allocation.toJSON();
       if (allocationData.subject) {
+        allocationData.subject.programme = programmeOf(allocationData, pg);
         allocationData.subject = {
           id: allocationData.subject.id,
           code: allocationData.subject.subject_code,
@@ -628,7 +630,7 @@ export const getAllocationClasses = asyncHandler(async (req, res, next) => {
     res.status(200).json({
       success: true,
       count: classes.length,
-      data: classes.map((c) => ({ ...c.toJSON(), programme: pg.byId.has(c.branch_department_id) ? 'PG' : 'UG' }))
+      data: classes.map((c) => ({ ...c.toJSON(), programme: isPgClass(c, pg) ? 'PG' : 'UG' }))
     });
   } catch (error) {
     console.error('[GET CLASSES] Error:', error);

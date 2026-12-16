@@ -572,6 +572,13 @@ export default function SubjectAllocation() {
   // UG / PG filter for all three tabs
   const inProgramme = (subject: any) => !programme || (subject?.programme || 'UG') === programme;
   const shownClasses = classes.filter(c => inBranch(c.id) && inProgramme(c));
+  const programmeFilter = (
+    <select aria-label="Programme" value={programme} onChange={e => { setProgramme(e.target.value as '' | 'UG' | 'PG'); setAllocFilters(f => ({ ...f, class_id: '' })); }} className="border rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#511414]/20">
+      <option value="">UG and PG</option>
+      <option value="UG">UG only</option>
+      <option value="PG">PG only</option>
+    </select>
+  );
   const shownSubjects = subjects.filter(inProgramme);
   const shownMappings = mappings.filter(m => inProgramme(m.subject));
   const shownAllocations = allocations.filter(a => inProgramme(a.subject));
@@ -644,11 +651,6 @@ export default function SubjectAllocation() {
             </div>
             <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:ml-auto">
               {branchFilter}
-              <select aria-label="Programme" value={programme} onChange={e => { setProgramme(e.target.value as '' | 'UG' | 'PG'); setAllocFilters(f => ({ ...f, class_id: '' })); }} className="h-10 flex-1 sm:flex-none sm:w-36 border rounded-lg px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#511414]/20">
-                <option value="">UG and PG</option>
-                <option value="UG">UG only</option>
-                <option value="PG">PG only</option>
-              </select>
               <BulkUpload entity="subject-allocations" label="subject allocations" onDone={() => { fetchAllocations(); fetchMappings(); }} />
             </div>
           </div>
@@ -675,6 +677,7 @@ export default function SubjectAllocation() {
             <>
               {/* Filters & Add Button */}
               <div className="bg-white rounded-lg shadow p-4 mb-4 flex flex-wrap gap-3 items-center">
+                {programmeFilter}
                 <select
                   value={allocFilters.semester}
                   onChange={e => setAllocFilters(f => ({ ...f, semester: e.target.value }))}
@@ -979,6 +982,7 @@ export default function SubjectAllocation() {
             <>
               {/* Filters */}
               <div className="bg-white rounded-lg shadow p-4 mb-4 flex flex-wrap gap-3 items-center">
+                {programmeFilter}
                 <select
                   value={subjectFilters.period}
                   onChange={e => setSubjectFilters(f => ({ ...f, period: e.target.value }))}
@@ -1194,6 +1198,7 @@ export default function SubjectAllocation() {
             <>
               {/* Filters */}
               <div className="bg-white rounded-lg shadow p-4 mb-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+                {programmeFilter}
                 <select
                   value={allocFilters.semester}
                   onChange={e => setAllocFilters(f => ({ ...f, semester: e.target.value }))}

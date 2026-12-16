@@ -3,6 +3,7 @@ import ErrorResponse from '../../utils/errorResponse.js';
 import { models } from '../../models/index.js';
 import { Op } from 'sequelize';
 import { subjectPeriod } from '../../utils/pastRecords.js';
+import { pgDepartments, isPgClass } from '../../utils/pgDepartments.js';
 
 const { Subject, Department, Faculty, FacultySubjectAssignment, User } = models;
 
@@ -25,7 +26,6 @@ export const getDepartmentSubjects = asyncHandler(async (req, res, next) => {
 
   if (semester) where.semester = semester;
   if (status) where.status = status;
-  if (['UG', 'PG'].includes(programme)) where.programme = programme;
   const timing = subjectPeriod(period); // subjects of promoted (closed) classes are hidden unless asked for
   if (timing) where[Op.and] = [timing];
 
@@ -56,15 +56,23 @@ export const getDepartmentSubjects = asyncHandler(async (req, res, next) => {
     order: [['semester', 'ASC'], ['subject_name', 'ASC']]
   });
 
-  // Transform response to match frontend expectations
+  // Transform response to match frontend expectations. PG: saved as PG, an M.E. department's, or taught to an M.E. class
+  const pg = await pgDepartments();
+  const mapped = subjects.length ? await models.SubjectClassMapping.findAll({
+    where: { subject_id: subjects.map(s => s.id), status: 'active' },
+    attributes: ['subject_id'],
+    include: [{ model: models.Class, as: 'class', attributes: ['name', 'branch_department_id'] }]
+  }) : [];
+  const taughtToPg = new Set(mapped.filter(m => m.class && isPgClass(m.class, pg)).map(m => m.subject_id));
   const transformedSubjects = subjects.map(subject => {
     const obj = subject.toJSON();
     return {
       ...obj,
+      programme: obj.programme === 'PG' || pg.byId.has(obj.branch_department_id) || taughtToPg.has(obj.id) ? 'PG' : 'UG',
       name: obj.subject_name,
       code: obj.subject_code
     };
-  });
+  }).filter(s => !['UG', 'PG'].includes(programme) || s.programme === programme);
 
   res.status(200).json({
     success: true,

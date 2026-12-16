@@ -1,3 +1,4 @@
+import { pgDepartments, programmeOf } from '../../utils/pgDepartments.js';
 import ErrorResponse from '../../utils/errorResponse.js';
 import asyncHandler from '../../middleware/async.js';
 import { models, sequelize } from '../../models/index.js';
@@ -79,7 +80,7 @@ export const getMappings = asyncHandler(async (req, res, next) => {
       {
         model: Class,
         as: 'class',
-        attributes: ['id', 'name', 'semester']
+        attributes: ['id', 'name', 'semester', 'branch_department_id']
       },
       {
         model: Department,
@@ -91,9 +92,11 @@ export const getMappings = asyncHandler(async (req, res, next) => {
   });
 
   // Transform response to match frontend expectations
+  const pg = await pgDepartments();
   const transformedMappings = mappings.map(mapping => {
     const data = mapping.toJSON();
     if (data.subject) {
+      data.subject.programme = programmeOf(data, pg);
       data.subject = {
         id: data.subject.id,
         name: data.subject.subject_name,

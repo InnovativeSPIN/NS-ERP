@@ -20,6 +20,8 @@ const _editable = [
   Field('firstName', 'First name'),
   Field('lastName', 'Last name / initial'),
   Field('gender', 'Gender', kind: FieldKind.choice, options: ['male', 'female', 'other']),
+  Field('studentId', 'Register number'),
+  Field('rollNumber', 'Roll number'),
   Field('admissionNo', 'Admission number'),
   Field('emisNo', 'EMIS number'),
   Field('aadharNo', 'Aadhar number'),
@@ -75,7 +77,7 @@ Future<void> _editProfile(BuildContext context, WidgetRef ref, Map<String, dynam
   final parent = _json(bio['parentInfo']);
   final initial = <String, dynamic>{
     ...bio,
-    for (final k in ['firstName', 'lastName', 'gender', 'admissionNo', 'emisNo', 'admissionDate', 'admissionType', 'batch', 'email', 'phone']) k: d[k],
+    for (final k in ['studentId', 'rollNumber', 'firstName', 'lastName', 'gender', 'admissionNo', 'emisNo', 'admissionDate', 'admissionType', 'batch', 'email', 'phone']) k: d[k],
     'address': addr['street'],
     'city': addr['city'],
     'state': addr['state'],
@@ -219,6 +221,8 @@ class ProfilePage extends ConsumerWidget {
               'Department': dept['full_name'] ?? dept['short_name'],
               'Class': cls['name'],
               'Year / Semester': '${d['year'] ?? '-'} / ${d['semester'] ?? '-'}',
+              'Register No': d['studentId'],
+              'Roll No': d['rollNumber'],
               'Admission No': d['admissionNo'],
               'EMIS No': d['emisNo'],
               'Admission Type': d['admissionType'] ?? bio['admissionType'],
