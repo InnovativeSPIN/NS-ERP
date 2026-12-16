@@ -26,8 +26,12 @@ class In {
   final List<String> options;
   final String? from, root;
   final String show, value;
+
+  /// For a department list: the key of a "UG / PG" input that narrows it.
+  final String? pgBy;
   const In(this.key, this.label,
-      {this.kind = FieldKind.text,
+      {this.pgBy,
+      this.kind = FieldKind.text,
       this.required = false,
       this.number = false,
       this.multi = false,
@@ -345,14 +349,19 @@ Future<bool> askAndSend(BuildContext context, String title, List<In> inputs, Fut
     {Json initial = const {}}) async {
   // labels shown to the person -> values the server wants
   final choices = <String, Map<String, dynamic>>{};
+  final pg = <String, Set<String>>{}; // the M.E. departments among an input's choices
   try {
     for (final i in inputs) {
       if (i.from != null) {
         // "{id}" in the address comes from the record being changed
         final body = await Api.instance.get(fill(i.from!, initial));
+        final rows = asRows(dig(body, i.root ?? 'data'));
         choices[i.key] = {
-          for (final r in asRows(dig(body, i.root ?? 'data'))) fill(i.show, r): i.value.isEmpty ? r['value'] : dig(r, i.value)
+          for (final r in rows) fill(i.show, r): i.value.isEmpty ? r['value'] : dig(r, i.value)
         };
+        if (i.pgBy != null) {
+          pg[i.key] = {for (final r in rows) if (r['parent_id'] != null) fill(i.show, r)};
+        }
       } else if (i.options.isNotEmpty) {
         choices[i.key] = {for (final o in i.options) o: o == 'Yes' ? true : o == 'No' ? false : o};
       }
@@ -368,6 +377,11 @@ Future<bool> askAndSend(BuildContext context, String title, List<In> inputs, Fut
     if (v == null) return '';
     final map = choices[i.key];
     if (map == null) return '$v';
+    // an M.E. record is stored under its parent department, with the M.E. one as its branch
+    if (i.pgBy != null) {
+      final branch = map.entries.where((e) => pg[i.key]!.contains(e.key) && '${e.value}' == '${initial['branch_department_id']}').firstOrNull;
+      if (branch != null) return branch.key;
+    }
     return map.entries.where((e) => '${e.value}' == '$v').map((e) => e.key).firstOrNull ?? '';
   }
 
@@ -381,6 +395,8 @@ Future<bool> askAndSend(BuildContext context, String title, List<In> inputs, Fut
           Field(i.key, i.label,
               kind: choices.containsKey(i.key) ? FieldKind.choice : i.kind,
               options: choices[i.key]?.keys.toList() ?? const [],
+              dependsOn: i.pgBy,
+              allow: (other, o) => other.isEmpty || (other == 'PG') == pg[i.key]!.contains(o),
               required: i.required)
       ],
       onSave: (v, files) async {

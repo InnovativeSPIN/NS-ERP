@@ -12,8 +12,12 @@ class Field {
   final FieldKind kind;
   final List<String> options;
   final bool required;
+
+  /// A choice that is narrowed by another choice: [allow] is asked with that field's value.
+  final String? dependsOn;
+  final bool Function(String other, String option)? allow;
   const Field(this.key, this.label,
-      {this.kind = FieldKind.text, this.options = const [], this.required = false});
+      {this.kind = FieldKind.text, this.options = const [], this.required = false, this.dependsOn, this.allow});
 }
 
 /// One form screen for every "add / edit" job. [onSave] gets the typed values
@@ -92,8 +96,13 @@ class _FormPageState extends State<FormPage> {
     final c = _text[f.key]!;
     if (f.kind == FieldKind.choice) {
       // keep a value saved earlier even if it is no longer in the list
-      final options = [...f.options, if (c.text.isNotEmpty && !f.options.contains(c.text)) c.text];
+      final other = _text[f.dependsOn]?.text ?? '';
+      final options = f.dependsOn != null
+          ? [for (final o in f.options) if (f.allow!(other, o)) o]
+          : [...f.options, if (c.text.isNotEmpty && !f.options.contains(c.text)) c.text];
+      if (f.dependsOn != null && !options.contains(c.text)) c.text = '';
       return DropdownButtonFormField<String>(
+        key: ValueKey('${f.key}|$other'),
         initialValue: c.text.isEmpty ? null : c.text,
         isExpanded: true,
         decoration: InputDecoration(labelText: label),
@@ -102,7 +111,10 @@ class _FormPageState extends State<FormPage> {
             DropdownMenuItem(
                 value: o, child: Text('${o[0].toUpperCase()}${o.substring(1)}'.replaceAll('_', ' ')))
         ],
-        onChanged: (v) => c.text = v ?? '',
+        onChanged: (v) {
+          c.text = v ?? '';
+          if (widget.fields.any((x) => x.dependsOn == f.key)) setState(() {});
+        },
         validator: (v) => _check(f, v),
       );
     }

@@ -47,6 +47,7 @@ interface Department {
   id: number;
   short_name: string;
   full_name: string;
+  parent_id?: number | null; // set on the M.E. (PG) departments
 }
 
 export default function SuperAdminSubjectManagement() {
@@ -117,6 +118,7 @@ export default function SuperAdminSubjectManagement() {
   });
 
   const { shId, branchName } = useBranches();
+  const [formProgramme, setFormProgramme] = useState('all');
   const [filterBranch, setFilterBranch] = useState('all');
   const pgDept = (s: any) => departments.find((d: any) => d.parent_id && d.id === s.branch_department_id);
   const departmentLabel = (s: any) => pgDept(s)?.short_name
@@ -191,6 +193,7 @@ export default function SuperAdminSubjectManagement() {
       semester: '',
       status: 'active',
     });
+    setFormProgramme('all');
     setFormModal({ open: true, mode: 'add' });
   };
 
@@ -213,6 +216,7 @@ export default function SuperAdminSubjectManagement() {
       semester: subject.semester ? String(subject.semester) : '',
       status: subject.status,
     });
+    setFormProgramme(subject.available_to_all_departments || !subject.department_id ? 'all' : pgDept(subject) ? 'PG' : 'UG');
     setFormModal({ open: true, mode: 'edit', data: subject });
   };
 
@@ -813,6 +817,30 @@ export default function SuperAdminSubjectManagement() {
                   />
                 </div>
 
+                <div className="md:col-span-2">
+                  <label className="block text-sm font-medium text-gray-700 mb-1">UG / PG</label>
+                  <Select
+                    value={formProgramme}
+                    onValueChange={(value) => {
+                      setFormProgramme(value);
+                      const chosen = departments.find(d => String(d.id) === formData.department_id);
+                      if (chosen && value !== 'all' && (value === 'PG') !== Boolean(chosen.parent_id)) {
+                        setFormData({ ...formData, department_id: '', branch_department_id: '' });
+                      }
+                    }}
+                    disabled={formData.available_to_all_departments}
+                  >
+                    <SelectTrigger aria-label="UG or PG">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">UG and PG</SelectItem>
+                      <SelectItem value="UG">UG</SelectItem>
+                      <SelectItem value="PG">PG</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Department *</label>
                   <Select 
@@ -824,7 +852,7 @@ export default function SuperAdminSubjectManagement() {
                       <SelectValue placeholder="Select Department" />
                     </SelectTrigger>
                     <SelectContent>
-                      {departments.map(dept => (
+                      {departments.filter(dept => formProgramme === 'all' || (formProgramme === 'PG') === Boolean(dept.parent_id)).map(dept => (
                         <SelectItem key={dept.id} value={dept.id.toString()}>
                           {dept.full_name}
                         </SelectItem>

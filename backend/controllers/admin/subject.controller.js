@@ -12,9 +12,9 @@ const { Subject, Department, Class, Student } = models;
 
 async function placeSubject(departmentId, branch) {
   const pg = (await pgDepartments()).byId.get(departmentId);
-  if (pg) return { department_id: pg.parent_id, branch_department_id: pg.id };
+  if (pg) return { department_id: pg.parent_id, branch_department_id: pg.id, programme: 'PG' };
   const { sh } = await shDepartments();
-  return { department_id: departmentId, branch_department_id: departmentId === sh && Number(branch) ? Number(branch) : null };
+  return { department_id: departmentId, branch_department_id: departmentId === sh && Number(branch) ? Number(branch) : null, programme: 'UG' };
 }
 
 // @desc      Get all subjects with filters
@@ -255,6 +255,7 @@ export const createSubject = asyncHandler(async (req, res, next) => {
       description: description || null,
       department_id: available_to_all_departments ? null : placed.department_id,
       branch_department_id: available_to_all_departments ? null : placed.branch_department_id,
+      programme: available_to_all_departments ? 'UG' : placed.programme,
       semester: semester ? parseInt(semester) : null,
       sem_type: sem_type || (semester && parseInt(semester) % 2 === 1 ? 'odd' : 'even'),
       academic_year: academic_year || null,
@@ -350,7 +351,9 @@ export const updateSubject = asyncHandler(async (req, res, next) => {
     short_name
   } = req.body;
 
-  const placed = department_id ? await placeSubject(parseInt(department_id), req.body.branch_department_id) : null;
+  let placed = department_id ? await placeSubject(parseInt(department_id), req.body.branch_department_id) : null;
+  // an edit that sends an M.E. subject's stored (parent) department and no branch leaves it where it is
+  if (placed && !('branch_department_id' in req.body) && subject.programme === 'PG' && placed.department_id === subject.department_id) placed = null;
 
   // If code or name is being changed, check for duplicates (same department + code + name)
   if ((code && code !== subject.subject_code) || (name && name !== subject.subject_name)) {
@@ -389,6 +392,7 @@ export const updateSubject = asyncHandler(async (req, res, next) => {
     description: description !== undefined ? description : subject.description,
     department_id: available_to_all_departments ? null : (placed ? placed.department_id : subject.department_id),
     branch_department_id: available_to_all_departments ? null : (placed ? placed.branch_department_id : subject.branch_department_id),
+    programme: placed ? placed.programme : subject.programme,
     semester: semester !== undefined ? (semester ? parseInt(semester) : null) : subject.semester,
     sem_type: sem_type || subject.sem_type,
     academic_year: academic_year !== undefined ? academic_year : subject.academic_year,
@@ -516,7 +520,8 @@ export const getDepartmentsSemesters = asyncHandler(async (req, res, next) => {
       data: departments.map(d => ({
         id: d.id,
         short_name: d.short_name,
-        full_name: d.full_name
+        full_name: d.full_name,
+        parent_id: d.parent_id
       })),
       semesters: Array.from({ length: 8 }, (_, i) => i + 1),
       semTypes: ['odd', 'even'],
@@ -593,7 +598,7 @@ export const bulkUploadSubjects = asyncHandler(async (req, res, next) => {
           subject_code: code,
           subject_name: name,
           description: description || null,
-          department_id: parseInt(department_id),
+          ...(await placeSubject(parseInt(department_id))),
           semester: semesterNum,
           sem_type: sem_type || (semesterNum && semesterNum % 2 === 1 ? 'odd' : 'even'),
           academic_year: academic_year || null,
