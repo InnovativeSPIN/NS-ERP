@@ -3,6 +3,7 @@ import ErrorResponse from '../../utils/errorResponse.js';
 import { models, sequelize } from '../../models/index.js';
 import { Op } from 'sequelize';
 import { oldSubjectSql } from '../../utils/pastRecords.js';
+import { pgDepartments } from '../../utils/pgDepartments.js';
 
 const { FacultySubjectAssignment, Subject, Faculty, Class: ClassModel, Department, SubjectClassMapping } = models;
 
@@ -175,6 +176,7 @@ export const allocateSubjectToFaculty = asyncHandler(async (req, res, next) => {
       responseData.subject = {
         id: responseData.subject.id,
         code: responseData.subject.subject_code,
+        programme: responseData.subject.programme,
         name: responseData.subject.subject_name,
         semester: responseData.subject.semester,
         sem_type: responseData.subject.sem_type,
@@ -276,6 +278,7 @@ export const getFacultyAllocations = asyncHandler(async (req, res, next) => {
         allocationData.subject = {
           id: allocationData.subject.id,
           code: allocationData.subject.subject_code,
+          programme: allocationData.subject.programme,
           name: allocationData.subject.subject_name,
           semester: allocationData.subject.semester,
           sem_type: allocationData.subject.sem_type,
@@ -340,6 +343,7 @@ export const getAllocationDetails = asyncHandler(async (req, res, next) => {
     responseData.subject = {
       id: responseData.subject.id,
       code: responseData.subject.subject_code,
+      programme: responseData.subject.programme,
       name: responseData.subject.subject_name,
       semester: responseData.subject.semester,
       sem_type: responseData.subject.sem_type,
@@ -405,6 +409,7 @@ export const updateAllocation = asyncHandler(async (req, res, next) => {
     responseData.subject = {
       id: responseData.subject.id,
       code: responseData.subject.subject_code,
+      programme: responseData.subject.programme,
       name: responseData.subject.subject_name,
       semester: responseData.subject.semester,
       sem_type: responseData.subject.sem_type,
@@ -479,6 +484,7 @@ export const getAllocationSubjects = asyncHandler(async (req, res, next) => {
     const mappedSubjects = subjects.map(subject => ({
       id: subject.id,
       code: subject.subject_code,
+      programme: subject.programme,
       name: subject.subject_name,
       semester: subject.semester,
       sem_type: subject.sem_type,
@@ -612,16 +618,17 @@ export const getAllocationClasses = asyncHandler(async (req, res, next) => {
 
     const classes = await ClassModel.findAll({
       where,
-      attributes: ['id', 'name', 'capacity', 'room'],
+      attributes: ['id', 'name', 'capacity', 'room', 'branch_department_id'],
       order: [['name', 'ASC']],
     });
 
+    const pg = await pgDepartments();
     console.log('[GET CLASSES] Found classes:', classes.length);
 
     res.status(200).json({
       success: true,
       count: classes.length,
-      data: classes
+      data: classes.map((c) => ({ ...c.toJSON(), programme: pg.byId.has(c.branch_department_id) ? 'PG' : 'UG' }))
     });
   } catch (error) {
     console.error('[GET CLASSES] Error:', error);

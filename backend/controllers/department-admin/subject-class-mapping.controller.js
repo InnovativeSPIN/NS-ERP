@@ -98,6 +98,7 @@ export const getMappings = asyncHandler(async (req, res, next) => {
         id: data.subject.id,
         name: data.subject.subject_name,
         code: data.subject.subject_code,
+        programme: data.subject.programme,
         credits: data.subject.credits,
         type: data.subject.type,
         department_id: data.subject.department_id
@@ -147,6 +148,7 @@ export const getMapping = asyncHandler(async (req, res, next) => {
       id: data.subject.id,
       name: data.subject.subject_name,
       code: data.subject.subject_code,
+      programme: data.subject.programme,
       credits: data.subject.credits
     };
   }
@@ -235,6 +237,7 @@ export const createMapping = asyncHandler(async (req, res, next) => {
       id: responseData.subject.id,
       name: responseData.subject.subject_name,
       code: responseData.subject.subject_code,
+      programme: responseData.subject.programme,
       credits: responseData.subject.credits
     };
   }
@@ -349,6 +352,7 @@ export const getUnmappedSubjects = asyncHandler(async (req, res, next) => {
     .map(subject => ({
       id: subject.id,
       code: subject.subject_code,
+      programme: subject.programme,
       name: subject.subject_name
     }));
 

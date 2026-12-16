@@ -571,6 +571,7 @@ export default function SubjectAllocation() {
 
   // UG / PG filter for all three tabs
   const inProgramme = (subject: any) => !programme || (subject?.programme || 'UG') === programme;
+  const shownClasses = classes.filter(c => inBranch(c.id) && inProgramme(c));
   const shownSubjects = subjects.filter(inProgramme);
   const shownMappings = mappings.filter(m => inProgramme(m.subject));
   const shownAllocations = allocations.filter(a => inProgramme(a.subject));
@@ -641,13 +642,15 @@ export default function SubjectAllocation() {
               </h1>
               <p className="text-gray-500 mt-1 text-sm">Assign faculty to subjects for each class and academic year</p>
             </div>
-            {branchFilter}
-            <select aria-label="Programme" value={programme} onChange={e => setProgramme(e.target.value as '' | 'UG' | 'PG')} className="border rounded-lg px-3 py-2 text-sm bg-white">
-              <option value="">UG and PG</option>
-              <option value="UG">UG only</option>
-              <option value="PG">PG only</option>
-            </select>
-            <BulkUpload entity="subject-allocations" label="subject allocations" onDone={() => { fetchAllocations(); fetchMappings(); }} />
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:ml-auto">
+              {branchFilter}
+              <select aria-label="Programme" value={programme} onChange={e => { setProgramme(e.target.value as '' | 'UG' | 'PG'); setAllocFilters(f => ({ ...f, class_id: '' })); }} className="h-10 flex-1 sm:flex-none sm:w-36 border rounded-lg px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#511414]/20">
+                <option value="">UG and PG</option>
+                <option value="UG">UG only</option>
+                <option value="PG">PG only</option>
+              </select>
+              <BulkUpload entity="subject-allocations" label="subject allocations" onDone={() => { fetchAllocations(); fetchMappings(); }} />
+            </div>
           </div>
 
           {/* Tabs */}
@@ -689,7 +692,7 @@ export default function SubjectAllocation() {
                   className="border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#511414]/20"
                 >
                   <option value="">All Classes</option>
-                  {classes.filter((x) => inBranch(x.id)).map(c => (
+                  {shownClasses.map(c => (
                     <option key={c.id} value={c.id.toString()}>
                       {c.name} {c.room ? `| ${c.room}` : ''}
                     </option>
@@ -866,7 +869,7 @@ export default function SubjectAllocation() {
                             className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#511414]/20"
                           >
                             <option value="">Select Class</option>
-                            {classes.filter((x) => inBranch(x.id)).map(c => (
+                            {shownClasses.map(c => (
                               <option key={c.id} value={c.id}>
                                 {c.name}
                               </option>
@@ -1002,7 +1005,7 @@ export default function SubjectAllocation() {
                   className="border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#511414]/20"
                 >
                   <option value="">All Classes</option>
-                  {classes.filter((x) => inBranch(x.id)).map(c => (
+                  {shownClasses.map(c => (
                     <option key={c.id} value={c.id.toString()}>
                       {c.name} {c.room ? `| ${c.room}` : ''}
                     </option>
@@ -1379,7 +1382,7 @@ export default function SubjectAllocation() {
                       className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#511414]/30"
                     >
                       <option value="">— Select class —</option>
-                      {classes.filter((x) => inBranch(x.id)).map(c => (
+                      {shownClasses.map(c => (
                         <option key={c.id} value={c.id}>
                           {c.name} {c.room ? `| Room ${c.room}` : ''} {c.capacity ? `| ${c.capacity} students` : ''}
                         </option>
