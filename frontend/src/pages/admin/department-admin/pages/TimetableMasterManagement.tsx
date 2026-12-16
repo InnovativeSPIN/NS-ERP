@@ -62,6 +62,7 @@ interface TimetableMaster {
   asst_coordinator_id: number | null;
   timetable_incharge_id: number | null;
   hod_id: number | null;
+  name?: string | null;
   class?: { name: string };
   department?: { short_name?: string; full_name?: string };
   class_coordinator?: { Name: string };
@@ -346,6 +347,29 @@ export default function TimetableMasterManagement() {
         description: errorMessage,
         variant: "destructive",
       });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const [renaming, setRenaming] = useState<{ id: number; name: string } | null>(null);
+  const handleRename = async () => {
+    if (!renaming) return;
+    try {
+      setLoading(true);
+      const response = await fetch(`/api/v1/timetable-master/${renaming.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${authToken}` },
+        body: JSON.stringify({ name: renaming.name }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || data.message || "Could not rename the timetable");
+      const name = renaming.name.trim() || null;
+      setTimetables((prev) => prev.map((t) => (t.id === renaming.id ? { ...t, name } : t)));
+      setRenaming(null);
+      toast({ title: "Timetable name saved" });
+    } catch (error) {
+      toast({ title: "Error", description: error instanceof Error ? error.message : "Could not rename the timetable", variant: "destructive" });
     } finally {
       setLoading(false);
     }
@@ -667,7 +691,7 @@ export default function TimetableMasterManagement() {
                   <div className="flex-1">
                     <CardTitle className="flex items-center gap-2">
                       <Calendar className="w-4 h-4" />
-                      {timetable.class?.name} - {timetable.academic_year}
+                      {timetable.name || `${timetable.class?.name} - ${timetable.academic_year}`}
                     </CardTitle>
                     <CardDescription>
                       Semester {timetable.semester} ({timetable.semester_type}) | Batch: {timetable.batch}
@@ -746,6 +770,15 @@ export default function TimetableMasterManagement() {
                   <Button
                     size="sm"
                     variant="outline"
+                    onClick={() => setRenaming({ id: timetable.id, name: timetable.name || `${timetable.class?.name} - ${timetable.academic_year}` })}
+                  >
+                    <Edit2 className="w-4 h-4 mr-2" />
+                    Rename
+                  </Button>
+
+                  <Button
+                    size="sm"
+                    variant="outline"
                     onClick={() => navigate(`/admin/department-admin/timetable-master/${timetable.id}/slots`)}
                   >
                     <Clock className="w-4 h-4 mr-2" />
@@ -795,6 +828,31 @@ export default function TimetableMasterManagement() {
           ))
         )}
       </motion.div>
+
+      <Dialog open={!!renaming} onOpenChange={(open) => { if (!open) setRenaming(null); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Change timetable name</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={(e) => { e.preventDefault(); handleRename(); }} className="space-y-4">
+            <div>
+              <Label htmlFor="timetable-name">Timetable name</Label>
+              <Input
+                id="timetable-name"
+                autoFocus
+                maxLength={100}
+                value={renaming?.name ?? ""}
+                onChange={(e) => setRenaming((r) => r && { ...r, name: e.target.value })}
+              />
+              <p className="text-xs text-muted-foreground mt-1">Leave empty to go back to class and academic year.</p>
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" onClick={() => setRenaming(null)}>Cancel</Button>
+              <Button type="submit" disabled={loading}>Save</Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       {/* Coordinator Assignment Dialog */}
       <Dialog open={isCoordinatorDialogOpen} onOpenChange={(open) => {

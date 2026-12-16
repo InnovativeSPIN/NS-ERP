@@ -7,6 +7,11 @@ const TimetableMaster = (sequelize) => {
       primaryKey: true,
       autoIncrement: true
     },
+    name: {
+      type: DataTypes.STRING(100),
+      allowNull: true,
+      comment: 'optional display name; empty: class - academic year'
+    },
     class_id: {
       type: DataTypes.INTEGER,
       allowNull: false,

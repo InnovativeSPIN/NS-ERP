@@ -6,6 +6,28 @@ import fs from 'fs';
 import { promises as fsPromises } from 'fs';
 const { Student, Department, Class: ClassModel, Subject, StudentBio, CourseLessonPlan, Faculty } = models;
 
+// The model hides inactive students from rosters and logins. The admins who manage
+// student records must still reach them, or an inactive student can never be changed again.
+const ADMIN_ROLES = ['superadmin', 'super-admin', 'executiveadmin', 'academicadmin'];
+const AllStudents = () => Student.unscoped();
+
+// A blank optional field is "no value": stored as '' it collides with the next blank one
+// in a unique column. Returns what is already taken, in words, or null.
+async function cleanUnique(body, selfId = 0) {
+  for (const k of ['email', 'emisNo', 'admissionNo']) {
+    if (typeof body[k] === 'string') body[k] = body[k].trim() || null;
+  }
+  for (const [k, label] of [['studentId', 'register number'], ['email', 'email'], ['emisNo', 'EMIS number']]) {
+    if (!body[k]) continue;
+    const other = await AllStudents().findOne({ where: { [k]: body[k], id: { [Op.ne]: selfId } } });
+    if (!other) continue;
+    const name = `${other.firstName} ${other.lastName}`.replace(/ \.$/, '');
+    const hint = other.status === 'inactive' ? ' They are inactive: open "Inactive students" and set the status to active instead of adding them again.' : '';
+    return `The ${label} ${body[k]} already belongs to ${name} (${other.studentId}).${hint}`;
+  }
+  return null;
+}
+
 // Helper function to ensure parentInfo has all required fields with defaults
 const ensureCompleteParentInfo = (parentInfo) => {
   if (!parentInfo) return null;
@@ -108,7 +130,7 @@ export const getAllStudents = asyncHandler(async (req, res, next) => {
   }
 
   // Filter by status
-  if (req.query.status) {
+  if (req.query.status && req.query.status !== 'current') {
     where.status = req.query.status;
   }
 
@@ -195,7 +217,8 @@ export const getStudent = asyncHandler(async (req, res, next) => {
   }
 
   console.log(`[GET_STUDENT] Attempting to find student with ID: "${req.params.id}"`);
-  const student = await Student.findByPk(req.params.id, {
+  const visible = ADMIN_ROLES.includes(req.user.role) ? AllStudents() : Student;
+  const student = await visible.findByPk(req.params.id, {
     attributes: { exclude: ['userId'] },
     include: [
       { model: Department, as: 'department', attributes: ['short_name', 'full_name'] },
@@ -324,6 +347,9 @@ export const createStudent = asyncHandler(async (req, res, next) => {
     req.body.departmentId = req.body.departmentId.id ? parseInt(req.body.departmentId.id, 10) : null;
   }
 
+  const taken = await cleanUnique(req.body);
+  if (taken) return next(new ErrorResponse(taken, 400));
+
   await placeByYear(req.body);
   const student = await Student.create(req.body);
 
@@ -376,7 +402,7 @@ export const createStudent = asyncHandler(async (req, res, next) => {
 // @route     PUT /api/v1/students/:id
 // @access    Private/Admin
 export const updateStudent = asyncHandler(async (req, res, next) => {
-  let student = await Student.findByPk(req.params.id, { attributes: { exclude: ['userId'] } });
+  let student = await AllStudents().findByPk(req.params.id, { attributes: { exclude: ['userId'] } });
 
   if (!student) {
     return next(new ErrorResponse(`Student not found with id of ${req.params.id}`, 404));
@@ -415,21 +441,8 @@ export const updateStudent = asyncHandler(async (req, res, next) => {
 
   // Update student profile
   try {
-    // If studentId is being updated, check for duplicates exclusively
-    if (profileData.studentId && profileData.studentId !== student.studentId) {
-      const existingStudent = await Student.findOne({ where: { studentId: profileData.studentId } });
-      if (existingStudent) {
-        return next(new ErrorResponse(`Student ID '${profileData.studentId}' is already in use by another student`, 400));
-      }
-    }
-
-    // Explicitly check for email duplication before updating
-    if (profileData.email && profileData.email !== student.email) {
-      const existingEmail = await Student.findOne({ where: { email: profileData.email } });
-      if (existingEmail) {
-        return next(new ErrorResponse(`Email '${profileData.email}' is already in use by another student`, 400));
-      }
-    }
+    const taken = await cleanUnique(profileData, student.id);
+    if (taken) return next(new ErrorResponse(taken, 400));
 
     // a change of department, semester or branch can move a student into or out of S&H
     if (['departmentId', 'semester', 'branch_department_id'].some((k) => profileData[k] != null && Number(profileData[k]) !== Number(student[k]))) {
@@ -437,7 +450,7 @@ export const updateStudent = asyncHandler(async (req, res, next) => {
     }
 
     console.log('Updating student with data:', JSON.stringify(profileData, null, 2));
-    await Student.update(profileData, { where: { id: req.params.id } });
+    await AllStudents().update(profileData, { where: { id: req.params.id } });
   } catch (err) {
     console.error('Error updating student profile:', err.message, 'Errors:', err.errors);
     return next(new ErrorResponse(`Failed to update student: ${err.message}`, 400));
@@ -469,7 +482,7 @@ export const updateStudent = asyncHandler(async (req, res, next) => {
   }
 
   // Fetch updated student with department and class info
-  student = await Student.findByPk(req.params.id, {
+  student = await AllStudents().findByPk(req.params.id, {
     attributes: { exclude: ['userId'] },
     include: [
       { model: Department, as: 'department', attributes: ['short_name', 'full_name'] },
@@ -517,7 +530,7 @@ export const updateStudent = asyncHandler(async (req, res, next) => {
 // @route     DELETE /api/v1/students/:id
 // @access    Private/Admin
 export const deleteStudent = asyncHandler(async (req, res, next) => {
-  const student = await Student.findByPk(req.params.id, { attributes: { exclude: ['userId'] } });
+  const student = await AllStudents().findByPk(req.params.id, { attributes: { exclude: ['userId'] } });
 
   if (!student) {
     return next(new ErrorResponse(`Student not found with id of ${req.params.id}`, 404));
@@ -528,7 +541,10 @@ export const deleteStudent = asyncHandler(async (req, res, next) => {
     return next(new ErrorResponse(`This student has records in the college (${describeLinks(links)}), so the account cannot be deleted. Set the status to inactive instead: it stops the sign-in and keeps the history.`, 409));
   }
 
-  await student.destroy();
+  await Student.sequelize.transaction(async (transaction) => {
+    await models.StudentSemesterHistory.destroy({ where: { studentId: student.id }, transaction });
+    await student.destroy({ transaction });
+  });
 
   res.status(200).json({
     success: true,
@@ -587,11 +603,14 @@ export const getStudentsByDepartment = asyncHandler(async (req, res, next) => {
 // @route     PUT /api/v1/students/:id/status
 // @access    Private/Admin
 export const updateStudentStatus = asyncHandler(async (req, res, next) => {
-  await Student.update(
+  if (!Student.getAttributes().status.values.includes(req.body.status)) {
+    return next(new ErrorResponse('Choose a valid status', 400));
+  }
+  await AllStudents().update(
     { status: req.body.status },
     { where: { id: req.params.id } }
   );
-  const student = await Student.findByPk(req.params.id, { attributes: { exclude: ['userId'] } });
+  const student = await AllStudents().findByPk(req.params.id, { attributes: { exclude: ['userId'] } });
 
   if (!student) {
     return next(new ErrorResponse(`Student not found with id of ${req.params.id}`, 404));
@@ -609,7 +628,7 @@ export const updateStudentStatus = asyncHandler(async (req, res, next) => {
 // @route     PUT /api/v1/students/:id/change-password
 // @access    Private/Admin
 export const changePassword = asyncHandler(async (req, res, next) => {
-  const student = await Student.findByPk(req.params.id);
+  const student = await AllStudents().findByPk(req.params.id);
 
   if (!student) {
     return next(new ErrorResponse(`Student not found with id of ${req.params.id}`, 404));
@@ -696,14 +715,36 @@ export const updateMyProfile = asyncHandler(async (req, res, next) => {
     return next(new ErrorResponse('Student profile not found', 404));
   }
 
-  // Update Student Core details (only those that are allowed to be changed)
-  if (email) {
-    const taken = await Student.findOne({ where: { email } });
-    if (taken && taken.id !== student.id) return next(new ErrorResponse('This email is already used by another student', 400));
-    student.email = email;
+  // Core fields a student may change. Register number, department, class, semester, year and status stay with the college.
+  const core = {};
+  for (const k of ['firstName', 'lastName', 'gender', 'admissionNo', 'emisNo', 'admissionDate', 'admissionType', 'batch']) {
+    if (req.body[k] === undefined) continue;
+    core[k] = typeof req.body[k] === 'string' ? req.body[k].trim() : req.body[k];
   }
-  if (phone) student.phone = phone;
-  await student.save();
+  if (email) core.email = email;
+  if (phone) core.phone = phone;
+
+  if (core.firstName === '' || core.firstName === null) return next(new ErrorResponse('First name is required', 400));
+  if (core.lastName === null) core.lastName = '';
+  if (core.batch === '' || core.batch === null) return next(new ErrorResponse('Batch is required', 400));
+  if (core.gender !== undefined) {
+    core.gender = String(core.gender || '').toLowerCase();
+    if (!['male', 'female', 'other'].includes(core.gender)) return next(new ErrorResponse('Gender must be male, female or other', 400));
+  }
+  if (core.admissionType !== undefined) {
+    core.admissionType = String(core.admissionType || '').toLowerCase();
+    if (!['regular', 'lateral', 'management'].includes(core.admissionType)) return next(new ErrorResponse('Admission type must be regular, lateral or management', 400));
+  }
+  if (core.admissionDate !== undefined) {
+    core.admissionDate = core.admissionDate || null;
+    if (core.admissionDate && isNaN(new Date(core.admissionDate))) return next(new ErrorResponse('Admission date is not a valid date', 400));
+  }
+  const taken = await cleanUnique(core, student.id);
+  if (taken) return next(new ErrorResponse(taken, 400));
+
+  student.set(core);
+  // no hooks: the update hook moves a student to another class when batch changes, and a profile edit must not
+  await student.save({ hooks: false });
 
   // Find or Create StudentBio
   let bio = await StudentBio.findOne({ where: { studentId: req.user.id } });
@@ -810,7 +851,7 @@ export const uploadStudentPhotoAdmin = asyncHandler(async (req, res, next) => {
     return next(new ErrorResponse('No file uploaded', 400));
   }
 
-  const student = await Student.findByPk(req.params.id);
+  const student = await AllStudents().findByPk(req.params.id);
   if (!student) {
     return next(new ErrorResponse(`Student not found with id of ${req.params.id}`, 404));
   }
@@ -835,7 +876,7 @@ export const uploadStudentPhotoAdmin = asyncHandler(async (req, res, next) => {
     await fsPromises.rename(req.file.path, filepath);
 
     const photoPath = `/uploads/photos/${filename}`;
-    await Student.update({ photo: photoPath }, { where: { id: req.params.id } });
+    await AllStudents().update({ photo: photoPath }, { where: { id: req.params.id } });
 
     res.status(200).json({
       success: true,

@@ -19,7 +19,9 @@ import {
   ShieldCheck,
   Shield,
 } from 'lucide-react';
-import { ClipboardCheck, List, IndianRupee, UserCircle } from 'lucide-react';
+import { ClipboardCheck, List, IndianRupee, UserCircle, BookOpen } from 'lucide-react';
+import { enterTeachingView } from '@/utils/teachingView';
+import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { useHoverSidebar } from '@/components/common/useHoverSidebar';
 
@@ -209,6 +211,17 @@ export function ExecutiveAdminSidebar({
       </nav>
 
       <div className="p-4 border-t border-sidebar-border space-y-3 bg-sidebar-accent/5">
+        {user?.role !== 'secretary' && (
+          <button
+            type="button"
+            onClick={() => enterTeachingView().then((error) => error && toast.error(error))}
+            title="My subjects, course plans, attendance and marks"
+            className="w-full flex items-center justify-center gap-3 px-3 py-3 rounded-lg transition-all font-bold text-sm cursor-pointer pointer-events-auto bg-secondary/15 text-white border border-secondary/40 hover:bg-secondary/30"
+          >
+            <BookOpen className="w-5 h-5 flex-shrink-0" />
+            {!effectiveCollapsed && <span className="whitespace-nowrap overflow-hidden">My Teaching</span>}
+          </button>
+        )}
         <button
           type="button"
           onClick={handleLogout}

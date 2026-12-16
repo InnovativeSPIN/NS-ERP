@@ -89,6 +89,7 @@ Widget students({bool edit = false, bool delete = true}) => ResourcePage(Res(
       'Students',
       '/students',
       query: const {'limit': 5000},
+      show: edit ? const ('status', {'Current students': 'current', 'Inactive students': 'inactive'}) : null,
       line: '{firstName} {lastName}',
       sub: '{rollNumber} • {department.short_name} • Sem {semester}',
       filters: const ['department.short_name', 'semester', 'batch', 'status'],
@@ -110,7 +111,7 @@ Widget students({bool edit = false, bool delete = true}) => ResourcePage(Res(
         const Act('Projects', '/student/projects/student/{id}', method: 'GET', confirm: false),
         if (edit) ...const [
           Act('Change status', '/students/{id}/status',
-              inputs: [In('status', 'Status', options: ['active', 'inactive', 'graduated', 'discontinued'], required: true)]),
+              inputs: [In('status', 'Status', options: ['active', 'inactive', 'graduated', 'dropped', 'suspended'], required: true)]),
           Act('Change password', '/students/{id}/change-password', inputs: [In('password', 'New password', required: true)]),
         ],
       ],

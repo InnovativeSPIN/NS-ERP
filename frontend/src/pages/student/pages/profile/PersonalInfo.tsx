@@ -56,7 +56,15 @@ const RESIDENCE_TYPE_LABELS = {
   other: 'Other'
 };
 
+const GENDERS = ['male', 'female', 'other'];
+const ADMISSION_TYPES = ['regular', 'lateral', 'management'];
+const IDENTITY_KEYS = ['firstName', 'lastName', 'admissionNo', 'emisNo', 'aadharNo', 'admissionDate', 'admissionType', 'batch'] as const;
+type Section = 'contact' | 'identity' | 'academic' | 'address';
+
 const defaultPersonalData = {
+  firstName: '',
+  lastName: '',
+  registerNo: '',
   email: '',
   linkedinUrl: '',
   phone: '',
@@ -87,7 +95,7 @@ export default function PersonalInfo() {
 
   const [personalData, setPersonalData] = useState<any>(defaultPersonalData);
   const [formValues, setFormValues] = useState<any>(defaultPersonalData);
-  const [editSection, setEditSection] = useState<'contact' | 'academic' | 'address' | null>(null);
+  const [editSection, setEditSection] = useState<Section | null>(null);
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
@@ -114,6 +122,9 @@ export default function PersonalInfo() {
           }
 
           const newPersonalData = {
+            firstName: apiData.firstName || '',
+            lastName: apiData.lastName || '',
+            registerNo: apiData.studentId || apiData.rollNumber || '',
             email: apiData.email || '',
             linkedinUrl: bio.linkedinUrl || '',
             phone: apiData.phone || '',
@@ -133,9 +144,9 @@ export default function PersonalInfo() {
             admissionNo: apiData.admissionNo || '',
             emisNo: apiData.emisNo || '',
             batch: apiData.batch || '',
-            admissionDate: bio.admissionDate || '',
-            admissionType: bio.admissionType || 'Regular',
-            residenceType: bio.residenceType || 'Hosteler',
+            admissionDate: String(apiData.admissionDate || '').slice(0, 10),
+            admissionType: apiData.admissionType || '',
+            residenceType: bio.residenceType || '',
           };
 
           setPersonalData(newPersonalData);
@@ -187,6 +198,10 @@ export default function PersonalInfo() {
       if (formValues.linkedinUrl && !/linkedin\.com\//i.test(formValues.linkedinUrl)) {
         errors.linkedinUrl = 'Enter your LinkedIn link, e.g. linkedin.com/in/yourname';
       }
+    } else if (editSection === 'identity') {
+      if (!formValues.firstName?.trim()) errors.firstName = 'First name is required';
+      if (!formValues.batch?.trim()) errors.batch = 'Batch is required';
+      if (formValues.aadharNo && !/^\d{12}$/.test(formValues.aadharNo.replace(/\s/g, ''))) errors.aadharNo = 'Aadhar number must be 12 digits';
     } else if (editSection === 'academic') {
       if (!formValues.dob) errors.dob = 'Date of Birth is required';
       else {
@@ -216,7 +231,7 @@ export default function PersonalInfo() {
     return true;
   };
 
-  const handleEditClick = (section: 'contact' | 'academic' | 'address') => {
+  const handleEditClick = (section: Section) => {
     setFormValues(personalData);
     setEditSection(section);
     setFormErrors({});
@@ -241,7 +256,11 @@ export default function PersonalInfo() {
         // saved with https:// so the link opens
         payload.linkedinUrl = formValues.linkedinUrl && !/^https?:\/\//i.test(formValues.linkedinUrl) ? `https://${formValues.linkedinUrl.trim()}` : formValues.linkedinUrl;
         payload.alternatePhone = formValues.alternatePhone;
+      } else if (editSection === 'identity') {
+        // only what changed, so an untouched field is never rewritten
+        for (const k of IDENTITY_KEYS) if (formValues[k] !== personalData[k]) payload[k] = formValues[k];
       } else if (editSection === 'academic') {
+        if (formValues.gender && formValues.gender !== personalData.gender) payload.gender = formValues.gender;
         payload.bloodGroup = formValues.bloodGroup;
         payload.motherTongue = formValues.motherTongue;
         payload.nationality = formValues.nationality;
@@ -269,7 +288,11 @@ export default function PersonalInfo() {
           updatedData.phone = formValues.phone;
           updatedData.linkedinUrl = formValues.linkedinUrl;
           updatedData.alternatePhone = formValues.alternatePhone;
+        } else if (editSection === 'identity') {
+          for (const k of IDENTITY_KEYS) updatedData[k] = formValues[k];
+          updateUserData({ name: `${formValues.firstName} ${formValues.lastName || ''}`.trim() });
         } else if (editSection === 'academic') {
+          updatedData.gender = formValues.gender;
           updatedData.bloodGroup = formValues.bloodGroup;
           updatedData.motherTongue = formValues.motherTongue;
           updatedData.nationality = formValues.nationality;
@@ -378,8 +401,8 @@ export default function PersonalInfo() {
                     
                     <div className="flex flex-wrap justify-center sm:justify-start gap-4 text-xs sm:text-sm font-medium text-gray-500 uppercase tracking-widest">
                       <div className="flex items-center gap-1.5">
-                        <span className="text-gray-400">Roll:</span>
-                        <span className="text-gray-900 font-bold">{personalData.admissionNo || 'N/A'}</span>
+                        <span className="text-gray-400">Reg No:</span>
+                        <span className="text-gray-900 font-bold">{personalData.registerNo || 'N/A'}</span>
                       </div>
                       <div className="flex items-center gap-1.5">
                         <span className="text-gray-400">EMIS:</span>
@@ -394,7 +417,7 @@ export default function PersonalInfo() {
                       {personalData.batch || 'N/A'} Batch
                     </span>
                     <span className="px-3 py-1 bg-amber-100/50 text-amber-700 text-[10px] sm:text-xs font-bold rounded-full border border-amber-200 uppercase tracking-wider">
-                      {personalData.residenceType || 'Day Scholar'}
+                      {RESIDENCE_TYPE_LABELS[personalData.residenceType as keyof typeof RESIDENCE_TYPE_LABELS] || 'Residence N/A'}
                     </span>
                   </div>
                 </div>
@@ -413,8 +436,11 @@ export default function PersonalInfo() {
         <Button size="sm" variant="outline" onClick={() => handleEditClick('contact')} className="w-full sm:w-auto">
           <Edit className="w-4 h-4" /> Edit Contact
         </Button>
-        <Button size="sm" variant="outline" onClick={() => handleEditClick('academic')} className="w-full sm:w-auto">
+        <Button size="sm" variant="outline" onClick={() => handleEditClick('identity')} className="w-full sm:w-auto">
           <Edit className="w-4 h-4" /> Edit Academic
+        </Button>
+        <Button size="sm" variant="outline" onClick={() => handleEditClick('academic')} className="w-full sm:w-auto">
+          <Edit className="w-4 h-4" /> Edit Personal
         </Button>
         <Button size="sm" variant="outline" onClick={() => handleEditClick('address')} className="w-full sm:w-auto">
           <Edit className="w-4 h-4" /> Edit Address
@@ -503,7 +529,7 @@ export default function PersonalInfo() {
               </div>
               <div>
                 <label className="text-xs font-bold text-muted-foreground uppercase tracking-widest mb-1.5 block">Admission Type</label>
-                <p className="text-base font-semibold">{personalData.admissionType || 'Regular'}</p>
+                <p className="text-base font-semibold capitalize">{personalData.admissionType || 'N/A'}</p>
               </div>
               <div>
                 <label className="text-xs font-bold text-muted-foreground uppercase tracking-widest mb-1.5 block">Batch</label>
@@ -511,7 +537,7 @@ export default function PersonalInfo() {
               </div>
               <div>
                 <label className="text-xs font-bold text-muted-foreground uppercase tracking-widest mb-1.5 block">Residence</label>
-                <p className="text-base font-semibold">{personalData.residenceType || 'Hostel'}</p>
+                <p className="text-base font-semibold">{RESIDENCE_TYPE_LABELS[personalData.residenceType as keyof typeof RESIDENCE_TYPE_LABELS] || 'N/A'}</p>
               </div>
             </div>
           </SectionCard>
@@ -534,7 +560,7 @@ export default function PersonalInfo() {
               </div>
               <div>
                 <label className="text-xs font-bold text-muted-foreground uppercase tracking-widest mb-1.5 block">Gender</label>
-                <p className="text-base font-semibold">{personalData.gender || 'N/A'}</p>
+                <p className="text-base font-semibold capitalize">{personalData.gender || 'N/A'}</p>
               </div>
               <div>
                 <label className="text-xs font-bold text-muted-foreground uppercase tracking-widest mb-1.5 block">Mother Tongue</label>
@@ -589,11 +615,12 @@ export default function PersonalInfo() {
       </div>
 
       <Dialog open={!!editSection} onOpenChange={(open) => { if (!open) closeEditDialog(); }}>
-        <DialogContent className="sm:max-w-2xl">
+        <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
               {editSection === 'contact' && 'Edit Contact Information'}
-              {editSection === 'academic' && 'Edit Academic / Personal Details'}
+              {editSection === 'identity' && 'Edit Academic & Identity'}
+              {editSection === 'academic' && 'Edit Personal Details'}
               {editSection === 'address' && 'Edit Address Details'}
             </DialogTitle>
           </DialogHeader>
@@ -601,12 +628,12 @@ export default function PersonalInfo() {
           <div className="grid grid-cols-1 gap-4 mt-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <Label>Name (uneditable)</Label>
+                <Label>Name</Label>
                 <Input value={user?.name || ''} disabled />
               </div>
               <div>
-                <Label>Roll Number (uneditable)</Label>
-                <Input value={personalData.admissionNo || ''} disabled />
+                <Label>Register Number (set by the college)</Label>
+                <Input value={personalData.registerNo || ''} disabled />
               </div>
             </div>
 
@@ -663,8 +690,56 @@ export default function PersonalInfo() {
               </>
             )}
 
+            {editSection === 'identity' && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {([
+                  ['firstName', 'First name', 'text'],
+                  ['lastName', 'Last name / initial', 'text'],
+                  ['admissionNo', 'Admission number', 'text'],
+                  ['emisNo', 'EMIS number', 'text'],
+                  ['aadharNo', 'Aadhar number', 'text'],
+                  ['admissionDate', 'Admission date', 'date'],
+                  ['batch', 'Batch (e.g. 2025-2029)', 'text'],
+                ] as const).map(([key, label, type]) => (
+                  <div key={key}>
+                    <Label htmlFor={key} className={formErrors[key] ? 'text-destructive' : ''}>{label}</Label>
+                    <Input
+                      id={key}
+                      type={type}
+                      value={formValues[key] || ''}
+                      onChange={(e) => setFormValues((prev: any) => ({ ...prev, [key]: e.target.value }))}
+                      className={formErrors[key] ? 'border-destructive focus:border-destructive' : ''}
+                    />
+                    {formErrors[key] && <p className="text-xs text-destructive mt-1 flex items-center gap-1"><AlertCircle className="w-3 h-3" />{formErrors[key]}</p>}
+                  </div>
+                ))}
+                <div>
+                  <Label>Admission type</Label>
+                  <Select value={formValues.admissionType || ''} onValueChange={(value) => setFormValues((prev: any) => ({ ...prev, admissionType: value }))}>
+                    <SelectTrigger><SelectValue placeholder="Select admission type" /></SelectTrigger>
+                    <SelectContent>
+                      {ADMISSION_TYPES.map(t => (
+                        <SelectItem key={t} value={t} className="capitalize">{t}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+            )}
+
             {editSection === 'academic' && (
               <>
+                <div>
+                  <Label>Gender</Label>
+                  <Select value={formValues.gender || ''} onValueChange={(value) => setFormValues((prev: any) => ({ ...prev, gender: value }))}>
+                    <SelectTrigger><SelectValue placeholder="Select Gender" /></SelectTrigger>
+                    <SelectContent>
+                      {GENDERS.map(g => (
+                        <SelectItem key={g} value={g} className="capitalize">{g}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
                 <div>
                   <Label className={formErrors.dob ? 'text-destructive' : ''}>
                     Date of Birth {formErrors.dob && <span className="text-destructive">*</span>}

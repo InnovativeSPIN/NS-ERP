@@ -20,6 +20,7 @@ import {
 } from '../../controllers/admin/auth.controller.js';
 
 import { protect, authorize } from '../../middleware/auth.js';
+import { teachingView } from '../../utils/teachingView.js';
 
 const router = express.Router();
 
@@ -32,6 +33,7 @@ router.post('/student-login', loginGuard, studentLogin);
 router.get('/logout', logout);
 router.post('/logout', logout);
 router.get('/me', protect, getMe);
+router.post('/teaching-view', protect, teachingView);
 router.post('/avatar', protect, uploadAvatar);
 router.delete('/avatar', protect, removeAvatar);
 router.post('/student-avatar', protect, uploadStudentAvatar);

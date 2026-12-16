@@ -45,6 +45,7 @@ export default function SuperAdminStudents() {
     return sessionStorage.getItem('studentAcademicYearFilter') || 'all';
   });
   const [academicYears, setAcademicYears] = useState<string[]>([]);
+  const [statusFilter, setStatusFilter] = useState<string>('current');
 
   // helper to load students & departments
   const loadData = async () => {
@@ -62,6 +63,7 @@ export default function SuperAdminStudents() {
         // batch value is the academic year string stored on student
         params.append('batch', academicYearFilter);
       }
+      if (statusFilter !== 'current') params.append('status', statusFilter);
       // always ask for unlimited results
       params.append('limit', '0');
       const url = '/api/v1/students' + (params.toString() ? `?${params.toString()}` : '');
@@ -134,12 +136,12 @@ export default function SuperAdminStudents() {
 
   useEffect(() => {
     sessionStorage.setItem('studentAcademicYearFilter', academicYearFilter);
-  }, [academicYearFilter]);
+  }, [academicYearFilter, statusFilter]);
 
   // reload when filters change
   useEffect(() => {
     loadData();
-  }, [departmentFilter, yearFilter, academicYearFilter]);
+  }, [departmentFilter, yearFilter, academicYearFilter, statusFilter]);
 
   // open edit modal when url contains ?edit=<id>
   useEffect(() => {
@@ -270,14 +272,19 @@ export default function SuperAdminStudents() {
     if (deleteDialog.data) {
       try {
         const token = localStorage.getItem('authToken');
-        await fetch(`/api/v1/students/${deleteDialog.data.id}`, {
+        const res = await fetch(`/api/v1/students/${deleteDialog.data.id}`, {
           method: 'DELETE',
           headers: {
             ...(token ? { Authorization: `Bearer ${token}` } : {}),
           }
         });
-        toast.success('Student deleted successfully');
-        await loadData();
+        const json = await res.json().catch(() => ({}));
+        if (res.ok && json.success) {
+          toast.success('Student deleted successfully');
+          await loadData();
+        } else {
+          toast.error(json.message || 'Unable to delete student');
+        }
       } catch (err) {
         console.error('Failed to delete student', err);
         toast.error('Unable to delete student');
@@ -433,6 +440,15 @@ export default function SuperAdminStudents() {
               </SelectContent>
             </Select>
           </div>
+          <div className="w-full sm:w-[180px]">
+            <Select value={statusFilter} onValueChange={setStatusFilter}>
+              <SelectTrigger aria-label="Status"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="current">Current students</SelectItem>
+                <SelectItem value="inactive">Inactive students</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
           <div className="w-full sm:w-[160px]">
             <Select value={programmeFilter} onValueChange={setProgrammeFilter}>
               <SelectTrigger><SelectValue placeholder="All Programmes" /></SelectTrigger>
@@ -455,6 +471,7 @@ export default function SuperAdminStudents() {
               setDepartmentFilter('all');
               setYearFilter('all');
               setAcademicYearFilter('all');
+              setStatusFilter('current');
             }}
             className="px-4 py-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
           >

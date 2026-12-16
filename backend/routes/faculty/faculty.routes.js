@@ -55,6 +55,7 @@ import { handleDownloadProfile } from '../../controllers/faculty/handleDownloadP
 
 import { protect, authorize } from '../../middleware/auth.js';
 import { models } from '../../models/index.js';
+import { STAFF_RECORD_OF } from '../../utils/teachingView.js';
 
 const router = express.Router();
 
@@ -63,7 +64,6 @@ router.use(protect);
 
 // The Vice Principal signs in with an office login but is also a staff member.
 // On their own profile (and nothing else here) they act as that staff record.
-const STAFF_RECORD_OF = { 'vp_academic@nscet.org': 'sathya@nscet.org' };
 const OWN_PROFILE = /^\/(me\/profile|me\/subjects|update-profile|download-profile|(education|experience|events|research|phd)(\/.*)?)$/;
 router.use(async (req, res, next) => {
   try {

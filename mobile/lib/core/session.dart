@@ -91,7 +91,10 @@ class AppUser {
 class SessionState {
   final AppUser? user;
   final bool restoring;
-  const SessionState({this.user, this.restoring = true});
+
+  /// The Principal / Vice Principal is looking at their own staff panel.
+  final bool teaching;
+  const SessionState({this.user, this.restoring = true, this.teaching = false});
 }
 
 class SessionNotifier extends Notifier<SessionState> {
@@ -112,7 +115,8 @@ class SessionNotifier extends Notifier<SessionState> {
     try {
       state = SessionState(
           user: AppUser.fromJson(jsonDecode(raw) as Map<String, dynamic>),
-          restoring: false);
+          restoring: false,
+          teaching: await TokenStore.office() != null);
       PushService.instance.register();
     } catch (_) {
       await TokenStore.clear();
@@ -133,6 +137,25 @@ class SessionNotifier extends Notifier<SessionState> {
     await TokenStore.save(body['token'] as String, jsonEncode(user.toJson()));
     state = SessionState(user: user, restoring: false);
     PushService.instance.register();
+  }
+
+  Future<void> enterTeaching() async {
+    final office = jsonEncode({'token': await TokenStore.token(), 'user': await TokenStore.userJson()});
+    final body = await Api.instance.post('/auth/teaching-view');
+    final user = AppUser.fromJson(Map<String, dynamic>.from(body['user'] as Map));
+    await TokenStore.setOffice(office);
+    await TokenStore.save(body['token'] as String, jsonEncode(user.toJson()));
+    state = SessionState(user: user, restoring: false, teaching: true);
+  }
+
+  Future<void> exitTeaching() async {
+    final raw = await TokenStore.office();
+    if (raw == null) return;
+    final office = jsonDecode(raw) as Map<String, dynamic>;
+    await TokenStore.setOffice(null);
+    await TokenStore.save(office['token'] as String, office['user'] as String);
+    state = SessionState(
+        user: AppUser.fromJson(jsonDecode(office['user'] as String) as Map<String, dynamic>), restoring: false);
   }
 
   Future<void> logout() async {
@@ -157,7 +180,7 @@ class SessionNotifier extends Notifier<SessionState> {
     final u = state.user;
     if (u == null) return;
     final next = u.copyWith(avatar: avatar, clearAvatar: avatar == null || avatar.isEmpty);
-    state = SessionState(user: next, restoring: false);
+    state = SessionState(user: next, restoring: false, teaching: state.teaching);
     TokenStore.token().then((t) {
       if (t != null) TokenStore.save(t, jsonEncode(next.toJson()));
     });

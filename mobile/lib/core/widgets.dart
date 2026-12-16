@@ -148,10 +148,12 @@ class StatTile extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Icon(icon, size: 20, color: filled ? AppColors.beige : AppColors.gold),
         const Spacer(),
-        Text(value,
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: fg),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis),
+        // shrinks to fit: a register number must show in full
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(value, maxLines: 1, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: fg)),
+        ),
         const SizedBox(height: 2),
         Text(label,
             maxLines: 1,

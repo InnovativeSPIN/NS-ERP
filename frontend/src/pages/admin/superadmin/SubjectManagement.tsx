@@ -326,7 +326,7 @@ export default function SuperAdminSubjectManagement() {
         setDeleteDialog({ open: false, data: null });
         fetchSubjects();
       } else {
-        toast.error('Failed to delete subject');
+        toast.error(result.error || result.message || 'Failed to delete subject');
       }
     } catch (error: any) {
       toast.error(error.message || 'Error deleting subject');

@@ -207,6 +207,7 @@ export const createFaculty = asyncHandler(async (req, res, next) => {
   } catch (error) {
     console.error('[ERROR] Faculty creation failed:', error.message);
     console.error('[ERROR] Stack:', error.stack);
+    if (error.name === 'SequelizeUniqueConstraintError') return next(error); // says which value is taken
     return next(new ErrorResponse(`Failed to create faculty: ${error.message}`, 400));
   }
 });

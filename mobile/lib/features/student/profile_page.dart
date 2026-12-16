@@ -17,6 +17,15 @@ import 'data.dart';
 import 'family_page.dart';
 
 const _editable = [
+  Field('firstName', 'First name'),
+  Field('lastName', 'Last name / initial'),
+  Field('gender', 'Gender', kind: FieldKind.choice, options: ['male', 'female', 'other']),
+  Field('admissionNo', 'Admission number'),
+  Field('emisNo', 'EMIS number'),
+  Field('aadharNo', 'Aadhar number'),
+  Field('admissionDate', 'Admission date', kind: FieldKind.date),
+  Field('admissionType', 'Admission type', kind: FieldKind.choice, options: ['regular', 'lateral', 'management']),
+  Field('batch', 'Batch (e.g. 2025-2029)'),
   Field('email', 'Email'),
   Field('phone', 'Phone'),
   Field('alternatePhone', 'Alternate phone'),
@@ -66,8 +75,7 @@ Future<void> _editProfile(BuildContext context, WidgetRef ref, Map<String, dynam
   final parent = _json(bio['parentInfo']);
   final initial = <String, dynamic>{
     ...bio,
-    'email': d['email'],
-    'phone': d['phone'],
+    for (final k in ['firstName', 'lastName', 'gender', 'admissionNo', 'emisNo', 'admissionDate', 'admissionType', 'batch', 'email', 'phone']) k: d[k],
     'address': addr['street'],
     'city': addr['city'],
     'state': addr['state'],
@@ -214,7 +222,7 @@ class ProfilePage extends ConsumerWidget {
               'Admission No': d['admissionNo'],
               'EMIS No': d['emisNo'],
               'Admission Type': d['admissionType'] ?? bio['admissionType'],
-              'Admission Date': bio['admissionDate'],
+              'Admission Date': '${d['admissionDate'] ?? ''}'.split('T').first,
               'Aadhar Number': bio['aadharNo'],
               'Batch': d['batch'],
             })),

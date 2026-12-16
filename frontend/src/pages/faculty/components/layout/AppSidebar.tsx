@@ -1,3 +1,4 @@
+import { inTeachingView, exitTeachingView } from '@/utils/teachingView';
 import { useState, useEffect, useRef } from "react";
 import ProfilePhotoButton from '@/components/common/ProfilePhotoButton';
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
@@ -437,6 +438,12 @@ export function AppSidebar({
       {/* Logout and Collapse Toggle */}
       <div className="p-4 border-t border-sidebar-border space-y-2">
         {/* Logout Button */}
+        {inTeachingView() && (
+          <button type="button" onClick={exitTeachingView}
+            className="w-full mb-2 px-3 py-2.5 rounded-lg text-sm font-bold text-white border border-white/30 hover:bg-white/10 transition-colors">
+            Back to office
+          </button>
+        )}
         <button
           onClick={handleLogout}
           className={cn(

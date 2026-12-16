@@ -226,6 +226,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }).catch(() => {});
     localStorage.removeItem('ns_erp_user');
     localStorage.removeItem('authToken');
+    localStorage.removeItem('ns_erp_office');
     setUser(null);
     setAuthTokenState(null);
   };

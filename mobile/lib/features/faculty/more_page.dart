@@ -76,6 +76,30 @@ class FacultyMorePage extends ConsumerWidget {
         const SizedBox(height: 12),
         BoxGrid([for (final (icon, label, path, badge) in items) (icon, label, badge, () => context.push(path))]),
         // the rest of this login's website sidebar
+        if (ref.watch(sessionProvider).teaching)
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.arrow_back, color: AppColors.maroon),
+              title: const Text('Back to office', style: TextStyle(fontWeight: FontWeight.w700)),
+              onTap: () => ref.read(sessionProvider.notifier).exitTeaching(),
+            ),
+          ),
+        if (user.isPrincipal && user.role != 'secretary')
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.menu_book_outlined, color: AppColors.maroon),
+              title: const Text('My Teaching', style: TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: const Text('My subjects, course plans, attendance and marks'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () async {
+                try {
+                  await ref.read(sessionProvider.notifier).enterTeaching();
+                } catch (e) {
+                  if (context.mounted) showSnack(context, '$e', error: true);
+                }
+              },
+            ),
+          ),
         if (user.isPrincipal) MenuList(principalMenu(edit: !user.isReadOnlyPrincipal)),
         // the website's Principal profile page keeps the same records as a teacher's
         if (user.isPrincipal && !user.isReadOnlyPrincipal) MenuList(myRecords),

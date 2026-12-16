@@ -15,7 +15,8 @@ const KINDS = {
   student: {
     table: 'student_profile',
     columns: ['student_id', 'studentId'],
-    ignore: [/^student_bio$/, /notification/],
+    // semester history is written by promotion for everyone; it is deleted with the student
+    ignore: [/^student_bio$/, /^student_semester_history$/, /notification/],
   },
 };
 

@@ -14,8 +14,9 @@ const TABLE_KIND = { student_profile: 'student', faculty_profiles: 'faculty', us
 const hash = (sid) => crypto.createHash('sha256').update(String(sid)).digest('hex');
 const principalOfRecord = (record) =>
   `${TABLE_KIND[record.constructor.getTableName()]}:${record.getDataValue(record.constructor.primaryKeyAttribute)}`;
+// `via`: a "My Teaching" token belongs to the office sign-in that opened it, and ends with it
 const principalOfToken = (decoded) =>
-  `${decoded.type === 'student' ? 'student' : ['faculty', 'department-admin'].includes(decoded.type) ? 'faculty' : 'user'}:${decoded.id}`;
+  decoded.via || `${decoded.type === 'student' ? 'student' : ['faculty', 'department-admin'].includes(decoded.type) ? 'faculty' : 'user'}:${decoded.id}`;
 
 // The mark travels inside the signed sign-in token, so the browser cannot remove it
 export const CHANGE_FIRST = 'change-';

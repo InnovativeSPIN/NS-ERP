@@ -11,7 +11,8 @@ const errorHandler = (err, req, res, next) => {
   if (isLockError(err)) {
     error = new ErrorResponse(LOCK_MESSAGE, 403);
   } else if (err.name === 'SequelizeUniqueConstraintError') {
-    error = new ErrorResponse('Duplicate field value entered', 400);
+    const taken = err.errors?.[0]?.value;
+    error = new ErrorResponse(taken ? `"${taken}" is already used by another record. Use a different value.` : 'This value is already used by another record', 400);
   } else if (err.name === 'SequelizeValidationError') {
     error = new ErrorResponse(err.errors.map((val) => val.message).join(', '), 400);
   } else if (err.name === 'SequelizeForeignKeyConstraintError') {

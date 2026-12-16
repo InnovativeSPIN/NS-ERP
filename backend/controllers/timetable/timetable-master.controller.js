@@ -321,6 +321,12 @@ export const updateTimetableMaster = asyncHandler(async (req, res, next) => {
     }
   });
 
+  // The display name can change in any status, active included
+  if (req.body.name !== undefined) {
+    updates.name = String(req.body.name ?? '').trim() || null;
+    if (updates.name && updates.name.length > 100) return next(new ErrorResponse('Timetable name can be at most 100 characters', 400));
+  }
+
   // If any coordinator is being assigned, validate they belong to the department
   if (Object.keys(coordinatorUpdates).length > 0) {
     const departmentId = timetable.department_id;

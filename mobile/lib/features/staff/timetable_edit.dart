@@ -52,6 +52,7 @@ Future<bool> _try(BuildContext context, Future<dynamic> Function() call, [String
 }
 
 String _className(Json t) => '${(t['class'] as Map?)?['name'] ?? 'Class ${t['class_id']}'}';
+String _title(Json t) => '${t['name'] ?? ''}'.isEmpty ? _className(t) : '${t['name']}';
 String _person(dynamic p) => '${(p as Map?)?['Name'] ?? '-'}';
 
 /// The CSV the website's "Download Template / Bulk Upload" uses, turned into slots.
@@ -336,13 +337,15 @@ class TimetableMastersPage extends ConsumerWidget {
     final saved = await FormPage.open(
       context,
       FormPage(
-        title: _className(t),
+        title: _title(t),
         initial: {
+          'name': t['name'] ?? '',
           for (final f in _coordinators(staff)) f.key: nameOf(t[f.key]),
           'revision_no': t['revision_no'] ?? '',
         },
-        fields: [..._coordinators(staff), const Field('revision_no', 'Revision number')],
+        fields: [const Field('name', 'Timetable name (empty: class name)'), ..._coordinators(staff), const Field('revision_no', 'Revision number')],
         onSave: (v, _) => Api.instance.patch('$_base/${t['id']}', data: {
+          if (v['name'] != '${t['name'] ?? ''}') 'name': v['name'],
           for (final f in _coordinators(staff))
             if (staff[v[f.key]] != null) f.key: staff[v[f.key]],
           if (v['revision_no']!.isNotEmpty) 'revision_no': int.tryParse(v['revision_no']!) ?? v['revision_no'],
@@ -377,7 +380,7 @@ class TimetableMastersPage extends ConsumerWidget {
                       padding: const EdgeInsets.all(12),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Row(children: [
-                          Expanded(child: Text(_className(t), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15))),
+                          Expanded(child: Text(_title(t), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15))),
                           StatusChip('${t['status']}'),
                         ]),
                         Text(
@@ -389,7 +392,7 @@ class TimetableMastersPage extends ConsumerWidget {
                           TextButton(
                               onPressed: () async {
                                 await Navigator.of(context)
-                                    .push(MaterialPageRoute(builder: (_) => _Slots(t['id'], _className(t))));
+                                    .push(MaterialPageRoute(builder: (_) => _Slots(t['id'], _title(t))));
                                 ref.invalidate(_masters);
                               },
                               child: const Text('Periods')),

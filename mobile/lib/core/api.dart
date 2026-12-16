@@ -23,8 +23,15 @@ class TokenStore {
     cached = token;
     return _s.write(key: _tokenKey, value: token);
   }
+  // the office sign-in kept aside while the Principal / Vice Principal is in "My Teaching"
+  static const _officeKey = 'office_session';
+  static Future<String?> office() => _s.read(key: _officeKey);
+  static Future<void> setOffice(String? value) =>
+      value == null ? _s.delete(key: _officeKey) : _s.write(key: _officeKey, value: value);
+
   static Future<void> clear() async {
     cached = null;
+    await _s.delete(key: _officeKey);
     await _s.delete(key: _tokenKey);
     await _s.delete(key: _userKey);
   }

@@ -135,7 +135,8 @@ export const protect = asyncHandler(async (req, res, next) => {
 
       // Add role info for faculty and extract department code.
       // A principal's account is a faculty record (role_id 3 or 4) with executive access.
-      req.user.role = [3, 4].includes(req.user.role_id) ? 'executiveadmin' : 'faculty';
+      // ...except inside "My Teaching", where they are an ordinary member of staff
+      req.user.role = decoded.as !== 'faculty' && [3, 4].includes(req.user.role_id) ? 'executiveadmin' : 'faculty';
       req.user.userType = 'faculty';
       req.user.departmentCode = req.user.department?.short_name || null;
       // normalize department id and faculty id properties for compatibility
