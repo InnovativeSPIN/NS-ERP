@@ -1,4 +1,6 @@
 import express from 'express';
+import { models } from '../../models/index.js';
+import ErrorResponse from '../../utils/errorResponse.js';
 import { protect, authorize } from '../../middleware/auth.js';
 import {
   createTimetableMaster,
@@ -21,6 +23,20 @@ const router = express.Router();
 // All routes require authentication
 router.use(protect);
 
+// A timetable is changed only from its own department (first-year ones: S&H)
+const ownTimetable = async (req, res, next) => {
+  try {
+    if (req.user.role === 'superadmin') return next();
+    const master = await models.TimetableMaster.findByPk(req.params.id, { attributes: ['department_id'] });
+    if (master && Number(master.department_id) !== Number(req.user.department_id)) {
+      return next(new ErrorResponse('This timetable belongs to another department', 403));
+    }
+    next();
+  } catch (error) {
+    next(error);
+  }
+};
+
 /**
  * Timetable Master Routes
  * Role: department-admin (role_id = 7) or timetable-incharge (role_id = 5 + is_timetable_incharge = 1)
@@ -42,16 +58,16 @@ router.get('/:id', getTimetableMaster);
 router.post('/', authorize('department-admin'), createTimetableMaster);
 
 // Update timetable master (coordinator assignments)
-router.patch('/:id', authorize('department-admin', 'timetable-incharge'), updateTimetableMaster);
+router.patch('/:id', authorize('department-admin', 'timetable-incharge'), ownTimetable, updateTimetableMaster);
 
 // Activate timetable master
-router.patch('/:id/activate', authorize('department-admin', 'timetable-incharge', 'superadmin'), activateTimetableMaster);
+router.patch('/:id/activate', authorize('department-admin', 'timetable-incharge', 'superadmin'), ownTimetable, activateTimetableMaster);
 
 // Deactivate timetable master
-router.patch('/:id/deactivate', authorize('department-admin', 'timetable-incharge'), deactivateTimetableMaster);
+router.patch('/:id/deactivate', authorize('department-admin', 'timetable-incharge'), ownTimetable, deactivateTimetableMaster);
 
 // Delete timetable master (only draft)
-router.delete('/:id', authorize('department-admin', 'timetable-incharge'), deleteTimetableMaster);
+router.delete('/:id', authorize('department-admin', 'timetable-incharge'), ownTimetable, deleteTimetableMaster);
 
 // Break configuration endpoints
 router.get('/:masterId/break-config', getBreakConfiguration);

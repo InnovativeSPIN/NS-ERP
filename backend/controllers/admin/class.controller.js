@@ -1,4 +1,5 @@
 import { pgDepartments } from '../../utils/pgDepartments.js';
+import { placeClass } from '../../utils/firstYear.js';
 import ErrorResponse from '../../utils/errorResponse.js';
 import asyncHandler from '../../middleware/async.js';
 import { models } from '../../models/index.js';
@@ -15,6 +16,8 @@ export const getAllClasses = asyncHandler(async (req, res, next) => {
   if (department_id) {
     where.department_id = department_id;
   }
+  // an HOD gets their own department's classes (first years are S&H's)
+  if (req.user.role === 'department-admin') where.department_id = req.user.department_id;
 
   const classes = await Class.findAll({
     where,
@@ -95,7 +98,8 @@ export const createClass = asyncHandler(async (req, res, next) => {
     semester,
     academic_year,
     section,
-    branch_department_id: pg ? pg.id : branch_department_id || null
+    branch_department_id: pg ? pg.id : branch_department_id || null,
+    ...(!pg && await placeClass({ name, department_id, semester, batch }))
   });
 
   res.status(201).json({
@@ -137,7 +141,14 @@ export const updateClass = asyncHandler(async (req, res, next) => {
     batch: batch !== undefined ? batch : classRecord.batch,
     semester: semester !== undefined ? semester : classRecord.semester,
     academic_year: academic_year || classRecord.academic_year,
-    section: section || classRecord.section
+    section: section || classRecord.section,
+    ...(await placeClass({
+      name: name || classRecord.name,
+      department_id: department_id || classRecord.department_id,
+      semester: semester !== undefined ? semester : classRecord.semester,
+      batch: batch !== undefined ? batch : classRecord.batch,
+      branch_department_id: classRecord.branch_department_id
+    }))
   });
 
   res.status(200).json({

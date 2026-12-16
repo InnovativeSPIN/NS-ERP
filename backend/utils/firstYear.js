@@ -2,7 +2,7 @@
 // The branch is kept in branch_department_id so they can move to that department in semester 3.
 import { models } from '../models/index.js';
 import ErrorResponse from './errorResponse.js';
-import { pgDepartments } from './pgDepartments.js';
+import { pgDepartments, isPgClass } from './pgDepartments.js';
 
 export const BRANCHES = ['CSE', 'AI&DS', 'IT', 'EEE', 'ECE', 'MECH', 'CIVIL'];
 
@@ -12,6 +12,47 @@ export async function shDepartments(transaction) {
     sh: rows.find((d) => d.short_name === 'S&H')?.id,
     branches: new Set(rows.filter((d) => BRANCHES.includes(d.short_name)).map((d) => d.id)),
   };
+}
+
+const isFirstYearUG = (klass, pg) => {
+  const [from, to] = String(klass.batch || '').split('-').map(Number);
+  return [1, 2].includes(Number(klass.semester)) && to - from !== 2 && !isPgClass(klass, pg);
+};
+
+/** Where a class being saved belongs: a first-year UG class of a branch is S&H's, with the branch kept. */
+export async function placeClass(klass) {
+  const [{ sh, branches }, pg] = [await shDepartments(), await pgDepartments()];
+  const department = Number(klass.department_id);
+  return sh && branches.has(department) && isFirstYearUG(klass, pg) ? { department_id: sh, branch_department_id: department } : {};
+}
+
+/**
+ * Moves first-year classes still filed under a branch department to S&H, with their timetables, subject mappings
+ * and the subjects taught only to them, so only the S&H HOD sees and manages them. Safe to run on every start.
+ */
+export async function firstYearToSH() {
+  const { Class, Subject, TimetableMaster, SubjectClassMapping } = models;
+  const { sh, branches } = await shDepartments();
+  if (!sh) return;
+  const pg = await pgDepartments();
+  await Class.sequelize.transaction(async (transaction) => {
+    const options = { transaction, hooks: false };
+    for (const klass of await Class.findAll({ where: { department_id: [...branches], semester: [1, 2] }, transaction })) {
+      if (!isFirstYearUG(klass, pg)) continue;
+      console.log(`[first-year] ${klass.name} (class ${klass.id}) moved from department ${klass.department_id} to S&H`);
+      await klass.update({ department_id: sh, branch_department_id: klass.department_id }, options);
+    }
+    const classes = await Class.findAll({ where: { department_id: sh, semester: [1, 2] }, attributes: ['id', 'branch_department_id'], raw: true, transaction });
+    if (!classes.length) return;
+    const ids = classes.map((c) => c.id);
+    await TimetableMaster.update({ department_id: sh }, { ...options, where: { class_id: ids } });
+    await SubjectClassMapping.update({ department_id: sh }, { ...options, where: { class_id: ids } });
+    const mappings = await SubjectClassMapping.findAll({ attributes: ['subject_id', 'class_id'], raw: true, transaction });
+    const first = new Set(ids);
+    const elsewhere = new Set(mappings.filter((m) => !first.has(m.class_id)).map((m) => m.subject_id));
+    const only = [...new Set(mappings.filter((m) => first.has(m.class_id)).map((m) => m.subject_id))].filter((id) => !elsewhere.has(id));
+    if (only.length) await Subject.update({ department_id: sh }, { ...options, where: { id: only, department_id: [...branches], programme: 'UG' } });
+  });
 }
 
 /** Puts a student being saved under the right department and class. Changes `values`; `current` is the stored row. */

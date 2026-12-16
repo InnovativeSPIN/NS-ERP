@@ -19,6 +19,32 @@ List<Json> _rows(dynamic v) => [for (final e in (v as List? ?? [])) Map<String, 
 const _own = '/faculty/academics/my-course-plans';
 const _department = '/department-admin/academics/faculty-course-plans';
 
+final _teachable = FutureProvider.autoDispose<Json>((_) async => Map<String, dynamic>.from(await Api.instance.data('$_own/teaching-subjects') as Map));
+
+/// Principal and Vice Principal: choose a subject they teach, so they can upload its course plan.
+Future<void> _addSubject(BuildContext context, WidgetRef ref, List<Json> options) async {
+  final id = await showModalBottomSheet<int>(
+    context: context,
+    isScrollControlled: true,
+    builder: (sheet) => SafeArea(
+      child: options.isEmpty
+          ? const Padding(padding: EdgeInsets.all(24), child: Text('No subject is mapped to a class yet. The HOD maps subjects to classes in Subject Allocation.'))
+          : ListView(shrinkWrap: true, children: [
+              const ListTile(title: Text('Choose the class and subject', style: TextStyle(fontWeight: FontWeight.w700))),
+              for (final o in options) ListTile(title: Text('${o['label']}'), onTap: () => Navigator.pop(sheet, o['id'] as int)),
+            ]),
+    ),
+  );
+  if (id == null) return;
+  try {
+    await Api.instance.post('$_own/teaching-subjects', data: {'id': id});
+  } on ApiException catch (e) {
+    if (context.mounted) showSnack(context, e.message, error: true);
+  }
+  ref.invalidate(_teachable);
+  ref.invalidate(_plans(_own));
+}
+
 final _plans = FutureProvider.autoDispose.family<List<Json>, String>((_, base) async => _rows(await Api.instance.data(base)));
 
 class CoursePlansPage extends ConsumerWidget {
@@ -31,6 +57,13 @@ class CoursePlansPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => Scaffold(
         appBar: AppBar(title: Text(department ? 'Faculty Course Plans' : 'My Course Plans')),
+        floatingActionButton: department || ref.watch(_teachable).value?['allowed'] != true
+            ? null
+            : FloatingActionButton.extended(
+                icon: const Icon(Icons.add),
+                label: const Text('Add a subject I teach'),
+                onPressed: () => _addSubject(context, ref, _rows(ref.read(_teachable).value?['options'])),
+              ),
         body: AsyncBody<List<Json>>(
           value: ref.watch(_plans(_base)),
           onRefresh: () async => ref.invalidate(_plans(_base)),

@@ -7,6 +7,7 @@ import colors from 'colors';
 import cookieParser from 'cookie-parser';
 import mongoSanitize from 'express-mongo-sanitize';
 import helmet from 'helmet';
+import zlib from 'zlib';
 import xss from 'xss-clean';
 import rateLimit from 'express-rate-limit';
 import jwt from 'jsonwebtoken';
@@ -112,6 +113,7 @@ import pastRecordsRoutes from './routes/pastRecords.routes.js';
 import pastAccessRoutes from './routes/pastAccess.routes.js';
 import { PastAccessRequest } from './utils/pastAccess.js';
 import addMissingColumns from './utils/addMissingColumns.js';
+import { firstYearToSH } from './utils/firstYear.js';
 import { ensureRecordLock } from './utils/recordLock.js';
 import { archiveExistingSubjectsOnce } from './utils/archiveSubjects.js';
 import { dropSingleSectionLettersOnce } from './utils/classNames.js';
@@ -136,6 +138,7 @@ connectDB().then(async () => {
   await loadSettings();
   await PastAccessRequest.sync();
   await addMissingColumns();
+  await firstYearToSH();
   await ensureRecordLock(); // promoted semesters are view-only
   await archiveExistingSubjectsOnce();
   await dropSingleSectionLettersOnce();
@@ -180,6 +183,21 @@ const startServer = () => {
   // Body parser with increased limits for file uploads
   app.use(hideServerErrorDetails);
   app.use(express.json({ limit: '10mb' }));
+  // Large replies (student and staff lists) go out gzipped: about a tenth of the size on a phone
+  app.use('/api', (req, res, next) => {
+    if (!req.acceptsEncodings().includes('gzip')) return next();
+    const json = res.json.bind(res);
+    res.json = (body) => {
+      const text = JSON.stringify(body);
+      if (!text || text.length < 2048 || res.get('Content-Encoding')) return json(body);
+      zlib.gzip(text, (error, packed) => {
+        if (error) return json(body);
+        res.set({ 'Content-Type': 'application/json; charset=utf-8', 'Content-Encoding': 'gzip' }).vary('Accept-Encoding').send(packed);
+      });
+      return res;
+    };
+    next();
+  });
   app.use(express.urlencoded({ limit: '10mb', extended: true }));
 
   // Static files should be served BEFORE any complex middleware to avoid overhead/crashes

@@ -61,7 +61,9 @@ export function ExecutiveAdminSidebar({
     { label: 'Daily Attendance', path: '/admin/executive/attendance', icon: <ClipboardCheck className="w-5 h-5" /> },
     { label: 'IA1 / IA2 Results', path: '/admin/executive/ia-results', icon: <TrendingUp className="w-5 h-5" /> },
     { label: 'Semester Results', path: '/admin/executive/semester-results', icon: <GraduationCap className="w-5 h-5" /> },
-    { label: 'Course Plans', path: '/admin/executive/course-plans', icon: <FileText className="w-5 h-5" /> },
+    // their own course plans open in their staff panel
+    ...(user?.role === 'secretary' ? [] : [{ label: 'My Course Plan', path: '/faculty/course-plan', icon: <BookOpen className="w-5 h-5" /> }]),
+    { label: 'Course Plan Report', path: '/admin/executive/course-plans', icon: <FileText className="w-5 h-5" /> },
     { label: 'Transfer Certificates', path: '/admin/executive/transfer-certificates', icon: <GraduationCap className="w-5 h-5" /> },
     { label: 'Activity Planner', path: '/admin/executive/planner', icon: <Calendar className="w-5 h-5" /> },
     { label: 'Nominal Roll', path: '/admin/executive/nominal-roll', icon: <List className="w-5 h-5" /> },
@@ -165,7 +167,8 @@ export function ExecutiveAdminSidebar({
                 <button
                   type="button"
                   onClick={() => {
-                    navigate(item.path);
+                    if (item.path.startsWith('/faculty/')) enterTeachingView(item.path).then((error) => error && toast.error(error));
+                    else navigate(item.path);
                     setIsMobileMenuOpen?.(false);
                   }}
                   className={cn(

@@ -89,7 +89,8 @@ Widget students({bool edit = false, bool delete = true}) => ResourcePage(Res(
       'Students',
       '/students',
       query: const {'limit': 5000},
-      show: edit ? const ('status', {'Current students': 'current', 'Inactive students': 'inactive'}) : null,
+      // no status means current students; a server not yet updated would take "current" literally and list nobody
+      show: edit ? const ('status', {'Current students': '', 'Inactive students': 'inactive'}) : null,
       line: '{firstName} {lastName}',
       sub: '{rollNumber} • {department.short_name} • Sem {semester}',
       filters: const ['department.short_name', 'semester', 'batch', 'status'],
@@ -616,7 +617,7 @@ List<(String, List<Entry>)> principalMenu({required bool edit}) => [
         _e(Icons.badge_outlined, 'Faculty Directory', principalFaculty()),
         _e(Icons.groups_outlined, 'Student Directory', principalStudents()),
         _e(Icons.list_alt_outlined, 'Nominal Roll', nominalRoll()),
-        _e(Icons.menu_book_outlined, 'Course Plans', const CollegeCoursePlansPage()),
+        _e(Icons.menu_book_outlined, 'Course Plan Report', const CollegeCoursePlansPage()),
         _e(Icons.logout, 'Transfer Certificates', transferCertificates(issue: edit)),
         _e(Icons.engineering_outlined, 'Support Staff', supportStaff()),
         _e(Icons.event_outlined, 'Planner', planner(edit: edit)),

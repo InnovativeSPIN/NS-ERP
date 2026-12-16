@@ -49,8 +49,10 @@ export default function PrincipalDashboard() {
     const key = keys.map((k) => (r as any)[k]).join('|');
     groups.set(key, [...(groups.get(key) || []), r]);
   }
+  // an M.E. course shares its parent department's id; show the course itself
+  const ME: Record<string, string> = { CSE: 'M.E. CSE', CIVIL: 'M.E. ST', ECE: 'M.E. EST', MECH: 'M.E. MFE' };
   const breakdown = [...groups.values()].map((list) => ({
-    programme: list[0].programme, department: list[0].department, year: list[0].year, section: list[0].section,
+    programme: list[0].programme, department: (list[0].programme === 'M.E.' && ME[list[0].department]) || list[0].department, year: list[0].year, section: list[0].section,
     total: list.length,
     boys: count(list, (r) => r.gender === 'Male'),
     girls: count(list, (r) => r.gender === 'Female'),

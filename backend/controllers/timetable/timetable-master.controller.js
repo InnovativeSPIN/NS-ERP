@@ -89,6 +89,9 @@ export const createTimetableMaster = asyncHandler(async (req, res, next) => {
 
   // the day's layout follows the class's own semester, whatever was typed on the form
   const klass = await models.Class.findByPk(class_id);
+  if (klass && req.user.role !== 'superadmin' && Number(klass.department_id) !== Number(req.user.department_id)) {
+    return next(new ErrorResponse(`${klass.name} belongs to another department. First-year timetables are handled by the S&H HOD.`, 403));
+  }
   const finalBreakPeriodIds = req.body.break_period_ids?.length ? req.body.break_period_ids : usualBreakIds(klass?.semester || semester);
 
   const timetableMaster = await TimetableMaster.create({

@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:dio/dio.dart';
+import 'package:dio/io.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'config.dart';
@@ -11,7 +14,8 @@ class TokenStore {
   static const _s = FlutterSecureStorage();
   /// In-memory copy so widgets (image loaders) can read the token synchronously.
   static String? cached;
-  static Future<String?> token() async => cached = await _s.read(key: _tokenKey);
+  // the keystore is slow on many phones and this runs before every request, so it is read once
+  static Future<String?> token() async => cached ??= await _s.read(key: _tokenKey);
   static Future<String?> userJson() => _s.read(key: _userKey);
   static Future<void> save(String token, String userJson) async {
     cached = token;
@@ -56,6 +60,9 @@ class Api {
       receiveTimeout: const Duration(seconds: 30),
       headers: {'Accept': 'application/json'},
     ));
+    // dio drops an idle connection after 3 s, so almost every tap paid for a new TLS handshake
+    // (the server keeps connections open for 75 s)
+    dio.httpClientAdapter = IOHttpClientAdapter(createHttpClient: () => HttpClient()..idleTimeout = const Duration(seconds: 50));
     dio.interceptors.add(InterceptorsWrapper(
       onRequest: (o, h) async {
         final t = await TokenStore.token();

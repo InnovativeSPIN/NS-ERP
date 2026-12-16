@@ -84,7 +84,25 @@ class FacultyMorePage extends ConsumerWidget {
               onTap: () => ref.read(sessionProvider.notifier).exitTeaching(),
             ),
           ),
-        if (user.isPrincipal && user.role != 'secretary')
+        if (user.isPrincipal && user.role != 'secretary') ...[
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.description_outlined, color: AppColors.maroon),
+              title: const Text('My Course Plan', style: TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: const Text('Upload the course plan of the subjects I teach'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () async {
+                final router = GoRouter.of(context);
+                try {
+                  await ref.read(sessionProvider.notifier).enterTeaching();
+                  router.go('/faculty/dashboard');
+                  router.push('/staff/course-plans');
+                } catch (e) {
+                  if (context.mounted) showSnack(context, '$e', error: true);
+                }
+              },
+            ),
+          ),
           Card(
             child: ListTile(
               leading: const Icon(Icons.menu_book_outlined, color: AppColors.maroon),
@@ -100,6 +118,7 @@ class FacultyMorePage extends ConsumerWidget {
               },
             ),
           ),
+        ],
         if (user.isPrincipal) MenuList(principalMenu(edit: !user.isReadOnlyPrincipal)),
         // the website's Principal profile page keeps the same records as a teacher's
         if (user.isPrincipal && !user.isReadOnlyPrincipal) MenuList(myRecords),
