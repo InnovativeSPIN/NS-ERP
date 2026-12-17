@@ -1,3 +1,4 @@
+import { StaffLeaveForm, StaffLeaveApprovals, StaffLeaveOverview } from '@/components/staffLeave/StaffLeave';
 import { Routes, Route, Navigate } from "react-router-dom";
 import { Toaster } from "@/pages/admin/department-admin/components/ui/sonner";
 // Pages that call useToast need this one; without it their messages never appear.
@@ -66,6 +67,10 @@ const DepartmentAdminRoutes = () => (
               <Route path="academics" element={<Academics />} />
               <Route path="past-access" element={<PastAccess />} />
               <Route path="leave" element={<Leave />} />
+              <Route path="leave-forms/cl" element={<HodPage><StaffLeaveForm key="cl" kind="cl" /></HodPage>} />
+              <Route path="leave-forms/od" element={<HodPage><StaffLeaveForm key="od" kind="od" /></HodPage>} />
+              <Route path="leave-forms/permission" element={<HodPage><StaffLeaveForm key="permission" kind="permission" /></HodPage>} />
+              <Route path="leave-forms/approvals" element={<HodPage><StaffLeaveApprovals /><StaffLeaveOverview /></HodPage>} />
            
               <Route path="course-plan-approvals" element={<CourseLessonPlanApprovalsPage />} />
               <Route path="assessments" element={<Assessments />} />

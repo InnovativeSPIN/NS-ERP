@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
-  Award, BookMarked, BookOpen, CalendarCheck, ChevronDown, FolderOpen, Megaphone, UserCog, Users,
+  Award, BookMarked, BookOpen, CalendarCheck, CalendarDays, ChevronDown, FolderOpen, Megaphone, UserCog, Users,
   type LucideIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -19,7 +19,8 @@ const HEADINGS: [string, LucideIcon, string[]][] = [
   ['People', Users, ['Admins', 'Students', 'Faculty', 'Support Staff', 'Student Profiles', 'Faculty Directory', 'Nominal Roll', 'My Students', 'Mentorship', 'Mentorship Allocation', 'Class In-charge', 'Class Incharge', 'Placement']],
   ['Academics', BookOpen, ['Departments', 'Classes', 'Subjects', 'Subject Allocation', 'Academics', 'Time Table', 'Timetable', 'Timetable Master', 'Timetable Mgmt', 'Activity Planner', 'Holidays', 'Promotion', 'Assessments']],
   ['Course Plans', BookMarked, ['My Course Plan', 'My Course Plans', 'Course Plans', 'Course Plan Report', 'Faculty Course Plans', 'Course Plan Approvals']],
-  ['Attendance & Leave', CalendarCheck, ['Daily Attendance', 'Department Attendance', 'Attendance', 'Leave', 'Leave Management', 'Leave & Alteration', 'Leave Requests', 'Approve Alterations']],
+  ['Attendance', CalendarCheck, ['Daily Attendance', 'Department Attendance', 'Attendance']],
+  ['Leave Management', CalendarDays, ['Casual Leave Form', 'On-Duty Form', 'Permission Form', 'Form Approvals', 'Leave', 'Leave Application', 'Leave & Alteration', 'Leave Requests', 'Approve Alterations']],
   ['Results', Award, ['IA1 / IA2 Results', 'Semester Results', 'Academic Performance', 'Performance', 'Results', 'Submissions']],
   ['Reports & Records', FolderOpen, ['Department Overview', 'Reports', 'Past Records', 'Past Records Access', 'Transfer Certificates', 'Audit & Reports', 'Fees Pending']],
   ['Messages', Megaphone, ['Circulars', 'Student Queries', 'My Queries', 'Notifications']],

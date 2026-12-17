@@ -1,3 +1,5 @@
+import { StaffLeaveForm } from '@/components/staffLeave/StaffLeave';
+import { MainLayout as StaffLeaveLayout } from '@/pages/faculty/components/layout/MainLayout';
 import { Routes, Route, Navigate } from "react-router-dom";
 import { Toaster as Sonner } from "@/pages/faculty/components/ui/sonner";
 import { TooltipProvider } from "@/pages/faculty/components/ui/tooltip";
@@ -56,6 +58,9 @@ const FacultyRoutes = () => (
               <Route path="course-plan" element={<CoursePlan />} />
               <Route path="leave-management" element={<LeaveManagement />} />
               <Route path="alteration-approval" element={<AlterationApproval />} />
+              <Route path="leave-forms/cl" element={<StaffLeaveLayout><StaffLeaveForm key="cl" kind="cl" /></StaffLeaveLayout>} />
+              <Route path="leave-forms/od" element={<StaffLeaveLayout><StaffLeaveForm key="od" kind="od" /></StaffLeaveLayout>} />
+              <Route path="leave-forms/permission" element={<StaffLeaveLayout><StaffLeaveForm key="permission" kind="permission" /></StaffLeaveLayout>} />
 
               <Route path="assessments" element={<Assessments />} />
               <Route path="communication" element={<Communication />} />

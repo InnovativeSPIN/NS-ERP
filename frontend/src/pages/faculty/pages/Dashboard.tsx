@@ -1,3 +1,4 @@
+import { MyLeaveBalance } from '@/components/staffLeave/StaffLeave';
 import { LiveClasses } from '@/components/LiveClasses';
 import { MainLayout } from "@/pages/faculty/components/layout/MainLayout";
 import { StatCard } from "@/pages/faculty/components/dashboard/StatCard";
@@ -476,6 +477,7 @@ export default function Dashboard() {
       <div className="grid grid-cols-1 gap-6">
         <LeaveSnapshot leaves={leaveBalance} />
       </div>
+      <MyLeaveBalance to="/faculty/leave-forms/cl" />
     </MainLayout>
   );
 }

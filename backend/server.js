@@ -92,6 +92,8 @@ import { PushSubscription, DeviceToken } from './utils/webPush.js';
 import { PasswordResetCode } from './utils/passwordReset.js';
 import { FirstHourPermission, Holiday, PendingHour } from './utils/attendanceHours.js';
 import { CoursePlanVerification } from './models/CoursePlanVerification.model.js';
+import { StaffLeaveForm, Signature } from './models/StaffLeaveForm.model.js';
+import staffLeaveRoutes from './routes/staffLeave.routes.js';
 import { StudentTransferHistory } from './models/StudentTransferHistory.model.js';
 import transferCertificateRoutes from './routes/transfer-certificate.routes.js';
 import { CollegeSetting, loadSettings } from './utils/collegeSettings.js';
@@ -129,6 +131,8 @@ connectDB().then(async () => {
   await FirstHourPermission.sync();
   await PendingHour.sync();
   await CoursePlanVerification.sync();
+  await StaffLeaveForm.sync();
+  await Signature.sync();
   await StudentTransferHistory.sync();
   await InternalExamCycle.sync();
   await InternalExam.sync();
@@ -383,6 +387,7 @@ const startServer = () => {
   app.use('/api/v1/alteration', timetableAlterationWorkflowRoutes);
   app.use('/api/v1/timetable-management', timetableManagementAdminRoutes);
   app.use('/api/v1/leave', leaveRoutes);
+  app.use('/api/v1/staff-leave', staffLeaveRoutes);
   app.use('/api/v1/attendance', attendanceRoutes);
   app.use('/api/v1/announcements', announcementRoutes);
   app.use('/api/v1/department-admin/timetable', timetableManagementRoutes);

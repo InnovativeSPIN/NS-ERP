@@ -180,7 +180,10 @@ export function AppSidebar({
             ...(isPlacementCoordinator ? [{ title: "Placement", url: "/faculty/placement", icon: Briefcase }] : []),
             ...(isTimetableIncharge ? [{ title: "Timetable Mgmt", url: "/faculty/timetable-management", icon: Calendar }] : []),
             ...(isClassIncharge ? [{ title: "Class Incharge", url: "/faculty/class-incharge", icon: Users }] : []),
-            { title: "Leave Management", url: "/faculty/leave-management", icon: CalendarDays },
+            { title: "Casual Leave Form", url: "/faculty/leave-forms/cl", icon: FileText },
+            { title: "On-Duty Form", url: "/faculty/leave-forms/od", icon: Briefcase },
+            { title: "Permission Form", url: "/faculty/leave-forms/permission", icon: CheckCircle2 },
+            { title: "Leave Application", url: "/faculty/leave-management", icon: CalendarDays },
             ...(isTimetableIncharge ? [{ title: "Approve Alterations", url: "/faculty/alteration-approval", icon: CheckCircle2 }] : []),
           ].map((item) => ({ label: item.title, path: item.url, icon: <item.icon /> }))}
           collapsed={effectiveCollapsed}

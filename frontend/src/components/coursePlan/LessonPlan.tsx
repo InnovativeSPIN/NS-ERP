@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pencil, Trash2 } from 'lucide-react';
 import { call, dateText, type CoursePlan, type Lesson } from './api';
 import { inputClass } from './FieldInput';
@@ -23,9 +23,16 @@ export function LessonPlan({ plan, reload }: { plan: CoursePlan; reload: () => P
   const [editing, setEditing] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const formRef = useRef<HTMLFormElement>(null);
+  // the form is below the table, out of sight on a long plan
+  useEffect(() => {
+    if (editing === null) return;
+    formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    formRef.current?.querySelector('textarea')?.focus({ preventScroll: true });
+  }, [editing]);
 
   const base = `/${info.assignmentId}/lessons`;
-  const drafts = lessons.filter((row) => !row.approval_status).length;
+  const drafts = lessons.filter((row) => !row.approval_status || ['rejected', 'revision_requested'].includes(row.approval_status)).length;
   const sendToHod = () => {
     if (window.confirm(`Send ${drafts} ${drafts === 1 ? 'row' : 'rows'} to the HOD for approval?`)) run(() => call(`/${info.assignmentId}/submit`, 'POST'));
   };
@@ -87,7 +94,7 @@ export function LessonPlan({ plan, reload }: { plan: CoursePlan; reload: () => P
   return (
     <div className="bg-white rounded-xl shadow p-4 md:p-5">
       <h3 className="font-bold text-gray-900 mb-1">{config.title}</h3>
-      <p className="text-sm text-gray-500 mb-4">Add {config.experiment ? 'experiments' : 'topics'} as you go. They stay as a draft until you press Submit to HOD.</p>
+      <p className="text-sm text-gray-500 mb-4">Add {config.experiment ? 'experiments' : 'topics'} as you go. They stay as a draft until you press Final Submit.</p>
 
       {lessons.length > 0 && (
         <div className="overflow-x-auto mb-4">
@@ -135,7 +142,7 @@ export function LessonPlan({ plan, reload }: { plan: CoursePlan; reload: () => P
         </div>
       )}
 
-      <form onSubmit={submit} className="border border-gray-200 rounded-lg p-3 bg-gray-50">
+      <form ref={formRef} onSubmit={submit} className="border border-gray-200 rounded-lg p-3 bg-gray-50">
         <p className="text-sm font-semibold text-gray-700 mb-2">{editing ? `Edit ${config.experiment ? 'experiment' : 'topic'}` : `Add ${config.experiment ? 'an experiment' : 'a topic'}`}</p>
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {!config.experiment && label(`${config.groupLabel} number`, <input type="number" min={1} max={127} className={inputClass} value={form.unit_number} onChange={(e) => set('unit_number', e.target.value)} />)}
@@ -180,9 +187,9 @@ export function LessonPlan({ plan, reload }: { plan: CoursePlan; reload: () => P
       </form>
 
       {lessons.length > 0 && (
-        <div className="flex flex-wrap items-center gap-3 mt-4 pt-4 border-t">
+        <div className="sticky bottom-0 z-10 bg-white flex flex-wrap items-center gap-3 mt-4 py-3 border-t">
           <button type="button" disabled={busy || !drafts || editing !== null} onClick={sendToHod} className="px-5 py-2 bg-green-700 hover:bg-green-800 text-white text-sm font-semibold rounded-lg disabled:opacity-50">
-            Submit to HOD
+            Final Submit
           </button>
           <span className="text-sm text-gray-600">
             {drafts ? `${drafts} not submitted yet. Submit when your course plan is complete.` : 'Everything here has been submitted.'}

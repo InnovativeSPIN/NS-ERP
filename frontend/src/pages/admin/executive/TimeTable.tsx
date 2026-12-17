@@ -1,4 +1,5 @@
 import { WeekGrid, activityName } from '@/components/WeekGrid';
+import { TimetableDownload } from '@/components/TimetableDownload';
 import { useState, useEffect } from 'react';
 import { AdminLayout } from '@/pages/admin/executive/components/layout/AdminLayout';
 import { Button } from '@/pages/admin/superadmin/components/ui/button';
@@ -343,6 +344,9 @@ export default function ExecutiveTimeTable({ Layout = AdminLayout, title = 'Exec
 
           <div className="flex flex-wrap items-center justify-end gap-2">
           {actions?.(loadTimetableData)}
+          {(target === 'class' ? selectedClassId : selectedFacultyId) && (
+            <TimetableDownload kind={target} id={target === 'class' ? selectedClassId : selectedFacultyId} />
+          )}
           <Button
             variant="outline"
             size="sm"

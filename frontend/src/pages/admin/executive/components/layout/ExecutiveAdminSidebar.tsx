@@ -74,6 +74,7 @@ export function ExecutiveAdminSidebar({
     { label: 'Reports', path: '/admin/executive/reports', icon: <FileText className="w-5 h-5" /> },
     { label: 'Support Staff', path: '/admin/executive/support-staff', icon: <Users className="w-5 h-5" /> },
     { label: 'Time Table', path: '/admin/executive/timetable', icon: <Calendar className="w-5 h-5" /> },
+    ...(user?.role === 'secretary' ? [] : [{ label: 'Form Approvals', path: '/admin/executive/leave-forms/approvals', icon: <FileText className="w-5 h-5" /> }]),
     { label: 'Leave Requests', path: '/admin/executive/leave-requests', icon: <Calendar className="w-5 h-5" /> },
     { label: 'Academic Performance', path: '/admin/executive/academic-performance', icon: <TrendingUp className="w-5 h-5" /> },
     { label: 'Circulars', path: '/admin/executive/announcements', icon: <Bell className="w-5 h-5" /> },

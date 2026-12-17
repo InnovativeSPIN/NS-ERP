@@ -359,9 +359,13 @@ const asDraft = () => ({
 // @route POST /api/v1/faculty/academics/my-course-plans/:assignmentId/submit
 export const submitLessons = asyncHandler(async (req, res, next) => {
   const assignment = await ownAssignment(req);
-  const where = { ...lessonWhere(assignment), approval_status: null };
+  // rows the HOD sent back go again with the new ones
+  const where = { ...lessonWhere(assignment), [Op.or]: [{ approval_status: null }, { approval_status: ['rejected', 'revision_requested'] }] };
   const [count] = await CourseLessonPlan.update({
     approval_status: 'pending',
+    approved_by: null,
+    approved_date: null,
+    approval_remarks: null,
     upload_batch_id: `${assignment.faculty_id}_${assignment.subject_id}_${assignment.class_id}_${Date.now()}`,
   }, { where });
   if (!count) return next(new ErrorResponse('There is nothing new to submit. Add or change a topic first.', 400));

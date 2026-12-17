@@ -1,3 +1,4 @@
+import { MyLeaveBalance } from '@/components/staffLeave/StaffLeave';
 import { LiveClasses } from '@/components/LiveClasses';
 import { useClassBranch } from '@/components/BranchSelect';
 import { MainLayout } from "@/pages/admin/department-admin/components/layout/MainLayout";
@@ -423,6 +424,7 @@ export default function Dashboard() {
       <div className="grid grid-cols-1 gap-6">
         <LeaveSnapshot leaves={[]} />
       </div>
+      <MyLeaveBalance to="/admin/department-admin/leave-forms/cl" />
     </MainLayout>
   );
 }

@@ -325,7 +325,7 @@ class _PlanState extends State<_PlanPage> {
     final progress = Map<String, dynamic>.from(p['progress'] as Map? ?? {});
     final complete = p['complete'] == true;
     final lessons = _rows(p['lessons']);
-    final drafts = lessons.where((l) => l['approval_status'] == null).length;
+    final drafts = lessons.where((l) => [null, 'rejected', 'revision_requested'].contains(l['approval_status'])).length;
     final syllabus = _rows(template['syllabus']);
     const locked = EmptyState(icon: Icons.lock_outline, title: 'Fill in the course details first');
     return DefaultTabController(
@@ -396,7 +396,7 @@ class _PlanState extends State<_PlanPage> {
                               padding: const EdgeInsets.only(bottom: 8),
                               child: FilledButton.icon(
                                 icon: const Icon(Icons.send),
-                                label: Text(drafts == 0 ? 'Submitted to HOD' : 'Submit to HOD ($drafts not sent)'),
+                                label: Text(drafts == 0 ? 'Submitted to HOD' : 'Final Submit ($drafts not sent)'),
                                 onPressed: drafts == 0 || _busy ? null : () => _submit(drafts),
                               ),
                             ),

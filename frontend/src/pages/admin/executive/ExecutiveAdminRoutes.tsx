@@ -1,3 +1,4 @@
+import { StaffLeaveApprovals, StaffLeaveOverview } from '@/components/staffLeave/StaffLeave';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import ExecutiveProtectedRoute from './components/common/ProtectedRoute';
 import Profile from '@/components/common/OwnProfile';
@@ -45,6 +46,7 @@ const ExecutiveAdminRoutes = () => (
       <Route path="course-plans" element={<AdminLayout><CoursePlans /></AdminLayout>} />
       <Route path="transfer-certificates" element={<AdminLayout><TransferCertificates /></AdminLayout>} />
       <Route path="leave-requests" element={<ExecutiveLeaveRequests />} />
+      <Route path="leave-forms/approvals" element={<AdminLayout><StaffLeaveApprovals /><StaffLeaveOverview /></AdminLayout>} />
       <Route path="academic-performance" element={<AcademicPerformance />} />
       <Route path="announcements" element={<ExecutiveAnnouncements />} />
       <Route path="announcements/:id" element={<ExecutiveAnnouncementDetail />} />

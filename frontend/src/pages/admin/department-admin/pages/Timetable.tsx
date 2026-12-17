@@ -1,3 +1,4 @@
+import { TimetableDownload } from "@/components/TimetableDownload";
 import { WeekGrid, activityName } from '@/components/WeekGrid';
 import { useClassBranch } from '@/components/BranchSelect';
 import { useState, useEffect } from "react";
@@ -680,7 +681,10 @@ export default function Timetable() {
         {/* My Timetable */}
         {activeTab === "my" && (
           <div>
-            <h2 className="text-lg font-semibold mb-4">My Personal Timetable</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <h2 className="text-lg font-semibold">My Personal Timetable</h2>
+              <TimetableDownload kind="faculty" id="me" />
+            </div>
             {Object.keys(myTimetable).length === 0 || !days.some((day) =>
               Object.keys(myTimetable[day] || {}).some((hour) => myTimetable[day]?.[parseInt(hour)]?.length > 0)
             ) ? (
@@ -740,6 +744,8 @@ export default function Timetable() {
               </select>
             </div>
 
+            {selectedFaculty && <div className="mb-4"><TimetableDownload kind="faculty" id={selectedFaculty} /></div>}
+
             {selectedFaculty ? (
               <TimetableTable
                 data={facultyTimetable}
@@ -785,6 +791,8 @@ export default function Timetable() {
                 ))}
               </select>
             </div>
+
+            {selectedClass && <div className="mb-4"><TimetableDownload kind="class" id={selectedClass} /></div>}
 
             {selectedClass ? (
               <TimetableTable
