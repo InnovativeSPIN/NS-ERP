@@ -146,7 +146,20 @@ export const allocateSubjectToFaculty = asyncHandler(async (req, res, next) => {
     });
 
     if (existingMapping && existingMapping.status !== 'active') await existingMapping.update({ status: 'active' }, { transaction });
-    if (!existingMapping) {
+    // the same subject waiting unallocated under another academic year is this row: move it, don't add a second one
+    const [waiting] = existingMapping ? [] : await sequelize.query(
+      `SELECT m.id FROM subject_class_mappings m
+       WHERE m.subject_id = :subject_id AND m.class_id = :class_id AND m.semester = :semester
+         AND m.department_id = :departmentId AND m.status = 'active'
+         AND NOT EXISTS (SELECT 1 FROM faculty_subject_assignments a
+           WHERE a.subject_id = m.subject_id AND a.class_id = m.class_id
+             AND a.academic_year = m.academic_year AND a.status = 'active')
+       LIMIT 1`,
+      { replacements: { subject_id, class_id, semester, departmentId }, type: sequelize.QueryTypes.SELECT, transaction }
+    );
+    if (waiting) {
+      await SubjectClassMapping.update({ academic_year }, { where: { id: waiting.id }, transaction });
+    } else if (!existingMapping) {
       // Create subject-class mapping automatically
       await SubjectClassMapping.create({
         subject_id,

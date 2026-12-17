@@ -66,6 +66,18 @@ export const getMappings = asyncHandler(async (req, res, next) => {
 
   console.log('[GET MAPPINGS] where', where);
 
+  // an unallocated row left behind by an allocation saved under a later academic year is not listed
+  if (period !== 'all') {
+    where[Op.and] = [sequelize.literal(`NOT (
+      NOT EXISTS (SELECT 1 FROM faculty_subject_assignments a
+        WHERE a.subject_id = SubjectClassMapping.subject_id AND a.class_id = SubjectClassMapping.class_id
+          AND a.academic_year = SubjectClassMapping.academic_year AND a.status = 'active')
+      AND EXISTS (SELECT 1 FROM faculty_subject_assignments a
+        WHERE a.subject_id = SubjectClassMapping.subject_id AND a.class_id = SubjectClassMapping.class_id
+          AND a.semester = SubjectClassMapping.semester
+          AND a.academic_year > SubjectClassMapping.academic_year AND a.status = 'active'))`)];
+  }
+
   const mappings = await SubjectClassMapping.findAll({
     where,
     include: [
