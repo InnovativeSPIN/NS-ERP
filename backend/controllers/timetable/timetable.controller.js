@@ -492,7 +492,7 @@ export const getFacultyByYear = asyncHandler(async (req, res, next) => {
      INNER JOIN timetable_master tm ON s.master_id = tm.id
      INNER JOIN classes c ON tm.class_id = c.id
      INNER JOIN faculty_profiles f ON s.faculty_id = f.faculty_id
-     WHERE CEIL(c.semester / 2) = :yearNum AND tm.department_id = :departmentId
+     WHERE tm.status = 'active' AND CEIL(c.semester / 2) = :yearNum AND tm.department_id = :departmentId
      ORDER BY f.Name ASC`,
     { replacements: { yearNum, departmentId: req.user.department_id }, type: QueryTypes.SELECT }
   ) : [];
@@ -609,7 +609,7 @@ export const getTimetableByDepartmentAndYear = asyncHandler(async (req, res, nex
      LEFT JOIN faculty_profiles fp ON s.faculty_id = fp.faculty_id
      LEFT JOIN subjects sub ON s.subject_id = sub.id
      LEFT JOIN period_slots p ON s.period_slot_id = p.id
-     WHERE tm.department_id = :departmentId AND CEIL(c.semester / 2) = :yearNum
+     WHERE tm.status = 'active' AND tm.department_id = :departmentId AND CEIL(c.semester / 2) = :yearNum
        ${section ? 'AND c.section = :section' : ''}
        ${academicYear ? 'AND tm.academic_year = :academicYear' : ''}
      ORDER BY FIELD(s.day, 'Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'), s.period_slot_id`,

@@ -61,7 +61,7 @@ export const getClassTimetable = asyncHandler(async (req, res, next) => {
       LEFT JOIN subjects sub ON s.subject_id = sub.id
       LEFT JOIN period_slots p ON s.period_slot_id = p.id
       LEFT JOIN faculty_profiles fp ON s.faculty_id = fp.faculty_id
-      WHERE tm.class_id = ?
+      WHERE tm.class_id = ? AND tm.status = 'active'
       ORDER BY 
         CASE s.day 
           WHEN 'Monday' THEN 1 
@@ -189,7 +189,7 @@ export const getFacultyTimetable = asyncHandler(async (req, res, next) => {
       LEFT JOIN departments d ON tm.department_id = d.id
       LEFT JOIN subjects sub ON s.subject_id = sub.id
       LEFT JOIN period_slots p ON s.period_slot_id = p.id
-      WHERE (s.faculty_id = ? OR s.faculty_id = ?)
+      WHERE (s.faculty_id = ? OR s.faculty_id = ?) AND tm.status = 'active'
       ORDER BY 
         CASE s.day 
           WHEN 'Monday' THEN 1 

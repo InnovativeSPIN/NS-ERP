@@ -498,9 +498,9 @@ export default function Timetable() {
   const fetchClassList = async () => {
     try {
       const departmentId = user?.department_id || user?.departmentId;
-      let url = "/api/v1/classes";
+      let url = "/api/v1/classes?active_timetable=1";
       if (departmentId) {
-        url += `?department_id=${departmentId}`;
+        url += `&department_id=${departmentId}`;
       }
 
       const response = await fetch(url, {
@@ -801,7 +801,9 @@ export default function Timetable() {
             ) : (
               <div className="py-12 text-center">
                 <CalendarIcon className="w-16 h-16 text-muted-foreground mx-auto mb-4" />
-                <p className="text-muted-foreground">Please select a class to view their timetable</p>
+                <p className="text-muted-foreground">
+                  {classList.length ? "Please select a class to view their timetable" : "No timetable is activated. Activate one in Timetable Master and it will show here."}
+                </p>
               </div>
             )}
           </div>

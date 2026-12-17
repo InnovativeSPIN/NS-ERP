@@ -809,7 +809,7 @@ export default function TimetableMasterManagement() {
                     </Button>
                   )}
 
-                  {timetable.status?.toLowerCase?.() === "draft" && (
+                  {timetable.status?.toLowerCase?.() !== "active" && (
                     <>
                       <Button
                         size="sm"

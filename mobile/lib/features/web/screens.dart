@@ -849,7 +849,7 @@ class ClassTimetableView extends StatelessWidget {
   const ClassTimetableView({super.key});
 
   Widget _list(String path, String Function(Json) name, Widget Function(Json) open) => FutureBuilder<dynamic>(
-        future: Api.instance.data(path, query: const {'limit': 2000}),
+        future: Api.instance.data(path, query: const {'limit': 2000, 'active_timetable': 1}),
         builder: (context, snap) {
           if (snap.hasError) return Center(child: Text('${snap.error}'));
           if (!snap.hasData) return const Center(child: CircularProgressIndicator());

@@ -594,7 +594,7 @@ export const deactivateTimetableMaster = asyncHandler(async (req, res, next) => 
 });
 
 /**
- * @desc    Delete a timetable master (only if draft)
+ * @desc    Delete a timetable master (any status except active)
  * @route   DELETE /api/timetable-master/:id
  * @access  Private - Department Admin only
  */
@@ -607,8 +607,8 @@ export const deleteTimetableMaster = asyncHandler(async (req, res, next) => {
     return next(new ErrorResponse(`Timetable master not found with id ${id}`, 404));
   }
 
-  if (timetable.status !== 'draft') {
-    return next(new ErrorResponse('Can only delete draft timetables', 400));
+  if (timetable.status === 'active') {
+    return next(new ErrorResponse('This timetable is active. Deactivate it first, then delete it.', 400));
   }
 
   // Delete related slots

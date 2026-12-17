@@ -2,7 +2,8 @@ import { pgDepartments } from '../../utils/pgDepartments.js';
 import { placeClass } from '../../utils/firstYear.js';
 import ErrorResponse from '../../utils/errorResponse.js';
 import asyncHandler from '../../middleware/async.js';
-import { models } from '../../models/index.js';
+import { models, sequelize } from '../../models/index.js';
+import { Op } from 'sequelize';
 import { linkedRecords, describeLinks } from '../../utils/linkedRecords.js';
 
 const { Class, Department } = models;
@@ -18,6 +19,10 @@ export const getAllClasses = asyncHandler(async (req, res, next) => {
   }
   // an HOD gets their own department's classes (first years are S&H's)
   if (req.user.role === 'department-admin') where.department_id = req.user.department_id;
+  // timetable viewers list only the classes whose timetable is activated
+  if (req.query.active_timetable) {
+    where.id = { [Op.in]: sequelize.literal("(SELECT class_id FROM timetable_master WHERE status = 'active')") };
+  }
 
   const classes = await Class.findAll({
     where,

@@ -29,7 +29,7 @@ final hodFacultyProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>
 });
 
 final hodClassesProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
-  final rows = _list(await _api.data('/classes', query: {'department_id': await _departmentId(ref)}));
+  final rows = _list(await _api.data('/classes', query: {'department_id': await _departmentId(ref), 'active_timetable': 1}));
   return rows.where((c) => c['status'] == 'active').toList()
     ..sort((a, b) => '${a['name']}'.compareTo('${b['name']}'));
 });

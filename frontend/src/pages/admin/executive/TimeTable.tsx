@@ -145,7 +145,7 @@ export default function ExecutiveTimeTable({ Layout = AdminLayout, title = 'Exec
     // Fetch classes for selected department
     const fetchClassesForDept = async () => {
       try {
-        const response = await fetch(`/api/v1/admin/classes?department_id=${selectedDepartment}`);
+        const response = await fetch(`/api/v1/admin/classes?active_timetable=1&department_id=${selectedDepartment}`);
         if (response.ok) {
           const result = await response.json();
           if (result.success && Array.isArray(result.data)) {

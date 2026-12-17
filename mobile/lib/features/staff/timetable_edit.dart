@@ -407,7 +407,7 @@ class TimetableMastersPage extends ConsumerWidget {
                                 onPressed: () => _change(context, ref, 'Deactivate this timetable?',
                                     () => Api.instance.patch('$_base/${t['id']}/deactivate'), 'Timetable deactivated'),
                                 child: const Text('Deactivate')),
-                          if (t['status'] == 'draft') // the server deletes drafts only, as the website offers
+                          if (t['status'] != 'active') // an active one is deactivated first
                             TextButton(
                               onPressed: () => _change(context, ref, 'Delete this timetable?',
                                   () => Api.instance.delete('$_base/${t['id']}'), 'Timetable deleted'),
