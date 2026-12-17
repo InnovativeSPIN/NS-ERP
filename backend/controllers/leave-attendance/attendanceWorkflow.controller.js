@@ -640,3 +640,47 @@ export const getComprehensiveAttendanceReports = asyncHandler(async (req, res, n
     },
   });
 });
+
+// ==================== HOD ATTENDANCE REPORT (date range) ====================
+
+/** Without classId: the department's classes. With classId, from and to: its students and every hour marked in that range. */
+export const getHodAttendanceReport = asyncHandler(async (req, res, next) => {
+  const departmentId = req.user.department_id || req.user.departmentId;
+  if (!departmentId) return next(new ErrorResponse('Department ID not found', 400));
+  const select = (sql, replacements) => sequelize.query(sql, { replacements, type: sequelize.QueryTypes.SELECT });
+
+  if (!req.query.classId) {
+    const classes = await select(
+      `SELECT c.id, c.name, c.section, c.semester, c.academic_year AS academicYear, COALESCE(d.full_name, d.short_name) AS department
+       FROM classes c LEFT JOIN departments d ON d.id = c.department_id
+       WHERE c.department_id = :departmentId AND c.status = 'active' ORDER BY c.semester, c.name, c.section`,
+      { departmentId },
+    );
+    return res.status(200).json({ success: true, data: { classes } });
+  }
+
+  const classId = parseInt(req.query.classId, 10);
+  const from = parseDateOnly(req.query.from);
+  const to = parseDateOnly(req.query.to);
+  if (!from || !to || from > to) return next(new ErrorResponse('Choose a valid From and To date', 400));
+  const klass = await ClassModel.findByPk(classId, { attributes: ['id', 'department_id'] });
+  if (!klass || Number(klass.department_id) !== Number(departmentId)) return next(new ErrorResponse('That class is not in your department', 403));
+
+  const [students, records] = await Promise.all([
+    select(
+      `SELECT id, studentId AS regNo, TRIM(CONCAT(firstName, ' ', COALESCE(lastName, ''))) AS name
+       FROM student_profile WHERE classId = :classId AND status <> 'inactive' ORDER BY studentId`,
+      { classId },
+    ),
+    select(
+      `SELECT sa.student_id AS studentId, DATE_FORMAT(sa.attendance_date, '%Y-%m-%d') AS date, sa.status,
+              sa.subject_id AS subjectId, sub.subject_code AS subjectCode, sub.subject_name AS subjectName
+       FROM student_attendance sa LEFT JOIN subjects sub ON sub.id = sa.subject_id
+       WHERE sa.class_id = :classId AND sa.attendance_date BETWEEN :from AND :to
+         AND sa.approval_status <> 'draft' AND ${currentSql('sa')}
+       ORDER BY sa.attendance_date, sa.period_number`,
+      { classId, from, to },
+    ),
+  ]);
+  res.status(200).json({ success: true, data: { students, records } });
+});

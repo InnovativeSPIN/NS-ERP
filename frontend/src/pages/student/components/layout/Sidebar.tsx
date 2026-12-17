@@ -1,3 +1,4 @@
+import GroupedNav from '@/components/common/GroupedNav';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { normalizeImageUrl } from '@/utils/imageUrl';
@@ -30,6 +31,7 @@ const menuItems = [
   { title: "Change Password", url: "/student/profile/change-password", icon: Lock },
   { title: "Portfolio", url: "/student/portfolio/sports", icon: Award },
   { title: "Circulars", url: "/student/announcements", icon: Megaphone },
+  { title: "My Queries", url: "/student/queries", icon: Megaphone },
 ];
 
 interface SidebarProps {
@@ -118,49 +120,10 @@ export default function Sidebar({
 
       {/* Navigation */}
       <nav className="flex-1 py-4 overflow-y-auto">
-        <ul className="space-y-1 px-3">
-          {menuItems.map((item, index) => {
-            const active = isActive(item.url);
-            return (
-              <motion.li
-                key={item.title}
-                initial={{ opacity: 0, x: -20 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: index * 0.05 }}
-              >
-                <NavLink
-                  to={item.url}
-                  onClick={() => setIsMobileMenuOpen?.(false)}
-                  className={cn(
-                    "flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-200 group relative",
-                    active
-                      ? "bg-gradient-to-r from-sidebar-accent to-sidebar-accent/80 text-white shadow-lg shadow-black/20 border-l-4 border-secondary"
-                      : "text-white/70 hover:bg-sidebar-accent/50 hover:text-white"
-                  )}
-                >
-                  <item.icon
-                    className={cn(
-                      "w-5 h-5 flex-shrink-0 transition-colors",
-                      active ? "text-secondary" : "text-white/70 group-hover:text-secondary"
-                    )}
-                  />
-                  <AnimatePresence>
-                    {(!collapsed || isMobileMenuOpen) && (
-                      <motion.span
-                        initial={{ opacity: 0, width: 0 }}
-                        animate={{ opacity: 1, width: "auto" }}
-                        exit={{ opacity: 0, width: 0 }}
-                        className="font-medium text-sm whitespace-nowrap overflow-hidden"
-                      >
-                        {item.title}
-                      </motion.span>
-                    )}
-                  </AnimatePresence>
-                </NavLink>
-              </motion.li>
-            );
-          })}
-        </ul>
+        <GroupedNav
+          items={menuItems.map((item) => ({ label: item.title, path: item.url, icon: <item.icon /> }))}
+          collapsed={collapsed && !isMobileMenuOpen} isActive={isActive}
+          onNavigate={() => setIsMobileMenuOpen?.(false)} />
       </nav>
 
       {/* Logout and Collapse Toggle */}

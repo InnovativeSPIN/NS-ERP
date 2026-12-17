@@ -1,3 +1,4 @@
+import GroupedNav from '@/components/common/GroupedNav';
 import { inTeachingView, exitTeachingView } from '@/utils/teachingView';
 import { useState, useEffect, useRef } from "react";
 import ProfilePhotoButton from '@/components/common/ProfilePhotoButton';
@@ -22,6 +23,7 @@ import {
   CheckCircle2,
   X,
   Megaphone,
+  ArrowLeft,
 } from "lucide-react";
 import { cn } from "@/pages/faculty/lib/utils";
 import { useHoverSidebar } from '@/components/common/useHoverSidebar';
@@ -127,6 +129,9 @@ export function AppSidebar({
       {/* Logo Section */}
       <div className="h-24 flex-shrink-0 overflow-hidden p-4 border-b border-sidebar-border flex items-center justify-between">
         <div className="flex items-center gap-3 overflow-hidden">
+          <div className={cn("flex-shrink-0", effectiveCollapsed && "ml-1")}>
+            <ProfilePhotoButton />
+          </div>
           <AnimatePresence>
             {!effectiveCollapsed && (
               <motion.div
@@ -135,11 +140,9 @@ export function AppSidebar({
                 exit={{ opacity: 0, width: 0 }}
                 className="overflow-hidden flex items-center"
               >
-                {/* User Photo */}
-                <ProfilePhotoButton />
                 {/* Name and Role */}
-                <div className="flex flex-col ml-3">
-                  <span className="font-serif font-bold text-white text-lg whitespace-nowrap">
+                <div className="flex flex-col">
+                  <span className="font-serif font-bold text-white text-lg truncate max-w-[190px]">
                     {user?.name || 'Faculty'}
                   </span>
                   <span className="text-[10px] text-white/70 uppercase tracking-widest font-semibold mt-1">
@@ -156,11 +159,6 @@ export function AppSidebar({
               </motion.div>
             )}
           </AnimatePresence>
-          {effectiveCollapsed && (
-            <div className="w-12 h-12 rounded-full bg-sidebar-accent flex items-center justify-center text-white shrink-0">
-              <span className="font-bold">N</span>
-            </div>
-          )}
         </div>
 
         {/* Mobile Close Button */}
@@ -176,272 +174,28 @@ export function AppSidebar({
 
       {/* Navigation */}
       <nav className="flex-1 py-4 overflow-y-auto">
-        <ul className="space-y-1 px-3">
-          {menuItems.map((item, index) => {
-            const isActive = location.pathname.startsWith(item.url);
-            return (
-              <motion.li
-                key={item.title}
-                initial={{ opacity: 0, x: -20 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: index * 0.05 }}
-              >
-                <NavLink
-                  to={item.url}
-                  onClick={() => setIsMobileMenuOpen(false)}
-                  className={cn(
-                    "flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-200 group",
-                    isActive
-                      ? "bg-gradient-to-r from-sidebar-accent to-sidebar-accent/80 text-white shadow-lg shadow-black/20 border-l-4 border-secondary"
-                      : "text-white/70 hover:bg-sidebar-accent/50 hover:text-white"
-                  )}
-                >
-                  <item.icon
-                    className={cn(
-                      "w-5 h-5 flex-shrink-0 transition-colors",
-                      isActive ? "text-secondary" : "text-white/70 group-hover:text-secondary"
-                    )}
-                  />
-                  <AnimatePresence>
-                    {!effectiveCollapsed && (
-                      <motion.span
-                        initial={{ opacity: 0, width: 0 }}
-                        animate={{ opacity: 1, width: "auto" }}
-                        exit={{ opacity: 0, width: 0 }}
-                        className="font-medium text-sm whitespace-nowrap overflow-hidden"
-                      >
-                        {item.title}
-                      </motion.span>
-                    )}
-                  </AnimatePresence>
-                </NavLink>
-              </motion.li>
-            );
-          })}
-
-          {/* Conditional: Placement - shows only if faculty is placement coordinator */}
-          {isPlacementCoordinator && (
-            <motion.li
-              key="placement"
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ delay: 0.55 }}
-            >
-              <NavLink
-                to="/faculty/placement"
-                onClick={() => setIsMobileMenuOpen(false)}
-                className={cn(
-                  "flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-200 group",
-                  location.pathname.startsWith("/faculty/placement")
-                    ? "bg-gradient-to-r from-sidebar-accent to-sidebar-accent/80 text-white shadow-lg shadow-black/20 border-l-4 border-secondary"
-                    : "text-white/70 hover:bg-sidebar-accent/50 hover:text-white"
-                )}
-              >
-                <Briefcase
-                  className={cn(
-                    "w-5 h-5 flex-shrink-0 transition-colors",
-                    location.pathname.startsWith("/faculty/placement")
-                      ? "text-secondary"
-                      : "text-white/70 group-hover:text-secondary"
-                  )}
-                />
-                <AnimatePresence>
-                  {!effectiveCollapsed && (
-                    <motion.span
-                      initial={{ opacity: 0, width: 0 }}
-                      animate={{ opacity: 1, width: "auto" }}
-                      exit={{ opacity: 0, width: 0 }}
-                      className="font-medium text-sm whitespace-nowrap overflow-hidden"
-                    >
-                      Placement
-                    </motion.span>
-                  )}
-                </AnimatePresence>
-              </NavLink>
-            </motion.li>
-          )}
-
-          {/* Conditional: Timetable Management - shows ONLY if faculty is timetable_incharge */}
-          {isTimetableIncharge && (
-            <>
-              <motion.li
-                key="timetable-management"
-                initial={{ opacity: 0, x: -20 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: 0.56 }}
-              >
-                <NavLink
-                  to="/faculty/timetable-management"
-                  onClick={() => setIsMobileMenuOpen(false)}
-                  className={cn(
-                    "flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-200 group",
-                    location.pathname.startsWith("/faculty/timetable-management")
-                      ? "bg-gradient-to-r from-sidebar-accent to-sidebar-accent/80 text-white shadow-lg shadow-black/20 border-l-4 border-secondary"
-                      : "text-white/70 hover:bg-sidebar-accent/50 hover:text-white"
-                  )}
-                >
-                  <Calendar
-                    className={cn(
-                      "w-5 h-5 flex-shrink-0 transition-colors",
-                      location.pathname.startsWith("/faculty/timetable-management")
-                        ? "text-secondary"
-                        : "text-white/70 group-hover:text-secondary"
-                    )}
-                  />
-                  <AnimatePresence>
-                    {!effectiveCollapsed && (
-                      <motion.span
-                        initial={{ opacity: 0, width: 0 }}
-                        animate={{ opacity: 1, width: "auto" }}
-                        exit={{ opacity: 0, width: 0 }}
-                        className="font-medium text-sm whitespace-nowrap overflow-hidden"
-                      >
-                        Timetable Mgmt
-                      </motion.span>
-                    )}
-                  </AnimatePresence>
-                </NavLink>
-              </motion.li>
-
-
-            </>
-          )}
-
-          {/* Conditional: Class Incharge Management - shows only if faculty is class incharge */}
-          {isClassIncharge && (
-            <motion.li
-              key="class-incharge"
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ delay: 0.58 }}
-            >
-              <NavLink
-                to="/faculty/class-incharge"
-                onClick={() => setIsMobileMenuOpen(false)}
-                className={cn(
-                  "flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-200 group",
-                  location.pathname.startsWith("/faculty/class-incharge")
-                    ? "bg-gradient-to-r from-sidebar-accent to-sidebar-accent/80 text-white shadow-lg shadow-black/20 border-l-4 border-secondary"
-                    : "text-white/70 hover:bg-sidebar-accent/50 hover:text-white"
-                )}
-              >
-                <Users
-                  className={cn(
-                    "w-5 h-5 flex-shrink-0 transition-colors",
-                    location.pathname.startsWith("/faculty/class-incharge")
-                      ? "text-secondary"
-                      : "text-white/70 group-hover:text-secondary"
-                  )}
-                />
-                <AnimatePresence>
-                  {!effectiveCollapsed && (
-                    <motion.span
-                      initial={{ opacity: 0, width: 0 }}
-                      animate={{ opacity: 1, width: "auto" }}
-                      exit={{ opacity: 0, width: 0 }}
-                      className="font-medium text-sm whitespace-nowrap overflow-hidden"
-                    >
-                      Class Incharge
-                    </motion.span>
-                  )}
-                </AnimatePresence>
-              </NavLink>
-            </motion.li>
-          )}
-
-          {/* Conditional: Leave Management - for submitting and tracking leave applications */}
-          <motion.li
-            key="leave-management"
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.59 }}
-          >
-            <NavLink
-              to="/faculty/leave-management"
-              onClick={() => setIsMobileMenuOpen(false)}
-              className={cn(
-                "flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-200 group",
-                location.pathname.startsWith("/faculty/leave-management")
-                  ? "bg-gradient-to-r from-sidebar-accent to-sidebar-accent/80 text-white shadow-lg shadow-black/20 border-l-4 border-secondary"
-                  : "text-white/70 hover:bg-sidebar-accent/50 hover:text-white"
-              )}
-            >
-              <CalendarDays
-                className={cn(
-                  "w-5 h-5 flex-shrink-0 transition-colors",
-                  location.pathname.startsWith("/faculty/leave-management")
-                    ? "text-secondary"
-                    : "text-white/70 group-hover:text-secondary"
-                )}
-              />
-              <AnimatePresence>
-                {!effectiveCollapsed && (
-                  <motion.span
-                    initial={{ opacity: 0, width: 0 }}
-                    animate={{ opacity: 1, width: "auto" }}
-                    exit={{ opacity: 0, width: 0 }}
-                    className="font-medium text-sm whitespace-nowrap overflow-hidden"
-                  >
-                    Leave Management
-                  </motion.span>
-                )}
-              </AnimatePresence>
-            </NavLink>
-          </motion.li>
-
-          {/* Conditional: Alteration Approval - shows only if faculty is timetable_incharge */}
-          {isTimetableIncharge && (
-            <motion.li
-              key="alteration-approval"
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ delay: 0.60 }}
-            >
-              <NavLink
-                to="/faculty/alteration-approval"
-                onClick={() => setIsMobileMenuOpen(false)}
-                className={cn(
-                  "flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-200 group",
-                  location.pathname.startsWith("/faculty/alteration-approval")
-                    ? "bg-gradient-to-r from-sidebar-accent to-sidebar-accent/80 text-white shadow-lg shadow-black/20 border-l-4 border-secondary"
-                    : "text-white/70 hover:bg-sidebar-accent/50 hover:text-white"
-                )}
-              >
-                <CheckCircle2
-                  className={cn(
-                    "w-5 h-5 flex-shrink-0 transition-colors",
-                    location.pathname.startsWith("/faculty/alteration-approval")
-                      ? "text-secondary"
-                      : "text-white/70 group-hover:text-secondary"
-                  )}
-                />
-                <AnimatePresence>
-                  {!effectiveCollapsed && (
-                    <motion.span
-                      initial={{ opacity: 0, width: 0 }}
-                      animate={{ opacity: 1, width: "auto" }}
-                      exit={{ opacity: 0, width: 0 }}
-                      className="font-medium text-sm whitespace-nowrap overflow-hidden"
-                    >
-                      Approve Alterations
-                    </motion.span>
-                  )}
-                </AnimatePresence>
-              </NavLink>
-            </motion.li>
-          )}
-
-
-        </ul>
+        <GroupedNav
+          items={[
+            ...menuItems,
+            ...(isPlacementCoordinator ? [{ title: "Placement", url: "/faculty/placement", icon: Briefcase }] : []),
+            ...(isTimetableIncharge ? [{ title: "Timetable Mgmt", url: "/faculty/timetable-management", icon: Calendar }] : []),
+            ...(isClassIncharge ? [{ title: "Class Incharge", url: "/faculty/class-incharge", icon: Users }] : []),
+            { title: "Leave Management", url: "/faculty/leave-management", icon: CalendarDays },
+            ...(isTimetableIncharge ? [{ title: "Approve Alterations", url: "/faculty/alteration-approval", icon: CheckCircle2 }] : []),
+          ].map((item) => ({ label: item.title, path: item.url, icon: <item.icon /> }))}
+          collapsed={effectiveCollapsed}
+          isActive={(path) => location.pathname === path || location.pathname.startsWith(`${path}/`)}
+          onNavigate={() => setIsMobileMenuOpen(false)} />
       </nav>
 
       {/* Logout and Collapse Toggle */}
       <div className="p-4 border-t border-sidebar-border space-y-2">
         {/* Logout Button */}
         {inTeachingView() && (
-          <button type="button" onClick={exitTeachingView}
-            className="w-full mb-2 px-3 py-2.5 rounded-lg text-sm font-bold text-white border border-white/30 hover:bg-white/10 transition-colors">
-            Back to office
+          <button type="button" onClick={exitTeachingView} title="Back to office" aria-label="Back to office"
+            className="w-full mb-2 flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-bold text-white border border-white/30 hover:bg-white/10 transition-colors">
+            <ArrowLeft className="w-5 h-5 flex-shrink-0" />
+            {!effectiveCollapsed && <span className="whitespace-nowrap overflow-hidden">Back to office</span>}
           </button>
         )}
         <button

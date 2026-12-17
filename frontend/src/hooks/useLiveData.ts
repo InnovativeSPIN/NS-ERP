@@ -1,3 +1,4 @@
+import { CSV_HEADER } from '@/utils/collegeHeader';
 import { recordDownload } from '@/utils/recordDownload';
 import { useCallback, useEffect, useState } from 'react';
 
@@ -56,7 +57,7 @@ export function downloadCsv(filename: string, rows: object[]) {
   const cell = (v: unknown) => `"${String(v ?? '').replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"`;
   const csv = [columns.map(cell).join(','), ...rows.map((r: any) => columns.map((c) => cell(r[c])).join(','))].join('\n');
   const link = document.createElement('a');
-  link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+  link.href = URL.createObjectURL(new Blob(['\ufeff' + CSV_HEADER + csv], { type: 'text/csv;charset=utf-8;' }));
   link.download = filename;
   link.click();
   URL.revokeObjectURL(link.href);

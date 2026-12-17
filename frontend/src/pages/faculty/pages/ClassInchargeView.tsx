@@ -23,7 +23,9 @@ import {
   Star,
   Flag,
   FileText,
+  Download,
 } from 'lucide-react';
+import { recordDownload } from '@/utils/recordDownload';
 import { cn } from '@/pages/faculty/lib/utils';
 import { useToast } from '@/pages/faculty/hooks/use-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/pages/faculty/components/ui/dialog';
@@ -143,6 +145,31 @@ export default function ClassInchargeView() {
   const [portfolioRemarks, setPortfolioRemarks] = useState('');
   const [processingPortfolioId, setProcessingPortfolioId] = useState<number | null>(null);
   const [classInchargeError, setClassInchargeError] = useState<string | null>(null);
+  const [profiles, setProfiles] = useState<{ id: number; fields: Record<string, string | number> }[]>([]);
+  const [profileId, setProfileId] = useState<number | null>(null);
+  const profile = profiles.find((p) => p.id === profileId);
+
+  useEffect(() => {
+    fetch('/api/v1/faculty/me/class-incharge/students', { headers: { Authorization: `Bearer ${localStorage.getItem('authToken')}` } })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => setProfiles(json?.data || []))
+      .catch((err) => console.error('Failed to fetch student profiles:', err));
+  }, []);
+
+  const downloadExcel = async () => {
+    try {
+      const res = await fetch('/api/v1/faculty/me/class-incharge/students.xlsx', { headers: { Authorization: `Bearer ${localStorage.getItem('authToken')}` } });
+      if (!res.ok) throw new Error((await res.json().catch(() => null))?.message || 'Could not download the Excel file');
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(await res.blob());
+      link.download = 'class-students.xlsx';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      recordDownload('class-students.xlsx');
+    } catch (err: any) {
+      toast({ title: 'Error', description: err.message, variant: 'destructive' });
+    }
+  };
 
   useEffect(() => {
     if (!refreshedRef.current) {
@@ -457,10 +484,13 @@ export default function ClassInchargeView() {
                       className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border bg-background focus:ring-1 ring-primary outline-none"
                     />
                   </div>
-                  <div className="flex gap-2 w-full md:w-auto">
+                  <div className="flex flex-wrap gap-2 w-full md:w-auto items-center">
                     {['all', 'active', 'inactive'].map(f => (
                       <button key={f} onClick={() => setStatusFilter(f)} className={cn("px-3 py-1.5 text-xs rounded-full border capitalize transition-all", statusFilter === f ? "bg-primary text-white" : "hover:bg-muted")}>{f}</button>
                     ))}
+                    <Button size="sm" onClick={downloadExcel} disabled={!profiles.length}>
+                      <Download className="w-4 h-4 mr-1.5" /> Download Excel
+                    </Button>
                   </div>
                 </div>
                 <div className="overflow-x-auto">
@@ -471,11 +501,12 @@ export default function ClassInchargeView() {
                         <th className="py-3 px-4 text-left">Contact</th>
                         <th className="py-3 px-4 text-center">Status</th>
                         <th className="py-3 px-4 text-center">Semester</th>
+                        <th className="py-3 px-4 text-center">Profile</th>
                       </tr>
                     </thead>
                     <tbody>
                       {filteredStudents.length === 0 ? (
-                        <tr><td colSpan={4} className="py-12 text-center text-muted-foreground">No students found.</td></tr>
+                        <tr><td colSpan={5} className="py-12 text-center text-muted-foreground">No students found.</td></tr>
                       ) : (
                         filteredStudents.map((s, idx) => (
                           <tr key={s.id} className={cn("border-b hover:bg-muted/10 transition-colors", idx % 2 && "bg-muted/5")}>
@@ -490,6 +521,9 @@ export default function ClassInchargeView() {
                               <span className={cn("px-2 py-0.5 rounded-full text-[10px] uppercase font-bold", s.status === 'active' ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700")}>{s.status}</span>
                             </td>
                             <td className="py-3 px-4 text-center font-bold">Sem {s.semester}</td>
+                            <td className="py-3 px-4 text-center">
+                              <Button size="sm" variant="outline" onClick={() => setProfileId(s.id)}>View</Button>
+                            </td>
                           </tr>
                         ))
                       )}
@@ -635,6 +669,20 @@ export default function ClassInchargeView() {
       )}
 
       {/* DIALOGS */}
+
+      <Dialog open={!!profile} onOpenChange={o => !o && setProfileId(null)}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto w-[95vw]">
+          <DialogHeader><DialogTitle>{profile?.fields.Name}</DialogTitle></DialogHeader>
+          <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 pt-2">
+            {Object.entries(profile?.fields || {}).map(([label, value]) => (
+              <div key={label} className="min-w-0 border-b pb-2">
+                <dt className="text-[11px] text-muted-foreground">{label}</dt>
+                <dd className="text-sm font-medium break-words">{value === '' ? '-' : value}</dd>
+              </div>
+            ))}
+          </dl>
+        </DialogContent>
+      </Dialog>
 
       {/* Pending leave popup shown once per session */}
       <Dialog open={showPendingLeavesPopup} onOpenChange={(open) => !open && setShowPendingLeavesPopup(false)}>

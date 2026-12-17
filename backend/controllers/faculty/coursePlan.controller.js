@@ -10,7 +10,6 @@ import { PARTS, buildDocxTemplate, readDocxTemplate } from '../../utils/coursePl
 import { isClosedClass } from '../../utils/pastRecords.js';
 import { CoursePlanVerification } from '../../models/CoursePlanVerification.model.js';
 import { TEMPLATES, SUBJECT_TYPES, SUBJECT_TYPE_LABELS, cleanDetails, cleanField } from '../../utils/coursePlanTemplates.js';
-import { STAFF_RECORD_OF } from '../../utils/teachingView.js';
 
 const { FacultySubjectAssignment, Subject, Class: ClassModel, Department, Faculty, Student, CourseLessonPlan, CoursePlanDocument } = models;
 
@@ -128,39 +127,6 @@ async function listPlans(where, includes = include) {
 
 export const listMyCoursePlans = asyncHandler(async (req, res) => {
   res.json({ success: true, data: await listPlans({ faculty_id: req.user.faculty_id }) });
-});
-
-// The Principal and the Vice Principal are under no HOD, so they pick the subject they teach themselves.
-const picksOwnSubjects = (user) => [3, 4].includes(user.role_id) || Object.values(STAFF_RECORD_OF).includes(String(user.email).toLowerCase());
-
-// Subjects mapped to a running class that they do not have yet (a subject may have more than one staff member)
-const freeSubjects = (facultyId) => sequelize.query(
-  `SELECT m.id, m.subject_id, m.class_id, m.academic_year, m.semester, s.subject_code code, s.subject_name name, c.name className
-     FROM subject_class_mappings m
-     JOIN subjects s ON s.id = m.subject_id
-     JOIN classes c ON c.id = m.class_id AND c.status = 'active'
-    WHERE m.status = 'active'
-      AND NOT EXISTS (SELECT 1 FROM faculty_subject_assignments a
-                       WHERE a.faculty_id = :facultyId AND a.subject_id = m.subject_id AND a.class_id = m.class_id AND a.status = 'active')
-    ORDER BY c.name, s.subject_code`, { replacements: { facultyId }, type: sequelize.QueryTypes.SELECT });
-
-// @route GET /api/v1/faculty/academics/my-course-plans/teaching-subjects
-export const listTeachingSubjects = asyncHandler(async (req, res) => {
-  const allowed = picksOwnSubjects(req.user);
-  const rows = allowed ? await freeSubjects(req.user.faculty_id) : [];
-  res.json({ success: true, data: { allowed, options: rows.map((r) => ({ id: r.id, label: `${r.className}  -  ${r.code} ${r.name}` })) } });
-});
-
-// @route POST /api/v1/faculty/academics/my-course-plans/teaching-subjects
-export const addTeachingSubject = asyncHandler(async (req, res) => {
-  if (!picksOwnSubjects(req.user)) throw new ErrorResponse('Your HOD allots your subjects', 403);
-  const row = (await freeSubjects(req.user.faculty_id)).find((r) => r.id === Number(req.body.id));
-  if (!row) throw new ErrorResponse('You already have this subject, or it is no longer offered. Refresh and choose again.', 409);
-  const key = { faculty_id: req.user.faculty_id, subject_id: row.subject_id, class_id: row.class_id, academic_year: row.academic_year };
-  const earlier = await FacultySubjectAssignment.findOne({ where: key });
-  if (earlier) await earlier.update({ status: 'active' });
-  else await FacultySubjectAssignment.create({ ...key, semester: row.semester, status: 'active' });
-  res.status(201).json({ success: true });
 });
 
 // @route GET /api/v1/faculty/academics/my-course-plans/:assignmentId

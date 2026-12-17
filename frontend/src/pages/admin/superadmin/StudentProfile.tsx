@@ -719,19 +719,6 @@ export default function SuperAdminStudentProfile() {
                                                 </Select>
                                             </div>
                                             <div>
-                                                <Label>Fee Status</Label>
-                                                <Select value={formData.feeStatus || ''} onValueChange={(value) => handleInputChange('feeStatus', value)}>
-                                                    <SelectTrigger>
-                                                        <SelectValue />
-                                                    </SelectTrigger>
-                                                    <SelectContent>
-                                                        <SelectItem value="paid">Paid</SelectItem>
-                                                        <SelectItem value="pending">Pending</SelectItem>
-                                                        <SelectItem value="partial">Partial</SelectItem>
-                                                    </SelectContent>
-                                                </Select>
-                                            </div>
-                                            <div>
                                                 <Label>Status</Label>
                                                 <Select value={formData.status || ''} onValueChange={(value) => handleInputChange('status', value)}>
                                                     <SelectTrigger>
@@ -781,7 +768,6 @@ export default function SuperAdminStudentProfile() {
                                                 <div className="space-y-3 text-sm">
                                                     <p><span className="font-medium">Admission Date:</span> {formData.admissionDate || student.admissionDate || 'N/A'}</p>
                                                     <p><span className="font-medium">Admission Type:</span> {formData.admissionType || student.admissionType || 'N/A'}</p>
-                                                    <p><span className="font-medium">Fee Status:</span> {formData.feeStatus || student.feeStatus || 'N/A'}</p>
                                                 </div>
                                             </div>
                                         </div>

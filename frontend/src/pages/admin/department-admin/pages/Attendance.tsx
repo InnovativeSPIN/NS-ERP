@@ -1,5 +1,6 @@
 import { useClassBranch } from '@/components/BranchSelect';
 import { recordDownload } from '@/utils/recordDownload';
+import { CSV_HEADER } from '@/utils/collegeHeader';
 import jsPDF from 'jspdf';
 import { useState, useEffect, useMemo, useRef } from "react";
 import headerImage from "@/assets/NSCET New College header 2026.png";
@@ -37,6 +38,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { normalizeImageUrl } from "@/utils/imageUrl";
 import { HodDailyAttendanceMonitor } from "@/components/attendance/HodDailyAttendanceMonitor";
 import { LabBatchManager } from "@/components/attendance/LabBatchManager";
+import { HodAttendanceReport } from "@/components/attendance/HodAttendanceReport";
 import { HourAlterationPanel } from "@/components/attendance/HourAlterationPanel";
 import { Clock, Users, ArrowLeftRight } from "lucide-react";
 
@@ -268,7 +270,7 @@ export default function Attendance() {  const { authToken, user } = useAuth();
 
       const rawFilenameSuffix = overall ? 'overall' : `${classFilter}-${subjectFilter}`;
       const filenameSuffix = rawFilenameSuffix.replace(/\s+/g, '-').replace(/[^a-zA-Z0-9_-]/g, '').toLowerCase();
-      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const blob = new Blob(['\ufeff' + CSV_HEADER + csvContent], { type: 'text/csv;charset=utf-8;' });
       const downloadUrl = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = downloadUrl;
@@ -1048,6 +1050,10 @@ export default function Attendance() {  const { authToken, user } = useAuth();
             <Clock className="w-4 h-4" />
             Daily Monitor & Approvals
           </TabsTrigger>
+          <TabsTrigger value="report" className="flex items-center gap-2">
+            <Download className="w-4 h-4" />
+            Attendance Report
+          </TabsTrigger>
           <TabsTrigger value="lab-batches" className="flex items-center gap-2">
             <Users className="w-4 h-4" />
             Lab Batches
@@ -1753,6 +1759,10 @@ export default function Attendance() {  const { authToken, user } = useAuth();
 
         <TabsContent value="monitor">
           <HodDailyAttendanceMonitor authToken={authToken} />
+        </TabsContent>
+
+        <TabsContent value="report">
+          <HodAttendanceReport authToken={authToken} />
         </TabsContent>
 
         <TabsContent value="lab-batches">

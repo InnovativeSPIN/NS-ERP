@@ -2,6 +2,7 @@
 // the Vice Principal and Secretary only read. An HOD gets the same pages limited to their own department.
 import express from 'express';
 import XLSX from 'xlsx';
+import { headerRows } from '../utils/collegeHeader.js';
 import { sequelize } from '../config/db.js';
 import { protect, authorize } from '../middleware/auth.js';
 import asyncHandler from '../middleware/async.js';
@@ -227,7 +228,7 @@ router.post('/export', asyncHandler(async (req, res) => {
   if (!Array.isArray(head) || !head.length || !Array.isArray(rows) || rows.length > 20000) throw new ErrorResponse('Nothing to export', 400);
   // plain values only, so a cell can never be read as a formula
   const cell = (v) => (typeof v === 'number' ? v : String(v ?? ''));
-  const sheet = XLSX.utils.aoa_to_sheet([head.map(cell), ...rows.map((r) => (Array.isArray(r) ? r.map(cell) : []))]);
+  const sheet = XLSX.utils.aoa_to_sheet([...headerRows, head.map(cell), ...rows.map((r) => (Array.isArray(r) ? r.map(cell) : []))]);
   sheet['!cols'] = head.map(() => ({ wch: 20 }));
   const book = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(book, sheet, 'Report');

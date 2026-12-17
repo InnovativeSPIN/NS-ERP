@@ -498,22 +498,6 @@ export function UserFormModal({ open, onClose, onSave, type, initialData, mode }
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="space-y-2">
-                  <Label htmlFor="feeStatus">Fee Status</Label>
-                  <Select
-                    value={(formData as Student).feeStatus || ''}
-                    onValueChange={(value) => updateField('feeStatus', value)}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select fee status" />
-                    </SelectTrigger>
-                    <SelectContent className="bg-popover">
-                      <SelectItem value="paid">Paid</SelectItem>
-                      <SelectItem value="pending">Pending</SelectItem>
-                      <SelectItem value="partial">Partial</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
                 <div className="border-t pt-4 mt-4">
                   <h4 className="font-semibold text-sm mb-4">Bio Information</h4>
                 </div>

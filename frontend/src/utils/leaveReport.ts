@@ -1,22 +1,24 @@
 import { recordDownload } from '@/utils/recordDownload';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { addCollegeHeader } from '@/utils/collegeHeader';
 
-export const downloadLeaveReport = (leaveData: any) => {
+export const downloadLeaveReport = async (leaveData: any) => {
   const doc = new jsPDF();
   
   // Title
   doc.setFontSize(18);
-  doc.text('Leave Application Report', 14, 22);
+  const top = await addCollegeHeader(doc);
+  doc.text('Leave Application Report', 14, top + 6);
 
   // Subtitle / Date
   doc.setFontSize(11);
   doc.setTextColor(100);
-  doc.text(`Generated on: ${new Date().toLocaleDateString()}`, 14, 30);
+  doc.text(`Generated on: ${new Date().toLocaleDateString()}`, 14, top + 14);
 
   // Leave Details Table
   autoTable(doc, {
-    startY: 40,
+    startY: top + 22,
     theme: 'grid',
     headStyles: { fillColor: [65, 105, 225] },
     body: [

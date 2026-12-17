@@ -1,3 +1,4 @@
+import GroupedNav from '@/components/common/GroupedNav';
 import { executiveTitle } from '@/utils/executiveTitle';
 import ProfilePhotoButton from '@/components/common/ProfilePhotoButton';
 import { useNavigate, useLocation } from 'react-router-dom';
@@ -154,63 +155,11 @@ export function ExecutiveAdminSidebar({
       )}
 
       <nav className="flex-1 overflow-y-auto py-4">
-        <ul className="space-y-1 px-3">
-          {visibleNavItems.map((item, index) => {
-            const active = isActive(item.path);
-            return (
-              <li key={item.path}>
-                <motion.div
-                  initial={{ opacity: 0, x: -20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ delay: index * 0.05 }}
-                >
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (item.path.startsWith('/faculty/')) enterTeachingView(item.path).then((error) => error && toast.error(error));
-                    else navigate(item.path);
-                    setIsMobileMenuOpen?.(false);
-                  }}
-                  className={cn(
-                    'flex w-full items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium transition-all duration-200 group relative cursor-pointer overflow-hidden pointer-events-auto',
-                    active
-                      ? 'bg-gradient-to-r from-sidebar-accent to-sidebar-accent/80 text-white shadow-lg shadow-black/20 border-l-4 border-secondary'
-                      : 'text-white/70 hover:bg-sidebar-accent/30 hover:text-white'
-                  )}
-                >
-                  {active && (
-                    <motion.div
-                      layoutId="active-pill"
-                      className="absolute inset-0 bg-gradient-to-r from-sidebar-accent to-sidebar-accent/80 -z-10"
-                      transition={{ duration: 0.3 }}
-                    />
-                  )}
-
-                  <div className={cn(
-                    "transition-colors flex-shrink-0",
-                    active ? "text-secondary" : "text-white/70 group-hover:text-secondary"
-                  )}>
-                    {item.icon}
-                  </div>
-
-                  <AnimatePresence>
-                    {!effectiveCollapsed && (
-                      <motion.span
-                        initial={{ opacity: 0, width: 0 }}
-                        animate={{ opacity: 1, width: "auto" }}
-                        exit={{ opacity: 0, width: 0 }}
-                        className="font-medium text-sm whitespace-nowrap overflow-hidden"
-                      >
-                        {item.label}
-                      </motion.span>
-                    )}
-                  </AnimatePresence>
-                </button>
-                </motion.div>
-              </li>
-            );
-          })}
-        </ul>
+        <GroupedNav
+          items={visibleNavItems.map((item) => item.path.startsWith('/faculty/')
+            ? { ...item, onClick: () => { enterTeachingView(item.path).then((error) => error && toast.error(error)); } }
+            : item)}
+          collapsed={effectiveCollapsed} isActive={isActive} onNavigate={() => setIsMobileMenuOpen?.(false)} />
       </nav>
 
       <div className="p-4 border-t border-sidebar-border space-y-3 bg-sidebar-accent/5">

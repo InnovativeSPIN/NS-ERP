@@ -8,6 +8,7 @@ import {
   AlignmentType, Document, Packer, PageOrientation, Paragraph, Table, TableCell, TableRow, TextRun, WidthType,
 } from 'docx';
 import JSZip from 'jszip';
+import { headerParagraph } from './collegeHeader.js';
 
 export const PARTS = { details: 'Course details', syllabus: 'Syllabus', plan: 'Course plan' };
 
@@ -94,7 +95,7 @@ export function buildDocxTemplate(template, part, info = {}) {
   const lessons = template.lessons;
   const columns = lessonColumns(lessons);
   const children = [
-    paragraph('NADAR SARASWATHI COLLEGE OF ENGINEERING AND TECHNOLOGY', { bold: true, size: 26, center: true }),
+    headerParagraph(),
     paragraph(marker(template, part), { bold: true, size: 22, center: true }),
     ...(info.subjectCode ? [paragraph(`${info.subjectCode} - ${info.subjectName}  |  ${info.className}  |  ${info.academicYear}`, { center: true })] : []),
     paragraph(HELP[part]),

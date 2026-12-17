@@ -14,6 +14,8 @@ import {
   updateFacultyProfile,
   getMyTimetable,
   getMyClassIncharge,
+  getMyInchargeStudents,
+  downloadMyInchargeStudents,
   getMyTimetableRoles,
   getDepartmentColleagues,
   getMySubjects,
@@ -87,6 +89,8 @@ router.use(async (req, res, next) => {
 router.get('/me/profile', authorize('faculty', 'department-admin', 'executiveadmin', 'superadmin'), getMyProfile);
 // Faculty class incharge - get assigned class and students
 router.get('/me/class-incharge', authorize('faculty', 'department-admin', 'executiveadmin', 'superadmin'), getMyClassIncharge);
+router.get('/me/class-incharge/students', authorize('faculty', 'department-admin'), getMyInchargeStudents);
+router.get('/me/class-incharge/students.xlsx', authorize('faculty', 'department-admin'), downloadMyInchargeStudents);
 // Faculty timetable roles (class coordinator / timetable incharge)
 router.get('/me/timetable-roles', authorize('faculty', 'department-admin', 'executiveadmin', 'superadmin'), getMyTimetableRoles);
 // Faculty department colleagues - for leave reassign dropdown

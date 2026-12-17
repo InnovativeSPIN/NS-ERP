@@ -1,17 +1,19 @@
 import { recordDownload } from '@/utils/recordDownload';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { addCollegeHeader } from '@/utils/collegeHeader';
 
 export interface PdfTable { heading?: string; head: string[]; rows: (string | number)[][] }
 
 // Builds and saves a PDF of one or more tables, entirely in the browser
-export const downloadTablePdf = (title: string, filename: string, tables: PdfTable[], landscape = false) => {
+export const downloadTablePdf = async (title: string, filename: string, tables: PdfTable[], landscape = false) => {
   const doc = new jsPDF(landscape ? 'landscape' : 'portrait');
+  const top = await addCollegeHeader(doc);
   doc.setFontSize(14);
-  doc.text(title, 14, 16);
+  doc.text(title, 14, top + 4);
   doc.setFontSize(9);
-  doc.text(`Generated on ${new Date().toLocaleString()}`, 14, 22);
-  let y = 28;
+  doc.text(`Generated on ${new Date().toLocaleString()}`, 14, top + 10);
+  let y = top + 16;
   for (const table of tables) {
     if (table.heading) {
       doc.setFontSize(11);

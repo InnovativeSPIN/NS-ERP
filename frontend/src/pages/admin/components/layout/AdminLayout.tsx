@@ -1,3 +1,4 @@
+import GroupedNav from '@/components/common/GroupedNav';
 import { ReactNode, useState, useEffect } from 'react';
 import ProfilePhotoButton from '@/components/common/ProfilePhotoButton';
 import { useNavigate, useLocation } from 'react-router-dom';
@@ -235,11 +236,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
                   exit={{ opacity: 0, scale: 0.5 }}
                   className="mx-auto"
                 >
-                  <Avatar className="h-10 w-10 border-2 border-white/20">
-                    <AvatarFallback className="bg-primary/20 text-white font-bold text-xs font-serif">
-                      {user.name.split(' ').map(n => n[0]).join('')}
-                    </AvatarFallback>
-                  </Avatar>
+                  <ProfilePhotoButton />
                 </motion.div>
               )}
             </AnimatePresence>
@@ -258,64 +255,14 @@ export function AdminLayout({ children }: AdminLayoutProps) {
 
         {/* Navigation */}
         <nav className="flex-1 overflow-y-auto py-6 scrollbar-hide">
-          <ul className="space-y-1.5 px-3">
-            {navItems.map((item, index) => {
+          <GroupedNav items={navItems} collapsed={!effectiveSidebarOpen}
+            isActive={(path) => {
               // the first item is the dashboard: its address starts every other one, so it matches only itself
               const here = location.pathname.replace(/\/$/, '');
-              const isActive = here === item.path || (index > 0 && here.startsWith(`${item.path}/`));
-              return (
-                <motion.li
-                  key={item.path}
-                  initial={{ opacity: 0, x: -20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ delay: index * 0.05 }}
-                >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      navigate(item.path);
-                      setIsMobileMenuOpen(false);
-                    }}
-                    style={{ pointerEvents: 'auto' }}
-                    className={cn(
-                      'flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition-all duration-200 group relative cursor-pointer',
-                      isActive
-                        ? 'bg-sidebar-accent text-white shadow-lg shadow-black/20'
-                        : 'text-white/60 hover:bg-sidebar-accent/50 hover:text-white'
-                    )}
-                  >
-                    <div className={cn(
-                      "transition-colors",
-                      isActive ? "text-secondary" : "text-white/60 group-hover:text-secondary"
-                    )}>
-                      {item.icon}
-                    </div>
-
-                    <AnimatePresence>
-                      {effectiveSidebarOpen && (
-                        <motion.span
-                          initial={{ opacity: 0, width: 0 }}
-                          animate={{ opacity: 1, width: "auto" }}
-                          exit={{ opacity: 0, width: 0 }}
-                          className="whitespace-nowrap overflow-hidden"
-                        >
-                          {item.label}
-                        </motion.span>
-                      )}
-                    </AnimatePresence>
-
-                    {isActive && (
-                      <motion.div
-                        layoutId="active-pill"
-                        className="absolute left-0 w-1 h-6 bg-secondary rounded-r-full"
-                      />
-                    )}
-                  </button>
-                </motion.li>
-              );
-            })}
-          </ul>
-        </nav>
+              return here === path || (path !== navItems[0]?.path && here.startsWith(`${path}/`));
+            }}
+            onNavigate={() => setIsMobileMenuOpen(false)} />
+      </nav>
 
         {/* Footer Buttons */}
         <div className="p-4 border-t border-sidebar-border space-y-3">

@@ -22,6 +22,7 @@ import Attendance from './pages/academics/Attendance';
 import Marks from './pages/academics/Marks';
 import StudentTimetable from './pages/StudentTimetable';
 import Leave from './pages/academics/Leave';
+import Queries from './pages/Queries';
 import Syllabus from './pages/academics/Syllabus';
 
 // Records
@@ -92,6 +93,7 @@ const StudentRoutes = () => {
 
           {/* Notifications */}
           <Route path="notifications" element={<Notifications />} />
+          <Route path="queries" element={<Queries />} />
 
           {/* Announcements */}
           <Route path="announcements" element={<Announcements />} />

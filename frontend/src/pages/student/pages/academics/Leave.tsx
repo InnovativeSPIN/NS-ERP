@@ -9,6 +9,7 @@ import { formatDate } from '@/pages/student/utils/formatDate';
 import { getMyLeaves, applyLeave, cancelLeave } from '@/pages/student/services/studentApi';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { addCollegeHeader } from '@/utils/collegeHeader';
 
 interface LeaveRequest {
   id: string | number;
@@ -162,7 +163,7 @@ export default function Leave() {
     }
   };
 
-  const handleDownloadCertificate = (request: LeaveRequest) => {
+  const handleDownloadCertificate = async (request: LeaveRequest) => {
     toast({
       title: 'Generating PDF',
       description: 'Please wait while we generate your leave certificate.',
@@ -172,19 +173,15 @@ export default function Leave() {
       const doc = new jsPDF();
       const pageWidth = doc.internal.pageSize.width;
       
-      // Add College Header (Customize with actual college details later)
-      doc.setFontSize(18);
-      doc.setTextColor(0, 51, 102);
-      doc.text('NADAR SARASWATHI COLLEGE OF', pageWidth / 2, 20, { align: 'center' });
-      doc.text('ENGINEERING & TECHNOLOGY', pageWidth / 2, 28, { align: 'center' });
-      
+      const top = await addCollegeHeader(doc);
+
       doc.setFontSize(14);
       doc.setTextColor(100);
-      doc.text('Leave Authorization Certificate', pageWidth / 2, 38, { align: 'center' });
+      doc.text('Leave Authorization Certificate', pageWidth / 2, top + 4, { align: 'center' });
 
       doc.setDrawColor(0, 51, 102);
       doc.setLineWidth(0.5);
-      doc.line(14, 43, pageWidth - 14, 43);
+      doc.line(14, top + 9, pageWidth - 14, top + 9);
 
       // Certificate content
       doc.setFontSize(11);
@@ -192,7 +189,7 @@ export default function Leave() {
       
       const submitDate = formatDate(request.createdAt);
       
-      let startY = 53;
+      let startY = top + 19;
       
       doc.setFont('', 'bold');
       doc.text('Application Details:', 14, startY);

@@ -1,3 +1,4 @@
+import { CSV_HEADER } from "@/utils/collegeHeader";
 import { useEffect, useState } from "react";
 import { Download } from "lucide-react";
 import { toast } from "@/components/ui/sonner";
@@ -75,7 +76,7 @@ export function WorkloadReport({ authToken }: { authToken: string | null }) {
       ["Coaching date", "Hour", "Class", "Subject", "Taken by", "Subject staff", "Hand-over reason", "Cancelled"],
       ...data.coaching.map((c) => [c.date, c.hour, c.className, c.subjectCode, c.facultyName, c.subjectStaffName, c.handoverReason, c.cancelled ? "Yes" : ""]),
     ];
-    const url = URL.createObjectURL(new Blob(["﻿" + lines.map((l) => l.map(csvCell).join(",")).join("\r\n")], { type: "text/csv" }));
+    const url = URL.createObjectURL(new Blob(["\ufeff" + CSV_HEADER + lines.map((l) => l.map(csvCell).join(",")).join("\r\n")], { type: "text/csv" }));
     const link = document.createElement("a");
     link.href = url;
     link.download = `workload_${from}_to_${to}.csv`;

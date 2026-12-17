@@ -1,3 +1,4 @@
+import { CSV_HEADER } from '@/utils/collegeHeader';
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ArrowLeft, BookOpen, CheckCircle2, Download } from 'lucide-react';
@@ -27,7 +28,7 @@ function downloadCsv(report: Report) {
   // quoted, and a leading = + - @ is neutralised so a spreadsheet never runs it as a formula
   const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"`).join(',')).join('\r\n');
   const link = document.createElement('a');
-  link.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
+  link.href = URL.createObjectURL(new Blob(['\ufeff' + CSV_HEADER + csv], { type: 'text/csv;charset=utf-8' }));
   link.download = 'course-plan-report.csv';
   link.click();
   URL.revokeObjectURL(link.href);

@@ -2,6 +2,7 @@
 // handed out until the super admin uploads the college's own Word file for that kind.
 import { Document, Packer, Paragraph, Table, TableRow, TableCell, TextRun, HeadingLevel, WidthType, AlignmentType } from 'docx';
 import { TEMPLATES } from './coursePlanTemplates.js';
+import { headerParagraph } from './collegeHeader.js';
 
 const para = (text, opts = {}) => new Paragraph({ children: [new TextRun({ text, bold: opts.bold, size: opts.size })], heading: opts.heading, alignment: opts.alignment, spacing: { before: 80, after: 40 } });
 const cell = (text = '', bold = false) => new TableCell({ children: [para(text, { bold, size: 18 })] });
@@ -28,7 +29,7 @@ const lessonTable = (lessons) => grid(['S.No', lessons.groupLabel, lessons.topic
 export const blankCourseFile = async (templateKey) => {
   const t = TEMPLATES[templateKey];
   const children = [
-    para('NADAR SARASWATHI COLLEGE OF ENGINEERING AND TECHNOLOGY', { bold: true, size: 26, alignment: AlignmentType.CENTER }),
+    headerParagraph(),
     para(t.leafTitle, { bold: true, size: 24, alignment: AlignmentType.CENTER }),
     para(`Format No. ${t.formats?.leaf.number || t.format}    Rev. No. ${t.formats?.leaf.revision || t.revision}`, { alignment: AlignmentType.CENTER }),
     para('Staff name: ____________________   Course / Subject code & name: ____________________   Class: ________   Academic year: ________'),

@@ -23,7 +23,7 @@ import {
 } from '../../controllers/faculty/academics.controller.js';
 
 import {
-  listMyCoursePlans, listTeachingSubjects, addTeachingSubject,
+  listMyCoursePlans,
   getMyCoursePlan,
   saveDetails,
   downloadDocxTemplate,
@@ -49,7 +49,6 @@ router.use(authorize('faculty', 'department-admin'));
 
 // ==================== COURSE PLAN IN THE COLLEGE FORMAT ====================
 router.get('/my-course-plans', listMyCoursePlans);
-router.route('/my-course-plans/teaching-subjects').get(listTeachingSubjects).post(addTeachingSubject);
 router.get('/my-course-plans/:assignmentId', getMyCoursePlan);
 router.put('/my-course-plans/:assignmentId/details', saveDetails);
 router.get('/my-course-plans/:assignmentId/template/:part', downloadDocxTemplate);

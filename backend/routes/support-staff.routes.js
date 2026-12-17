@@ -2,6 +2,7 @@
 // only the Super Admin changes it. Most have no login; those who do are linked by faculty_id.
 import express from 'express';
 import XLSX from 'xlsx';
+import { headerRows } from '../utils/collegeHeader.js';
 import { DataTypes as T } from 'sequelize';
 import { sequelize } from '../config/db.js';
 import { models } from '../models/index.js';
@@ -80,7 +81,7 @@ router.get('/export', viewers, asyncHandler(async (req, res) => {
     where: CATEGORIES.includes(req.query.category) ? { category: req.query.category } : {},
     order: [['category', 'ASC'], ['name', 'ASC']], raw: true,
   });
-  const sheet = XLSX.utils.json_to_sheet(rows.map((r) => Object.fromEntries(Object.entries(COLUMNS).map(([k, label]) => [label, r[k] ?? '']))), { header: Object.values(COLUMNS) });
+  const sheet = XLSX.utils.aoa_to_sheet([...headerRows, Object.values(COLUMNS), ...rows.map((r) => Object.keys(COLUMNS).map((k) => r[k] ?? ''))]);
   sheet['!cols'] = Object.keys(COLUMNS).map((k) => ({ wch: k === 'address' ? 50 : 18 }));
   const book = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(book, sheet, 'Support staff');

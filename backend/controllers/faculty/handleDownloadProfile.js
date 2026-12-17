@@ -5,6 +5,7 @@ import {
     BorderStyle, ShadingType,
 } from 'docx';
 import { models } from '../../models/index.js';
+import { headerParagraph } from '../../utils/collegeHeader.js';
 import { loadSubjectsHandled } from './faculty.controller.js';
 
 const INK = '511414'; // the college maroon
@@ -66,6 +67,7 @@ export const handleDownloadProfile = async (req, res) => {
 
         const contact = [p.email, p.phone_number, p.linkedin_url].filter(Boolean).join('   |   ');
         const children = [
+            headerParagraph(),
             new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 40 }, children: [run(p.Name || '', { bold: true, size: 40, color: INK })] }),
             new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 40 }, children: [run([p.designation, department].filter(Boolean).join(', '), { size: 23, color: GREY })] }),
             new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 80 }, children: [run(contact, { size: 19, color: GREY })] }),

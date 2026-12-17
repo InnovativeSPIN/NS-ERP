@@ -1,3 +1,4 @@
+import { HEADER_URL } from '@/utils/collegeHeader';
 // One student's and one faculty member's profile
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -41,6 +42,8 @@ const Header = ({ photo, name, code, line, extra, onPdf }: { photo?: string | nu
   const [broken, setBroken] = useState(false);
   const src = photo ? normalizeImageUrl(photo) : null;
   return (
+    <>
+    <img src={HEADER_URL} alt="" className="mx-auto hidden w-full max-w-3xl print:block" />
     <section className="flex flex-wrap items-center gap-4 rounded-xl border bg-white p-4 shadow-sm">
       {src && !broken
         ? <img src={src} alt="" onError={() => setBroken(true)} className="h-20 w-20 rounded-full object-cover" />
@@ -56,6 +59,7 @@ const Header = ({ photo, name, code, line, extra, onPdf }: { photo?: string | nu
         <button className={button} onClick={onPdf}>Download PDF</button>
       </div>
     </section>
+    </>
   );
 };
 
@@ -65,7 +69,7 @@ type StudentDetail = Student & {
   attendance: { code: string; subject: string; semester: number; total: number; present: string; absent: string; od: string; medical: string }[];
 };
 
-const TABS = ['Personal', 'Parent', 'Admission', 'Academic', 'Attendance', 'Internal Assessment', 'Semester Results', 'Arrear', 'Fee'];
+const TABS = ['Personal', 'Parent', 'Admission', 'Academic', 'Attendance', 'Internal Assessment', 'Semester Results', 'Arrear'];
 
 export function StudentProfilePage() {
   const { id } = useParams();
@@ -114,7 +118,7 @@ export function StudentProfilePage() {
           <DataTable name={`Attendance ${s.regNo}`} rows={s.attendance} empty="No attendance is recorded." columns={[['semester', 'Semester'], ['code', 'Code'], ['subject', 'Subject'], ['total', 'Hours marked'], ['present', 'Present'], ['absent', 'Absent'], ['od', 'OD'], ['medical', 'Medical leave']]} />
         </Panel>
       )}
-      {['Internal Assessment', 'Semester Results', 'Arrear', 'Fee'].includes(tab) && <Soon what={tab} />}
+      {['Internal Assessment', 'Semester Results', 'Arrear'].includes(tab) && <Soon what={tab} />}
     </div>
   );
 }

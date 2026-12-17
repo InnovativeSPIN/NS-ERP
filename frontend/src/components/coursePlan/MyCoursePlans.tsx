@@ -13,62 +13,20 @@ const Chip = ({ children }: { children: React.ReactNode }) => (
   <span className="text-xs bg-gray-100 text-gray-700 px-2 py-0.5 rounded">{children}</span>
 );
 
-/** Principal and Vice Principal only: choose a subject they teach, so they can upload its course plan. */
-function AddSubject({ onAdded }: { onAdded: () => void }) {
-  const [options, setOptions] = useState<{ id: number; label: string }[] | null>(null);
-  const [picked, setPicked] = useState('');
-  const [message, setMessage] = useState('');
-  const load = useCallback(() => {
-    call<{ allowed: boolean; options: { id: number; label: string }[] }>('/teaching-subjects')
-      .then((r) => setOptions(r.allowed ? r.options : null)).catch(() => setOptions(null));
-  }, []);
-  useEffect(load, [load]);
-  if (!options) return null;
-
-  const add = async () => {
-    setMessage('');
-    try {
-      await call('/teaching-subjects', 'POST', { id: Number(picked) });
-      setPicked('');
-      onAdded();
-    } catch (e: any) {
-      setMessage(e.message);
-    }
-    load();
-  };
-
-  return (
-    <div className="bg-white rounded-xl shadow p-4 mb-4">
-      <label className="block text-sm font-semibold text-gray-900 mb-2" htmlFor="teaching-subject">Add a subject I teach</label>
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <select id="teaching-subject" value={picked} onChange={(e) => setPicked(e.target.value)} className="flex-1 min-w-0 border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white">
-          <option value="">Choose the class and subject</option>
-          {options.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-        </select>
-        <button type="button" onClick={add} disabled={!picked} className={primary}>Add</button>
-      </div>
-      {message && <p className="text-sm text-red-600 mt-2" role="alert">{message}</p>}
-      {!options.length && <p className="text-xs text-gray-500 mt-2">No subject is mapped to a class yet. The HOD maps subjects to classes in Subject Allocation.</p>}
-    </div>
-  );
-}
-
 function SubjectList({ onOpen }: { onOpen: (id: number) => void }) {
   const [subjects, setSubjects] = useState<CourseSummary[] | null>(null);
   const [error, setError] = useState('');
 
-  const load = useCallback(() => {
+  useEffect(() => {
     call<CourseSummary[]>('').then(setSubjects).catch((e) => setError(e.message));
   }, []);
-  useEffect(load, [load]);
 
   if (error) return <p className="text-red-600" role="alert">{error}</p>;
   if (!subjects) return <p className="text-gray-400 py-10 text-center">Loading your subjects...</p>;
   if (!subjects.length) {
-    return <><AddSubject onAdded={load} /><p className="text-gray-500 py-10 text-center bg-white rounded-xl shadow">No subject is allocated to you yet.</p></>;
+    return <p className="text-gray-500 py-10 text-center bg-white rounded-xl shadow">No subject is allocated to you yet. The HOD allocates subjects in Subject Allocation.</p>;
   }
   return (
-    <><AddSubject onAdded={load} />
     <div className="grid gap-4 md:grid-cols-2">
       {subjects.map((s) => (
         <div key={s.assignmentId} className="bg-white rounded-xl shadow p-5 flex flex-col">
@@ -98,7 +56,6 @@ function SubjectList({ onOpen }: { onOpen: (id: number) => void }) {
         </div>
       ))}
     </div>
-    </>
   );
 }
 

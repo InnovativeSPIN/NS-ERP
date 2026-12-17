@@ -29,6 +29,7 @@ import {
   approveAttendanceSession,
   getHodDailyAttendanceMonitor,
   getComprehensiveAttendanceReports,
+  getHodAttendanceReport,
 } from '../../controllers/leave-attendance/attendanceWorkflow.controller.js';
 
 import {
@@ -75,6 +76,7 @@ router.post('/correction-request', authorize('faculty', 'department-admin'), sub
 router.get('/correction-requests', authorize('faculty', 'department-admin'), getCorrectionRequests);
 router.patch('/correction-requests/:id/review', authorize('department-admin'), reviewCorrectionRequest);
 router.post('/approve-session', authorize('department-admin'), approveAttendanceSession);
+router.get('/hod/report', authorize('department-admin'), getHodAttendanceReport);
 router.get('/hod/daily-monitor', authorize('department-admin'), getHodDailyAttendanceMonitor);
 
 // Priority 4: Comprehensive subject/lab/student/class attendance reports

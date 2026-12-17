@@ -323,7 +323,7 @@ export default function SuperAdminDashboard() {
                 )}
                 {recentFaculty.map((faculty, idx) => {
                   const name = faculty.Name || faculty.name || 'Unknown';
-                  const initials = name.split(' ').map((n: string) => n[0]).join('').toUpperCase();
+                  const initials = name.replace(/^(dr|mrs|mr|ms|prof)\.?\s*/i, '').split(/[\s.]+/).filter(Boolean).map((n: string) => n[0]).join('').slice(0, 2).toUpperCase();
                   return (
                     <div key={faculty.faculty_id || idx} className="flex items-center justify-between">
                       <div className="flex items-center gap-3">

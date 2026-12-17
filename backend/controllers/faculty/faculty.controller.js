@@ -7,6 +7,7 @@ const { Faculty, User, TimetableMaster } = models;
 const { Department, Subject, Class: ClassModel } = models;
 import { Op } from 'sequelize';
 import xlsx from 'xlsx';
+import { headerRows } from '../../utils/collegeHeader.js';
 import { passwordProblem, temporaryPassword } from '../../utils/passwordPolicy.js';
 import { linkedRecords, describeLinks } from '../../utils/linkedRecords.js';
 import { relieveStaff } from '../../utils/staffChanges.js';
@@ -897,6 +898,85 @@ export const getFacultyPhoto = asyncHandler(async (req, res, next) => {
   }
 });
 
+/** The open classes a faculty member is class in-charge or assistant in-charge of. */
+const inchargeClassIds = async (facultyId) => {
+  const id = Number(facultyId);
+  if (!id) return [];
+  const [assigned, timetables] = await Promise.all([
+    models.ClassIncharge.findAll({ where: { faculty_id: id, status: 'active' }, attributes: ['class_id'], raw: true }),
+    TimetableMaster.findAll({ where: { status: 'active', [Op.or]: [{ class_coordinator_id: id }, { asst_coordinator_id: id }] }, attributes: ['class_id'], raw: true }),
+  ]);
+  const ids = [...new Set([...assigned, ...timetables].map((r) => r.class_id).filter(Boolean))];
+  if (!ids.length) return [];
+  return (await ClassModel.findAll({ where: { id: ids, status: 'active' }, attributes: ['id'], raw: true })).map((c) => c.id);
+};
+
+// JSON columns (address, parents) as one readable line
+const readable = (value) => {
+  let v = value;
+  if (typeof v === 'string') { try { v = JSON.parse(v); } catch { return v; } }
+  if (v === null || v === undefined || v === '') return '';
+  if (typeof v !== 'object') return String(v);
+  return Object.entries(v).map(([k, x]) => {
+    const text = readable(x);
+    return text && (Array.isArray(v) ? text : `${k.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ')}: ${text}`);
+  }).filter(Boolean).join(', ');
+};
+
+const inchargeStudentRows = async (facultyId) => {
+  const ids = await inchargeClassIds(facultyId);
+  if (!ids.length) return [];
+  const students = await models.Student.findAll({
+    where: { classId: ids },
+    attributes: { exclude: ['password', 'userId', 'role_id', 'feeStatus'] },
+    include: [
+      { model: models.StudentBio, as: 'bio' },
+      { model: ClassModel, as: 'class', attributes: ['name', 'section'] },
+      { model: Department, as: 'department', attributes: ['short_name', 'full_name'] },
+    ],
+    order: [['classId', 'ASC'], ['studentId', 'ASC']],
+  });
+  return students.map((row) => {
+    const s = row.get({ plain: true });
+    const b = s.bio || {};
+    return { id: s.id, fields: {
+      'Register No': s.studentId || '', 'Roll No': s.rollNumber || '', 'Admission No': s.admissionNo || '', 'EMIS No': s.emisNo || '',
+      'Name': `${s.firstName || ''} ${s.lastName || ''}`.trim(), 'Gender': s.gender || '',
+      'Department': s.department?.full_name || s.department?.short_name || '',
+      'Class': [s.class?.name, s.class?.section].filter(Boolean).join(' '), 'Batch': s.batch || '',
+      'Year': s.semester ? Math.ceil(s.semester / 2) : '', 'Semester': s.semester || '',
+      'Email': s.email || '', 'Phone': s.phone || '', 'Alternate phone': b.alternatePhone || '',
+      'Date of birth': b.dateOfBirth || '', 'Blood group': b.bloodGroup || '', 'Nationality': b.nationality || '',
+      'Religion': b.religion || '', 'Category': b.category || '', 'Mother tongue': b.motherTongue || '',
+      'Residence': readable(b.residenceType).replace(/_/g, ' '),
+      'Address': readable(b.address), 'Permanent address': readable(b.permanentAddress),
+      'Parents': readable(b.parentInfo), 'Siblings': readable(b.siblings), 'Previous education': readable(b.previousEducation),
+      'Admission type': s.admissionType || '', 'Admission date': s.admissionDate ? String(s.admissionDate instanceof Date ? s.admissionDate.toISOString() : s.admissionDate).slice(0, 10) : '',
+      'Status': s.status || '',
+    } };
+  });
+};
+
+// @desc      Full profiles of the students in my classes (class in-charge or assistant in-charge)
+// @route     GET /api/v1/faculty/me/class-incharge/students
+export const getMyInchargeStudents = asyncHandler(async (req, res) => {
+  res.status(200).json({ success: true, data: await inchargeStudentRows(req.user.faculty_id) });
+});
+
+// @desc      The same students as an Excel file
+// @route     GET /api/v1/faculty/me/class-incharge/students.xlsx
+export const downloadMyInchargeStudents = asyncHandler(async (req, res, next) => {
+  const rows = await inchargeStudentRows(req.user.faculty_id);
+  if (!rows.length) return next(new ErrorResponse('There are no students in your class', 404));
+  const head = Object.keys(rows[0].fields);
+  const sheet = xlsx.utils.aoa_to_sheet([...headerRows, head, ...rows.map((r) => head.map((h) => r.fields[h]))]);
+  sheet['!cols'] = head.map((h) => ({ wch: /address|Parents|Siblings|education/i.test(h) ? 45 : 18 }));
+  const book = xlsx.utils.book_new();
+  xlsx.utils.book_append_sheet(book, sheet, 'Students');
+  res.set('Cache-Control', 'no-store');
+  res.attachment('class-students.xlsx').send(xlsx.write(book, { type: 'buffer', bookType: 'xlsx' }));
+});
+
 // @desc      Get my class incharge details and students
 // @route     GET /api/v1/faculty/me/class-incharge
 // @access    Private/Faculty
@@ -968,11 +1048,12 @@ export const getMyClassIncharge = asyncHandler(async (req, res, next) => {
 
   const assignedClass = incharge.class;
 
-  let studentWhereClause = { classId: incharge.class_id };
+  const classIds = await inchargeClassIds(facultyId);
+  const studentWhereClause = { classId: classIds.length ? classIds : incharge.class_id };
 
   const students = await Student.findAll({
     where: studentWhereClause,
-    attributes: ['id', 'studentId', 'firstName', 'lastName', 'email', 'phone', 'status'],
+    attributes: ['id', 'studentId', 'firstName', 'lastName', 'email', 'phone', 'status', 'semester'],
     order: [['studentId', 'ASC']]
   });
 
@@ -1037,7 +1118,7 @@ export const getMyTimetableRoles = asyncHandler(async (req, res, next) => {
       ],
     },
   });
-  const isClassCoordinator = classCoordCount > 0;
+  const isClassCoordinator = classCoordCount > 0 || (await inchargeClassIds(facultyId)).length > 0;
 
   // Only timetable incharge gets access to the Management page
   const isAnyCoordinator = isTimetableIncharge;

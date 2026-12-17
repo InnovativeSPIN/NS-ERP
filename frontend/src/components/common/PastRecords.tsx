@@ -1,3 +1,4 @@
+import { CSV_HEADER } from '@/utils/collegeHeader';
 import { useEffect, useState } from 'react';
 import { api } from '@/hooks/useLiveData';
 import PerformanceView from '@/components/performance/PerformanceView';
@@ -46,7 +47,7 @@ export default function PastRecords() {
   const download = () => {
     const csv = [HEADINGS, ...rows.map(cells)].map((r) => r.map(csvCell).join(',')).join('\n');
     const link = document.createElement('a');
-    link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+    link.href = URL.createObjectURL(new Blob(['\ufeff' + CSV_HEADER + csv], { type: 'text/csv' }));
     link.download = `past-records-${period.replace('|', '-sem')}.csv`;
     link.click();
     URL.revokeObjectURL(link.href);

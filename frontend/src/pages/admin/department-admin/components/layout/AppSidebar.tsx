@@ -1,3 +1,4 @@
+import GroupedNav from '@/components/common/GroupedNav';
 import { useState } from "react";
 import ProfilePhotoButton from '@/components/common/ProfilePhotoButton';
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
@@ -125,7 +126,7 @@ export function AppSidebar({
               >
                 {/* Name and Role */}
                 <div className="flex flex-col">
-                  <span className="font-serif font-bold text-white text-lg whitespace-nowrap">
+                  <span className="font-serif font-bold text-white text-lg truncate max-w-[190px]">
                     {user?.name || 'Head of Department'}
                   </span>
                   <span className="text-[10px] text-white/70 uppercase tracking-widest font-semibold mt-1">
@@ -160,50 +161,12 @@ export function AppSidebar({
 
       {/* Navigation */}
       <nav className="flex-1 py-4 overflow-y-auto">
-        <ul className="space-y-1 px-3">
-          {menuItems.map((item, index) => {
-            // a whole path segment, so "timetable" does not also light up "timetable-master"
-            const isActive = location.pathname === item.url || location.pathname.startsWith(`${item.url}/`);
-            return (
-              <motion.li
-                key={item.title}
-                initial={{ opacity: 0, x: -20 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: index * 0.05 }}
-              >
-                <NavLink
-                  to={item.url}
-                  onClick={() => setIsMobileMenuOpen?.(false)}
-                  className={cn(
-                    "flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-200 group",
-                    isActive
-                      ? "bg-gradient-to-r from-sidebar-accent to-sidebar-accent/80 text-white shadow-lg shadow-black/20 border-l-4 border-secondary"
-                      : "text-white/70 hover:bg-sidebar-accent/50 hover:text-white"
-                  )}
-                >
-                  <item.icon
-                    className={cn(
-                      "w-5 h-5 flex-shrink-0 transition-colors",
-                      isActive ? "text-secondary" : "text-white/70 group-hover:text-secondary"
-                    )}
-                  />
-                  <AnimatePresence>
-                    {!effectiveCollapsed && (
-                      <motion.span
-                        initial={{ opacity: 0, width: 0 }}
-                        animate={{ opacity: 1, width: "auto" }}
-                        exit={{ opacity: 0, width: 0 }}
-                        className="font-medium text-sm whitespace-nowrap overflow-hidden"
-                      >
-                        {item.title}
-                      </motion.span>
-                    )}
-                  </AnimatePresence>
-                </NavLink>
-              </motion.li>
-            );
-          })}
-        </ul>
+        <GroupedNav
+          items={menuItems.map((item) => ({ label: item.title, path: item.url, icon: <item.icon /> }))}
+          collapsed={effectiveCollapsed}
+          // a whole path segment, so "timetable" does not also light up "timetable-master"
+          isActive={(path) => location.pathname === path || location.pathname.startsWith(`${path}/`)}
+          onNavigate={() => setIsMobileMenuOpen?.(false)} />
       </nav>
 
       {/* Logout and Collapse Toggle */}

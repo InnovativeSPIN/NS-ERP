@@ -35,7 +35,8 @@ import {
   getMyProjects,
   getMyCertifications,
   getMySports,
-  getMyEvents
+  getMyEvents,
+  getMyProfile
 } from '@/pages/student/services/studentApi';
 
 interface SemesterSummary {
@@ -57,6 +58,13 @@ export default function StudentDashboard() {
   const { announcement, showNotification, setShowNotification } = useAnnouncementNotification();
 
   const [cgpa, setCgpa] = useState<number | null>(null);
+  // from the profile: the signed-in user object can hold only the department's id
+  const [departmentName, setDepartmentName] = useState('');
+  useEffect(() => {
+    getMyProfile()
+      .then((res: any) => setDepartmentName(res?.data?.department?.short_name || res?.data?.department?.full_name || ''))
+      .catch(() => {});
+  }, []);
   const [gpaTrend, setGpaTrend] = useState<{ sem: string; gpa: number }[]>([]);
   const [recentMarks, setRecentMarks] = useState<Mark[]>([]);
   const [loading, setLoading] = useState(true);
@@ -146,9 +154,7 @@ export default function StudentDashboard() {
         <InfoCard
           label="Department"
           value={
-            typeof user?.department === 'object'
-              ? user?.department?.short_name || user?.department?.full_name || 'N/A'
-              : user?.department || 'N/A'
+            departmentName || (typeof user?.department === 'object' ? user?.department?.short_name : user?.department) || 'N/A'
           }
           icon={Building2}
         />

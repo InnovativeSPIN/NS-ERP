@@ -4,6 +4,7 @@ import { ReactNode, useMemo, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { useLiveData } from '@/hooks/useLiveData';
 import { downloadTablePdf } from '@/utils/pdfReport';
+import { HEADER_URL } from '@/utils/collegeHeader';
 import { recordDownload } from '@/utils/recordDownload';
 
 export interface Student {
@@ -120,9 +121,10 @@ export async function downloadExcel(name: string, head: string[], rows: unknown[
 const print = (title: string, head: string[], rows: unknown[][]) => {
   const page = window.open('', '_blank');
   if (!page) return;
-  page.document.write(`<title>${escape(title)}</title><style>body{font:12px sans-serif}table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:3px 6px;text-align:left}</style><h3>${escape(title)} (${rows.length})</h3><table><tr>${head.map((h) => `<th>${escape(h)}</th>`).join('')}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${escape(c)}</td>`).join('')}</tr>`).join('')}</table>`);
+  page.document.write(`<title>${escape(title)}</title><style>body{font:12px sans-serif}table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:3px 6px;text-align:left}</style><img src="${new URL(HEADER_URL, location.href).href}" style="display:block;width:100%;max-width:190mm;margin:0 auto 8px" alt=""><h3>${escape(title)} (${rows.length})</h3><table><tr>${head.map((h) => `<th>${escape(h)}</th>`).join('')}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${escape(c)}</td>`).join('')}</tr>`).join('')}</table>`);
+  // wait for the header image, or the page prints without it
+  page.onload = () => page.print();
   page.document.close();
-  page.print();
 };
 
 /** A table with search, sorting, pages, Excel, PDF and print. */

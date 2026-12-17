@@ -157,7 +157,7 @@ export default function PersonalInfo() {
           if (user) {
             updateUserData({
               name: `${apiData.firstName} ${apiData.lastName || ''}`.trim(),
-              department: apiData.department?.name || apiData.departmentId,
+              ...(apiData.department ? { department: apiData.department.short_name || apiData.department.full_name } : {}),
               studentId: apiData.studentId || '',
             });
           }
