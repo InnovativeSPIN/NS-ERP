@@ -5,6 +5,7 @@ import { ArrowLeft, BookOpen } from 'lucide-react';
 import { MainLayout } from '@/pages/admin/department-admin/components/layout/MainLayout';
 import { hodCall, type CoursePlan, type CourseSummary } from '@/components/coursePlan/api';
 import { DocumentView } from '@/components/coursePlan/DocumentView';
+import { toast } from '@/components/ui/sonner';
 
 const status = (s: CourseSummary) => {
   if (!s.planType) return { text: 'No format for this subject type', style: 'bg-gray-100 text-gray-600' };
@@ -17,9 +18,19 @@ function PlanList({ onOpen }: { onOpen: (id: number) => void }) {
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
 
-  useEffect(() => {
-    hodCall<CourseSummary[]>('').then(setPlans).catch((e) => setError(e.message));
-  }, []);
+  const load = () => hodCall<CourseSummary[]>('').then(setPlans).catch((e) => setError(e.message));
+  useEffect(() => { load(); }, []);
+
+  const remove = async (p: CourseSummary) => {
+    if (!window.confirm(`Delete the course plan of ${p.subjectCode} ${p.subjectName} (${p.className}) by ${p.facultyName}?\n\nIts details and ${p.topics} topics are removed for good.`)) return;
+    try {
+      await hodCall(`/${p.assignmentId}`, 'DELETE');
+      toast.success('Course plan deleted');
+      load();
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  };
 
   if (error) return <p className="text-red-600" role="alert">{error}</p>;
   if (!plans) return <p className="text-gray-400 py-10 text-center">Loading course plans...</p>;
@@ -61,7 +72,7 @@ function PlanList({ onOpen }: { onOpen: (id: number) => void }) {
                     <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${status(p).style}`}>{status(p).text}</span>
                   </td>
                   <td className="px-4 py-3 text-gray-500">{p.topicsCovered} / {p.topics}</td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3 whitespace-nowrap">
                     <button
                       type="button"
                       disabled={!p.planType}
@@ -69,6 +80,14 @@ function PlanList({ onOpen }: { onOpen: (id: number) => void }) {
                       className="px-3 py-1.5 bg-[#511414] hover:bg-[#511414] text-white text-xs font-semibold rounded-lg disabled:opacity-50"
                     >
                       View
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!p.detailsStarted && !p.topics}
+                      onClick={() => remove(p)}
+                      className="ml-2 px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-lg disabled:opacity-40"
+                    >
+                      Delete
                     </button>
                   </td>
                 </tr>
@@ -105,7 +124,7 @@ function PlanView({ id, onBack }: { id: number; onBack: () => void }) {
   );
 }
 
-/** HOD: the course plan of every subject allocated in the department. Read only. */
+/** HOD: the course plan of every subject allocated in the department; view or delete. */
 export default function FacultyCoursePlans() {
   const [params, setParams] = useSearchParams();
   const id = Number(params.get('subject')) || 0;
@@ -116,7 +135,7 @@ export default function FacultyCoursePlans() {
         <h1 className="text-2xl md:text-3xl font-bold text-gray-900 flex items-center gap-2 mb-1">
           <BookOpen className="w-7 h-7 text-[#511414]" /> Faculty Course Plans
         </h1>
-        <p className="text-gray-500 text-sm mb-5">Course plans of the classes in your department. View only.</p>
+        <p className="text-gray-500 text-sm mb-5">Course plans of the classes in your department.</p>
         {id
           ? <PlanView key={id} id={id} onBack={() => setParams({})} />
           : <PlanList onOpen={(assignmentId) => setParams({ subject: String(assignmentId) })} />}

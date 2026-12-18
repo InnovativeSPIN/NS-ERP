@@ -1,4 +1,5 @@
 import express from 'express';
+import { validateNewPassword } from '../../utils/passwordPolicy.js';
 import {
   getAllFaculty,
   getFaculty,
@@ -20,7 +21,8 @@ import {
   getDepartmentColleagues,
   getMySubjects,
   relieveFaculty,
-  resetFacultyPassword
+  resetFacultyPassword,
+  changeFacultyPassword
 } from '../../controllers/faculty/faculty.controller.js';
 import {
   getMyEducation,
@@ -122,6 +124,7 @@ router.put('/:id(\\d+)/classes', authorize('superadmin', 'super-admin', 'executi
 router.put('/:id(\\d+)/status', authorize('superadmin', 'super-admin', 'executiveadmin', 'academicadmin'), updateFacultyStatus);
 router.post('/:id(\\d+)/relieve', authorize('superadmin', 'super-admin'), relieveFaculty);
 router.post('/:id(\\d+)/reset-password', authorize('superadmin', 'super-admin'), resetFacultyPassword);
+router.put('/:id(\\d+)/change-password', authorize('superadmin', 'super-admin'), validateNewPassword, changeFacultyPassword);
 
 // Education routes
 router.route('/education')

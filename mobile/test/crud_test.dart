@@ -36,7 +36,7 @@ void main() {
         token: 'ZZQA',
         list: '/faculty?limit=2000',
         edit: {'designation': 'ZZQA edited'},
-        buttons: [('Change status', {'status': 'on_leave'}), ('Reset password', {}), ('Relieve', {'handover_to': null})],
+        buttons: [('Change status', {'status': 'on_leave'}), ('Change password', {'password': 'x1y2z3'}), ('Relieve', {'handover_to': null})],
       );
       await h.crud(
         'Students',

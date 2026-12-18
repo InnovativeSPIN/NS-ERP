@@ -14,7 +14,7 @@ import {
   getNotifications
 } from '../../controllers/department-admin/academics.controller.js';
 
-import { listDepartmentCoursePlans, getDepartmentCoursePlan } from '../../controllers/faculty/coursePlan.controller.js';
+import { listDepartmentCoursePlans, deleteDepartmentCoursePlan, getDepartmentCoursePlan } from '../../controllers/faculty/coursePlan.controller.js';
 
 const router = express.Router();
 
@@ -25,6 +25,7 @@ router.use(authorize('department-admin'));
 // ==================== FACULTY COURSE PLANS (read only) ====================
 router.get('/faculty-course-plans', listDepartmentCoursePlans);
 router.get('/faculty-course-plans/:assignmentId', getDepartmentCoursePlan);
+router.delete('/faculty-course-plans/:assignmentId', deleteDepartmentCoursePlan);
 
 // ==================== NOTIFICATIONS ROUTES ====================
 

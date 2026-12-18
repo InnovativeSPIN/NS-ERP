@@ -348,6 +348,17 @@ export const resetFacultyPassword = asyncHandler(async (req, res, next) => {
   res.status(200).json({ success: true, temporaryPassword: { email: faculty.email, password } });
 });
 
+// @desc      Set a staff member's password to one the Super Admin chooses
+// @route     PUT /api/v1/faculty/:id/change-password
+export const changeFacultyPassword = asyncHandler(async (req, res, next) => {
+  const faculty = await Faculty.findByPk(req.params.id);
+  if (!faculty) {
+    return next(new ErrorResponse(`Faculty not found with id of ${req.params.id}`, 404));
+  }
+  await faculty.update({ password: req.body.password });
+  res.status(200).json({ success: true, message: 'Password changed successfully' });
+});
+
 // @desc      Get faculty by department
 // @route     GET /api/v1/faculty/department/:departmentId
 // @access    Private

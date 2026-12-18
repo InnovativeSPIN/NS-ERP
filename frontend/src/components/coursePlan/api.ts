@@ -117,7 +117,7 @@ const BASE = '/api/v1/faculty/academics/my-course-plans';
 const HOD_BASE = '/api/v1/department-admin/academics/faculty-course-plans';
 
 /** HOD's read-only calls. */
-export const hodCall = <T,>(path: string) => request<T>(`${HOD_BASE}${path}`);
+export const hodCall = <T,>(path: string, method = 'GET') => request<T>(`${HOD_BASE}${path}`, method);
 
 /** Principal / Vice Principal: every department's course plans. */
 export const collegeCall = <T,>(path: string, method = 'GET') => request<T>(`/api/v1/principal/course-plans${path}`, method);

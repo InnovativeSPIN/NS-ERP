@@ -32,9 +32,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/pages/admin/superadmin/components/ui/alert-dialog';
-import { Plus, Edit2, Trash2, Eye, Loader2, KeyRound, UserMinus, UserCheck } from 'lucide-react';
+import { Plus, Edit2, Trash2, Eye, Loader2, UserMinus, UserCheck } from 'lucide-react';
 import { StaffPickerDialog, StaffOption } from '@/pages/admin/superadmin/components/modals/StaffPickerDialog';
-import { showTemporaryPassword } from '@/utils/temporaryPasswords';
 import { FacultyUploadModal } from '@/pages/admin/superadmin/components/modals/FacultyUploadModal';
 
 export default function SuperAdminFaculty() {
@@ -65,7 +64,6 @@ export default function SuperAdminFaculty() {
 
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
   const [relieving, setRelieving] = useState<{ person: any; colleagues: StaffOption[] } | null>(null);
-  const [resetting, setResetting] = useState<any | null>(null);
 
 
   const fetchFaculty = async (filters: { department?: string; designation?: string; search?: string } = {}) => {
@@ -198,14 +196,6 @@ export default function SuperAdminFaculty() {
     if (!result.success) return;
     toast.success(`${person.Name} is active again`);
     refresh();
-  };
-
-  const resetPassword = async () => {
-    const person = resetting;
-    setResetting(null);
-    if (!person) return;
-    const result = await post(`/api/v1/faculty/${person.faculty_id}/reset-password`, 'POST');
-    if (result.success) showTemporaryPassword(result.temporaryPassword);
   };
 
   const getDepartmentName = (deptId: number | string) => {
@@ -383,9 +373,6 @@ export default function SuperAdminFaculty() {
                       >
                         <Edit2 className="h-4 w-4" />
                       </Button>
-                      <Button variant="ghost" size="sm" onClick={() => setResetting(fac)} title="Reset password">
-                        <KeyRound className="h-4 w-4" />
-                      </Button>
                       {fac.status === 'active' ? (
                         <Button variant="ghost" size="sm" onClick={() => openRelieve(fac)} title="Relieve from work">
                           <UserMinus className="h-4 w-4" />
@@ -453,21 +440,6 @@ export default function SuperAdminFaculty() {
         onClose={() => setRelieving(null)}
         onConfirm={relieve}
       />
-
-      <AlertDialog open={!!resetting} onOpenChange={(open) => !open && setResetting(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Reset password</AlertDialogTitle>
-            <AlertDialogDescription>
-              Give <strong>{resetting?.Name}</strong> a new one-time password? The old one stops working.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={resetPassword}>Reset</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
 
       {/* Delete Confirmation Dialog */}
       <AlertDialog open={deleteDialog.open} onOpenChange={(open) => setDeleteDialog({ ...deleteDialog, open })}>

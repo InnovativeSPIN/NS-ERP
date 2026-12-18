@@ -63,7 +63,7 @@ Widget faculty({bool edit = false, bool upload = false, bool delete = true}) => 
       actions: [
         if (edit) ...const [
           Act('Change status', '/faculty/{faculty_id}/status', inputs: [In('status', 'Status', options: ['active', 'on_leave', 'retired'], required: true)]),
-          Act('Reset password', '/faculty/{faculty_id}/reset-password', method: 'POST'),
+          Act('Change password', '/faculty/{faculty_id}/change-password', inputs: [In('password', 'New password', required: true)]),
           Act('Relieve', '/faculty/{faculty_id}/relieve',
               method: 'POST', inputs: [In('handover_to', 'Hand over to', from: '/faculty?limit=2000&status=active', show: '{Name}', value: 'faculty_id', number: true)]),
         ],

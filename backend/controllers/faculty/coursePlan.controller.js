@@ -196,6 +196,33 @@ export const getDepartmentCoursePlan = asyncHandler(async (req, res, next) => {
   res.json({ success: true, data: await buildPlan(assignment) });
 });
 
+// @route DELETE /api/v1/department-admin/academics/faculty-course-plans/:assignmentId
+// Removes what was written for the plan; the subject stays allocated, so the faculty member can start again.
+export const deleteDepartmentCoursePlan = asyncHandler(async (req, res, next) => {
+  const assignment = await FacultySubjectAssignment.findOne({
+    where: { id: Number(req.params.assignmentId) || 0, status: 'active', ...inDepartment(req.user.department_id) },
+    include: departmentInclude,
+  });
+  if (!assignment || await isClosedClass(assignment.class_id)) return next(new ErrorResponse('Course plan not found in your department', 404));
+
+  const lessons = await CourseLessonPlan.findAll({ where: lessonWhere(assignment), attributes: ['id', 'periods_taken', 'is_completed'] });
+  const ids = lessons.map((l) => l.id);
+  // Deleting a taught topic would take its class log with it
+  const logged = ids.length && models.PeriodTopicLog ? await models.PeriodTopicLog.count({ where: { lesson_plan_id: ids } }) : 0;
+  if (logged || lessons.some((l) => l.periods_taken > 0 || l.is_completed)) {
+    return next(new ErrorResponse('Topics in this course plan have already been taught, so it cannot be deleted', 400));
+  }
+  await sequelize.transaction(async (transaction) => {
+    if (ids.length) {
+      await models.CourseLessonPlanNotification?.destroy({ where: { course_lesson_plan_id: ids }, transaction });
+      await CourseLessonPlan.destroy({ where: { id: ids }, transaction });
+    }
+    await CoursePlanDocument.destroy({ where: planKey(assignment), transaction });
+    await CoursePlanVerification.destroy({ where: { assignment_id: assignment.id }, transaction });
+  });
+  res.json({ success: true, data: {} });
+});
+
 // ---------------------------------------------------------------------------------------------
 // Principal and Vice Principal: every department's course plans, and their "verified" mark.
 

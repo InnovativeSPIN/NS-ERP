@@ -3,10 +3,11 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { normalizeImageUrl } from '@/utils/imageUrl';
 import { AdminLayout } from '@/pages/admin/superadmin/components/layout/AdminLayout';
 import { Button } from '@/pages/admin/superadmin/components/ui/button';
-import { ChevronLeft, Mail, Phone, Building2, Calendar, Award, User, MapPin, Briefcase, Edit2, Trash2, Globe } from 'lucide-react';
+import { ChevronLeft, Mail, Phone, Building2, Calendar, Award, User, MapPin, Briefcase, Edit2, Trash2, Globe, Lock } from 'lucide-react';
 import { Badge } from '@/pages/admin/superadmin/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/pages/admin/superadmin/components/ui/tabs';
 import { toast } from '@/components/ui/sonner';
+import { passwordProblem } from '@/utils/passwordRule';
 
 import { FacultyFormModal } from '@/pages/admin/superadmin/components/modals/FacultyFormModal';
 import {
@@ -29,6 +30,34 @@ export default function SuperAdminFacultyProfile() {
     const [editModalOpen, setEditModalOpen] = useState(false);
     const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
     const [deleting, setDeleting] = useState(false);
+    const [passwordOpen, setPasswordOpen] = useState(false);
+    const [password, setPassword] = useState({ next: '', confirm: '' });
+    const [savingPassword, setSavingPassword] = useState(false);
+
+    const closePassword = () => { setPasswordOpen(false); setPassword({ next: '', confirm: '' }); };
+
+    const changePassword = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (password.next !== password.confirm) return toast.error('Passwords do not match');
+        const problem = passwordProblem(password.next);
+        if (problem) return toast.error(problem);
+        setSavingPassword(true);
+        try {
+            const res = await fetch(`/api/v1/faculty/${id}/change-password`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ password: password.next }),
+            });
+            const json = await res.json();
+            if (!json.success) return toast.error(json.error || json.message || 'Failed to change password');
+            toast.success('Password changed successfully');
+            closePassword();
+        } catch {
+            toast.error('Unable to change password');
+        } finally {
+            setSavingPassword(false);
+        }
+    };
 
     useEffect(() => {
       const fetchFaculty = async () => {
@@ -195,6 +224,15 @@ export default function SuperAdminFacultyProfile() {
                                 >
                                   <Edit2 className="h-4 w-4" />
                                   Edit
+                                </Button>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => setPasswordOpen(true)}
+                                  className="gap-2"
+                                >
+                                  <Lock className="h-4 w-4" />
+                                  Change Password
                                 </Button>
                                 <Button
                                   variant="destructive"
@@ -410,6 +448,34 @@ export default function SuperAdminFacultyProfile() {
                         fetchFaculty();
                     }}
                 />
+
+                <AlertDialog open={passwordOpen} onOpenChange={(open) => !open && closePassword()}>
+                    <AlertDialogContent>
+                        <AlertDialogHeader>
+                            <AlertDialogTitle>Change Password</AlertDialogTitle>
+                            <AlertDialogDescription>Set a new password for this staff member. The old one stops working.</AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <form onSubmit={changePassword} className="space-y-4">
+                            {(['next', 'confirm'] as const).map((key) => (
+                                <label key={key} className="block text-sm font-medium">
+                                    {key === 'next' ? 'New Password' : 'Confirm Password'}
+                                    <input
+                                        type="password"
+                                        autoComplete="new-password"
+                                        required
+                                        value={password[key]}
+                                        onChange={(e) => setPassword({ ...password, [key]: e.target.value })}
+                                        className="mt-1 w-full h-10 rounded-md border border-input bg-background px-3 text-sm"
+                                    />
+                                </label>
+                            ))}
+                            <AlertDialogFooter>
+                                <AlertDialogCancel type="button" disabled={savingPassword}>Cancel</AlertDialogCancel>
+                                <Button type="submit" disabled={savingPassword}>{savingPassword ? 'Changing...' : 'Change Password'}</Button>
+                            </AlertDialogFooter>
+                        </form>
+                    </AlertDialogContent>
+                </AlertDialog>
 
                 {/* Delete Dialog */}
                 <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>

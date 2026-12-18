@@ -10,6 +10,7 @@ import 'package:intl/intl.dart';
 
 import '../../core/api.dart';
 import '../../core/form_page.dart';
+import '../../core/resource.dart' show confirmDialog;
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 
@@ -22,11 +23,24 @@ const _department = '/department-admin/academics/faculty-course-plans';
 final _plans = FutureProvider.autoDispose.family<List<Json>, String>((_, base) async => _rows(await Api.instance.data(base)));
 
 class CoursePlansPage extends ConsumerWidget {
-  /// The HOD's read-only view of everyone's plans.
+  /// The HOD's view of everyone's plans; they can be opened or deleted.
   final bool department;
   const CoursePlansPage({super.key, this.department = false});
 
   String get _base => department ? _department : _own;
+
+  Future<void> _delete(BuildContext context, WidgetRef ref, Json p) async {
+    final ask = 'Delete the course plan of ${p['subjectCode']} (${p['className']}) by ${p['facultyName']}? '
+        'Its details and ${p['topics']} topics are removed for good.';
+    if (!await confirmDialog(context, ask)) return;
+    try {
+      await Api.instance.delete('$_department/${p['assignmentId']}');
+      if (context.mounted) showSnack(context, 'Course plan deleted');
+      ref.invalidate(_plans(_base));
+    } on ApiException catch (e) {
+      if (context.mounted) showSnack(context, e.message, error: true);
+    }
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => Scaffold(
@@ -45,6 +59,13 @@ class CoursePlansPage extends ConsumerWidget {
                             '${department ? '${p['facultyName'] ?? ''}  •  ' : ''}'
                             '${p['detailsComplete'] == true ? '${p['topicsCovered']} of ${p['topics']} topics covered' : 'Course details not filled in'}'),
                         isThreeLine: true,
+                        trailing: department && (p['detailsStarted'] == true || (p['topics'] ?? 0) > 0)
+                            ? IconButton(
+                                tooltip: 'Delete course plan',
+                                icon: const Icon(Icons.delete_outline, color: AppColors.danger),
+                                onPressed: () => _delete(context, ref, p),
+                              )
+                            : null,
                         onTap: () async {
                           await Navigator.of(context)
                               .push(MaterialPageRoute(builder: (_) => _PlanPage('$_base/${p['assignmentId']}', readOnly: department)));
