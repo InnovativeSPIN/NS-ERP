@@ -260,7 +260,7 @@ class _PlanState extends State<_PlanPage> {
   Future<void> _submit(int drafts) async {
     final ok = await showDialog<bool>(
       context: context,
-      builder: (c) => AlertDialog(title: const Text('Submit to HOD?'), content: Text('$drafts row(s) will be sent to the HOD for approval.'), actions: [
+      builder: (c) => AlertDialog(title: const Text('Submit to HOD?'), content: Text(drafts == 0 ? 'The course plan will be sent to the HOD without topics.' : '$drafts row(s) will be sent to the HOD for approval.'), actions: [
         TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
         TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Submit')),
       ]),
@@ -327,6 +327,7 @@ class _PlanState extends State<_PlanPage> {
     final lessons = _rows(p['lessons']);
     final drafts = lessons.where((l) => [null, 'rejected', 'revision_requested'].contains(l['approval_status'])).length;
     final syllabus = _rows(template['syllabus']);
+    final emptyAllowed = info['syllabusType'] == 'non-syllabus' && lessons.isEmpty;
     const locked = EmptyState(icon: Icons.lock_outline, title: 'Fill in the course details first');
     return DefaultTabController(
       length: syllabus.isEmpty ? 4 : 5,
@@ -388,17 +389,25 @@ class _PlanState extends State<_PlanPage> {
                   floatingActionButton: widget.readOnly
                       ? null
                       : FloatingActionButton.extended(icon: const Icon(Icons.add), label: const Text('Topic'), onPressed: _lesson),
-                  body: lessons.isEmpty
+                  body: lessons.isEmpty && (!emptyAllowed || widget.readOnly)
                       ? const EmptyState(icon: Icons.list_alt, title: 'No topics yet')
                       : ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
                           if (!widget.readOnly)
                             Padding(
                               padding: const EdgeInsets.only(bottom: 8),
-                              child: FilledButton.icon(
-                                icon: const Icon(Icons.send),
-                                label: Text(drafts == 0 ? 'Submitted to HOD' : 'Final Submit ($drafts not sent)'),
-                                onPressed: drafts == 0 || _busy ? null : () => _submit(drafts),
-                              ),
+                              child: Wrap(spacing: 8, runSpacing: 8, children: [
+                                // topics are stored as drafts as they are added
+                                OutlinedButton.icon(
+                                  icon: const Icon(Icons.save_outlined),
+                                  label: const Text('Save as Draft'),
+                                  onPressed: _busy ? null : () => showSnack(context, 'Saved as draft. The HOD gets it only after Final Submit.'),
+                                ),
+                                FilledButton.icon(
+                                  icon: const Icon(Icons.send),
+                                  label: Text(emptyAllowed ? 'Final Submit' : drafts == 0 ? 'Submitted to HOD' : 'Final Submit ($drafts not sent)'),
+                                  onPressed: (drafts == 0 && !emptyAllowed) || _busy ? null : () => _submit(drafts),
+                                ),
+                              ]),
                             ),
                           for (final l in lessons)
                             Card(

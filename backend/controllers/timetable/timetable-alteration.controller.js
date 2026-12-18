@@ -96,13 +96,13 @@ export const submitAlterationRequest = asyncHandler(async (req, res, next) => {
 
   // DB WRITE 3: Notify substitute faculty
   await LeaveNotification.create({
-    leave_request_id: leaveRequest.id,
-    recipient_type: 'faculty',
-    recipient_id: substitute_faculty_id,
-    notification_type: 'submitted',
+    leaveId: leaveRequest.id,
+    recipientType: 'faculty',
+    recipientId: substitute_faculty_id,
+    type: 'submitted',
     title: `Alteration Request from ${applicant.Name}`,
     message: `You have been requested to substitute for classes on ${start_date} to ${end_date}. Please accept or reject.`,
-    is_read: false,
+    isRead: false,
   });
 
   res.status(201).json({
@@ -179,13 +179,13 @@ export const acceptAlteration = asyncHandler(async (req, res, next) => {
   if (timetableMaster && timetableMaster.timetable_incharge_id) {
     // DB WRITE: Notify timetable incharge
     await LeaveNotification.create({
-      leave_request_id: leaveRequest.id,
-      recipient_type: 'faculty',
-      recipient_id: timetableMaster.timetable_incharge_id,
-      notification_type: 'approved',
+      leaveId: leaveRequest.id,
+      recipientType: 'faculty',
+      recipientId: timetableMaster.timetable_incharge_id,
+      type: 'approved',
       title: `Alteration Accepted: ${facultySubstitute.substitute_faculty.Name} accepted substitute for ${facultySubstitute.absent_faculty.Name}`,
       message: `Please update the timetable to reflect this alteration for classes from ${leaveRequest.start_date} to ${leaveRequest.end_date}.`,
-      is_read: false,
+      isRead: false,
     });
   }
 
@@ -251,13 +251,13 @@ export const rejectAlteration = asyncHandler(async (req, res, next) => {
 
   // Notify original faculty
   await LeaveNotification.create({
-    leave_request_id: leaveRequest.id,
-    recipient_type: 'faculty',
-    recipient_id: leaveRequest.applicant_id,
-    notification_type: 'rejected',
+    leaveId: leaveRequest.id,
+    recipientType: 'faculty',
+    recipientId: leaveRequest.applicant_id,
+    type: 'rejected',
     title: `Alteration Rejected: ${facultySubstitute.substitute_faculty.Name} rejected your request`,
     message: `${facultySubstitute.substitute_faculty.Name} has rejected your substitution request for ${leaveRequest.start_date} to ${leaveRequest.end_date}. Please request another faculty.`,
-    is_read: false,
+    isRead: false,
   });
 
   res.status(200).json({
@@ -373,13 +373,13 @@ export const applyAlteration = asyncHandler(async (req, res, next) => {
   for (const admin of departmentAdmins) {
     const applicant = await Faculty.findByPk(leaveRequest.applicant_id);
     await LeaveNotification.create({
-      leave_request_id: leaveRequest.id,
-      recipient_type: 'faculty',
-      recipient_id: admin.faculty_id,
-      notification_type: 'approved',
+      leaveId: leaveRequest.id,
+      recipientType: 'faculty',
+      recipientId: admin.faculty_id,
+      type: 'approved',
       title: `Timetable Updated: ${applicant.Name} on leave`,
       message: `An alteration has been applied for ${applicant.Name} from ${leaveRequest.start_date} to ${leaveRequest.end_date}.`,
-      is_read: false,
+      isRead: false,
     });
   }
 

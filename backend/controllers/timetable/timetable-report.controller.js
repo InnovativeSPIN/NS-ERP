@@ -1,4 +1,5 @@
 // The data behind the downloadable class and faculty timetable sheets (active timetables only).
+import { sqlTime, scheduleFor } from '../../utils/periodTimes.js';
 import ErrorResponse from '../../utils/errorResponse.js';
 import asyncHandler from '../../middleware/async.js';
 import { sequelize } from '../../config/db.js';
@@ -17,7 +18,7 @@ const masterJoins = `JOIN classes c ON c.id = tm.class_id
 
 const slotsOf = (where, replacements) => select(
   `SELECT s.master_id AS masterId, s.day, s.period_slot_id AS period, s.session_type AS type, s.notes, s.room,
-          TIME_FORMAT(COALESCE(s.start_time, p.start_time), '%H:%i') AS start, TIME_FORMAT(COALESCE(s.end_time, p.end_time), '%H:%i') AS end,
+          TIME_FORMAT(${sqlTime('tm.semester', 's.period_slot_id', 'start')}, '%H:%i') AS start, TIME_FORMAT(${sqlTime('tm.semester', 's.period_slot_id', 'end')}, '%H:%i') AS end,
           sub.subject_code AS code, sub.subject_name AS subject, f.Name AS faculty, f.designation
      FROM timetable_master_slots s
      JOIN timetable_master tm ON tm.id = s.master_id AND tm.status = 'active'
@@ -35,7 +36,10 @@ export const getClassReport = asyncHandler(async (req, res, next) => {
   if (!master) return next(new ErrorResponse('This class has no activated timetable', 404));
   const slots = await slotsOf('tm.id = :id', { id: master.id });
   if (!slots.length) return next(new ErrorResponse('This timetable has no periods yet', 404));
-  const periods = await select("SELECT id, TIME_FORMAT(start_time, '%H:%i') AS start, TIME_FORMAT(end_time, '%H:%i') AS end FROM period_slots ORDER BY id");
+  const periods = (await select('SELECT id FROM period_slots ORDER BY id')).map(({ id }) => {
+    const [start, end] = scheduleFor(master.semester)[id] || [];
+    return { id, start, end };
+  });
   res.json({ success: true, data: { master, periods, slots: slots.map((s) => ({ ...s, hour: hourOf(master.breakIds, s.period) })) } });
 });
 

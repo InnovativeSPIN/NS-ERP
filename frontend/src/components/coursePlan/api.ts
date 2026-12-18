@@ -58,6 +58,7 @@ export interface CourseInfo {
   subjectName: string;
   subjectType: string;
   planType: string | null;
+  syllabusType?: 'syllabus' | 'non-syllabus';
   credits: number | null;
   className: string;
   department: string;

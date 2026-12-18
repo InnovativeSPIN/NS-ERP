@@ -13,6 +13,8 @@ const Subject = (sequelize) => {
       field: 'subject_name'
     },
     short_name: { type: DataTypes.STRING(20), allowNull: true },
+    // 'syllabus': the course plan is submitted once filled; 'non-syllabus': it can be submitted empty
+    syllabus_type: { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'syllabus' },
     subject_code: {
       type: DataTypes.STRING(20),
       allowNull: false,

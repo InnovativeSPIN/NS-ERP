@@ -84,10 +84,13 @@ export const publicKey = () => {
   return configured;
 };
 
+// a staff member signs in as faculty or as department-admin (HOD) with the same faculty id
+export const sameStaff = (type) => (['faculty', 'department-admin'].includes(type) ? ['faculty', 'department-admin'] : type);
+
 // Who should receive a notification: the same rule as the in-app list
 const subscribersOf = (note) => {
   if (note.recipient_type === 'all') return {};
-  if (note.recipient_id) return { recipient_type: note.recipient_type, recipient_id: note.recipient_id };
+  if (note.recipient_id) return { recipient_type: sameStaff(note.recipient_type), recipient_id: note.recipient_id };
   return {
     recipient_type: note.recipient_type,
     ...(note.department_id ? { department_id: { [Op.or]: [note.department_id, null] } } : {}),
@@ -182,21 +185,40 @@ const queue = (notes, options) => {
 };
 models.PushNotification.addHook('afterCreate', 'webPush', (note, options) => queue([note], options));
 models.PushNotification.addHook('afterBulkCreate', 'webPush', (notes, options) => queue(notes, options));
-// Leave and course-plan notices are saved in their own tables; push those too
+// Where each kind of notice opens, per login
+const PAGES = {
+  leave: { faculty: '/faculty/leave-management', 'department-admin': '/admin/department-admin/leave', student: '/student/academics/leave', executiveadmin: '/admin/executive/leave-requests' },
+  course_plan: { faculty: '/faculty/course-plan', 'department-admin': '/admin/department-admin/course-plan-approvals' },
+  timetable: { faculty: '/faculty/timetable', student: '/student/academics/timetable' },
+};
+export const pageFor = (kind, type) => PAGES[kind]?.[type] || '/';
+
+/** Saves a notification for one person (or everyone); saving it pushes it. */
+export const notify = (values) => models.PushNotification.create(values)
+  .catch((error) => console.warn('Notification failed:', error.message));
+
+// Notices kept in their own tables are copied into the push list, so every one is pushed and kept in one history
 const alsoPush = (name, shape) => {
   const model = models[name];
   if (!model) return;
   const send = (rows, options) => {
-    const go = () => rows.forEach((row) => sendWebPush(shape(row)).catch((error) => console.error('Web push failed:', error.message)));
+    const go = () => rows.forEach((row) => {
+      const note = shape(row);
+      if (note.recipient_id) notify({ ...note, title: String(note.title).slice(0, 200), message: text(note.message) || 'Open NS-ERP to see it.' });
+    });
     if (options?.transaction) options.transaction.afterCommit(go);
     else go();
   };
   model.addHook('afterCreate', 'webPush', (row, options) => send([row], options));
-  model.addHook('afterBulkCreate', 'webPush', (rows, options) => send(rows, options));
+  model.addHook('afterBulkCreate', 'webPush', (rows, options) => { if (!options?.individualHooks) send(rows, options); });
 };
-alsoPush('LeaveNotification', (n) => ({ id: `leave-${n.id}`, recipient_type: n.recipientType, recipient_id: n.recipientId, title: n.title, message: n.message, action_url: '/' }));
+alsoPush('LeaveNotification', (n) => ({ recipient_type: n.recipientType, recipient_id: n.recipientId, category: 'leave', title: n.title, message: n.message, action_url: pageFor('leave', n.recipientType) }));
 const PLAN = { approval_request: 'A course plan is waiting for your approval', approved: 'Your course plan was approved', rejected: 'Your course plan was rejected', revision_requested: 'Changes were asked for in your course plan' };
-alsoPush('CourseLessonPlanNotification', (n) => ({ id: `plan-${n.id}`, recipient_type: n.recipient_type, recipient_id: n.recipient_id, title: PLAN[n.notification_type] || 'Course plan update', message: 'Open NS-ERP to see it.', action_url: '/' }));
+alsoPush('CourseLessonPlanNotification', (n) => ({ recipient_type: n.recipient_type, recipient_id: n.recipient_id, category: 'course_plan', title: PLAN[n.notification_type] || 'Course plan update', message: '', action_url: pageFor('course_plan', n.recipient_type) }));
+alsoPush('StudentNotification', (n) => ({ recipient_type: 'student', recipient_id: n.studentId, category: n.type === 'leave' ? 'leave' : 'general', title: n.title, message: n.message, action_url: n.actionUrl || (n.type === 'leave' ? pageFor('leave', 'student') : '/student/notifications') }));
+alsoPush('CourseFileNotification', (n) => ({ recipient_type: n.recipient_type, recipient_id: n.recipient_id, category: 'general', title: n.title, message: n.message, action_url: n.action_url || '/' }));
+alsoPush('PortfolioNotification', (n) => ({ recipient_type: 'faculty', recipient_id: n.recipientId, category: 'general', title: n.title, message: n.message, action_url: '/faculty/class-incharge' }));
+alsoPush('TimetableNotification', (n) => ({ recipient_type: 'faculty', recipient_id: n.faculty_id, category: 'general', title: 'Timetable request', message: `${n.subject_code || ''} ${n.subject_name || ''}`.trim(), action_url: pageFor('timetable', 'faculty') }));
 
 models.Announcement.addHook('afterCreate', 'webPush', (announcement, options) => {
   const send = () => sendAnnouncementPush(announcement).catch((error) => console.error('Web push failed:', error.message));

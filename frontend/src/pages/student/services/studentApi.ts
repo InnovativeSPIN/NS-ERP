@@ -204,6 +204,8 @@ export const getMyLeaves = (params?: { status?: string }) => {
     return request(`/student-leaves${qs}`);
 };
 
+export const getLeave = (id: string | number) => request(`/student-leaves/${id}`);
+
 export const applyLeave = (data: FormData | Record<string, unknown>) =>
     request('/student-leaves', { method: 'POST', body: data instanceof FormData ? data : JSON.stringify(data) });
 

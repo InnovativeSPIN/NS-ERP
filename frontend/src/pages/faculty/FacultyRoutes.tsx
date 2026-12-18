@@ -1,4 +1,4 @@
-import { StaffLeaveForm } from '@/components/staffLeave/StaffLeave';
+import { StaffLeaveForm, LeaveApplication } from '@/components/staffLeave/StaffLeave';
 import { MainLayout as StaffLeaveLayout } from '@/pages/faculty/components/layout/MainLayout';
 import { Routes, Route, Navigate } from "react-router-dom";
 import { Toaster as Sonner } from "@/pages/faculty/components/ui/sonner";
@@ -14,6 +14,7 @@ import TimetableManagement from "./pages/TimetableManagement";
 import FacultyTimetableSlotsManagement from "./pages/FacultyTimetableSlotsManagement";
 
 import Attendance from "./pages/Attendance";
+import HourAlterationPage from '@/components/attendance/HourAlterationPage';
 import CoursePlan from "./pages/CoursePlan";
 import Assessments from "./pages/Assessments";
 import Communication from "./pages/Communication";
@@ -27,7 +28,6 @@ import Announcements from "./pages/Announcements";
 import NotificationCenter from './pages/NotificationCenter';
 import { InternalMarksEntry } from './pages/InternalMarksEntry';
 import ClassInchargeView from './pages/ClassInchargeView';
-import LeaveManagement from "./pages/LeaveManagement";
 import AlterationApproval from "./pages/AlterationApproval";
 
 import './faculty.css';
@@ -56,7 +56,8 @@ const FacultyRoutes = () => (
               <Route path="attendance" element={<Attendance />} />
               <Route path="academics" element={<Navigate to="/faculty/course-plan" replace />} />
               <Route path="course-plan" element={<CoursePlan />} />
-              <Route path="leave-management" element={<LeaveManagement />} />
+              <Route path="leave-management" element={<StaffLeaveLayout><LeaveApplication role="faculty" /></StaffLeaveLayout>} />
+              <Route path="hour-alteration" element={<StaffLeaveLayout><HourAlterationPage /></StaffLeaveLayout>} />
               <Route path="alteration-approval" element={<AlterationApproval />} />
               <Route path="leave-forms/cl" element={<StaffLeaveLayout><StaffLeaveForm key="cl" kind="cl" /></StaffLeaveLayout>} />
               <Route path="leave-forms/od" element={<StaffLeaveLayout><StaffLeaveForm key="od" kind="od" /></StaffLeaveLayout>} />

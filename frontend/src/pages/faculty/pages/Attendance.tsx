@@ -1,6 +1,7 @@
 import { recordDownload } from '@/utils/recordDownload';
 import jsPDF from 'jspdf';
 import { useState, useEffect, useMemo, useRef } from "react";
+import { useSearchParams } from "react-router-dom";
 import headerImage from "@/assets/NSCET New College header 2026.png";
 import { MainLayout } from "@/pages/faculty/components/layout/MainLayout";
 import { motion } from "framer-motion";
@@ -38,7 +39,6 @@ import { toast } from "@/components/ui/sonner";
 import { cn } from "@/pages/faculty/lib/utils";
 import { useAuth } from "@/contexts/AuthContext";
 import { normalizeImageUrl } from "@/utils/imageUrl";
-import { HourAlterationPanel } from "@/components/attendance/HourAlterationPanel";
 import { ArrowLeftRight, AlertTriangle } from "lucide-react";
 import { FirstHourNotice, PendingHoursNotice, ExamDayAttendance } from "@/components/attendance/FirstHour";
 import { BarChart3 as BarChartIcon } from 'lucide-react';
@@ -109,6 +109,8 @@ interface Slot {
 }
 
 export default function Attendance() {
+  // the sidebar lists these sections too, so the section lives in the address
+  const [params, setParams] = useSearchParams();
   const { authToken, user } = useAuth();
   const isDepartmentAdmin = user?.role === 'department-admin';
   const [attendanceData, setAttendanceData] = useState<Record<string, string>>({});
@@ -1162,7 +1164,7 @@ export default function Attendance() {
       <PendingHoursNotice />
       <ExamDayAttendance />
 
-      <Tabs defaultValue="mark" className="w-full">
+      <Tabs value={params.get('tab') || 'mark'} onValueChange={(tab) => setParams((p) => { p.set('tab', tab); return p; }, { replace: true })} className="w-full">
         <TabsList className="mb-6 w-full flex justify-start overflow-x-auto overflow-y-hidden custom-scrollbar max-sm:gap-2">
           <TabsTrigger value="mark" className="flex items-center gap-2 px-6">
             <ClipboardCheck className="w-4 h-4" />
@@ -1179,10 +1181,6 @@ export default function Attendance() {
           <TabsTrigger value="workload" className="flex items-center gap-2 px-6">
             <BarChartIcon className="w-4 h-4" />
             Workload
-          </TabsTrigger>
-          <TabsTrigger value="alterations" className="flex items-center gap-2 px-6">
-            <ArrowLeftRight className="w-4 h-4" />
-            Hour Alterations
           </TabsTrigger>
         </TabsList>
 
@@ -2118,12 +2116,6 @@ export default function Attendance() {
           <WorkloadReport authToken={authToken} />
         </TabsContent>
 
-        <TabsContent value="alterations">
-          <HourAlterationPanel
-            authToken={authToken}
-            currentFacultyId={(user as any)?.faculty_id || Number(user?.id)}
-          />
-        </TabsContent>
       </Tabs>
     </MainLayout>
   );

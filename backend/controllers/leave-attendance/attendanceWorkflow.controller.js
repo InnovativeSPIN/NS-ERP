@@ -1,3 +1,4 @@
+import { sqlTime } from '../../utils/periodTimes.js';
 import { hourNames } from '../../utils/hourLabels.js';
 import { todayLocal, parseDateOnly, weekdayOf } from '../../utils/dates.js';
 import ErrorResponse from '../../utils/errorResponse.js';
@@ -364,8 +365,8 @@ export const getHodDailyAttendanceMonitor = asyncHandler(async (req, res, next) 
        tms.period_slot_id AS periodSlotId,
        ps.period_label AS periodLabel,
        ps.period_number AS periodNumber,
-       ps.start_time AS startTime,
-       ps.end_time AS endTime,
+       ${sqlTime('c.semester', 'tms.period_slot_id', 'start')} AS startTime,
+       ${sqlTime('c.semester', 'tms.period_slot_id', 'end')} AS endTime,
        COALESCE(tov.substitute_subject_id, tms.subject_id) AS subjectId,
        sub.subject_code AS subjectCode,
        sub.subject_name AS subjectName,
@@ -666,7 +667,7 @@ export const getHodAttendanceReport = asyncHandler(async (req, res, next) => {
   const klass = await ClassModel.findByPk(classId, { attributes: ['id', 'department_id'] });
   if (!klass || Number(klass.department_id) !== Number(departmentId)) return next(new ErrorResponse('That class is not in your department', 403));
 
-  const [students, records] = await Promise.all([
+  const [students, records, subjects] = await Promise.all([
     select(
       `SELECT id, studentId AS regNo, TRIM(CONCAT(firstName, ' ', COALESCE(lastName, ''))) AS name
        FROM student_profile WHERE classId = :classId AND status <> 'inactive' ORDER BY studentId`,
@@ -681,6 +682,15 @@ export const getHodAttendanceReport = asyncHandler(async (req, res, next) => {
        ORDER BY sa.attendance_date, sa.period_number`,
       { classId, from, to },
     ),
+    // every subject of the activated timetable, marked or not
+    select(
+      `SELECT DISTINCT sub.id, sub.subject_code AS code, sub.subject_name AS name
+       FROM timetable_master tm
+       JOIN timetable_master_slots s ON s.master_id = tm.id
+       JOIN subjects sub ON sub.id = s.subject_id
+       WHERE tm.class_id = :classId AND tm.status = 'active' ORDER BY sub.subject_code`,
+      { classId },
+    ),
   ]);
-  res.status(200).json({ success: true, data: { students, records } });
+  res.status(200).json({ success: true, data: { students, records, subjects } });
 });

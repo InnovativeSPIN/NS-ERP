@@ -16,7 +16,7 @@ const { FacultySubjectAssignment, Subject, Class: ClassModel, Department, Facult
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
 
 const include = [
-  { model: Subject, as: 'subject', required: true, attributes: ['id', 'subject_code', 'subject_name', 'type', 'credits', 'department_id'] },
+  { model: Subject, as: 'subject', required: true, attributes: ['id', 'subject_code', 'subject_name', 'type', 'credits', 'department_id', 'syllabus_type'] },
   {
     model: ClassModel, as: 'class', required: true, attributes: ['id', 'name', 'semester', 'batch', 'status'],
     include: [{ model: Department, as: 'department', attributes: ['id', 'short_name', 'full_name'] }],
@@ -58,6 +58,7 @@ const summary = async (assignment) => {
     subjectName: subject.subject_name,
     subjectType: SUBJECT_TYPE_LABELS[subject.type] || subject.type,
     planType: SUBJECT_TYPES[subject.type] || null,
+    syllabusType: subject.syllabus_type || 'syllabus',
     credits: subject.credits === null ? null : Number(subject.credits),
     className: klass.name,
     department: klass.department?.full_name || '',
@@ -361,6 +362,15 @@ export const submitLessons = asyncHandler(async (req, res, next) => {
   const assignment = await ownAssignment(req);
   // rows the HOD sent back go again with the new ones
   const where = { ...lessonWhere(assignment), [Op.or]: [{ approval_status: null }, { approval_status: ['rejected', 'revision_requested'] }] };
+  // a non-syllabus subject is submitted without topics: one row carries the submission through HOD approval
+  if (assignment.subject.syllabus_type === 'non-syllabus' && !(await CourseLessonPlan.count({ where: lessonWhere(assignment) }))) {
+    const key = planKey(assignment);
+    await CourseLessonPlan.create({
+      ...lessonWhere(assignment), ...asDraft(),
+      topic: 'Non-syllabus subject (submitted without topics)', unit_number: 1, unit_label: '', co_number: '', btl: '', periods_required: 1,
+      cumulative_periods: 1, academic_year: key.academicYear, semester: key.semester, sno: 1, periods_taken: 0, is_completed: false, created_by: assignment.faculty_id,
+    });
+  }
   const [count] = await CourseLessonPlan.update({
     approval_status: 'pending',
     approved_by: null,

@@ -1,3 +1,4 @@
+import { periodStart, periodEnd } from '../../utils/periodTimes.js';
 import { hourNames } from '../../utils/hourLabels.js';
 import { getBreakPeriodIds } from '../../utils/periods.js';
 import { markingBlock, hoursOf } from '../../utils/attendanceHours.js';
@@ -798,8 +799,8 @@ export const getFacultyTimetableSlots = asyncHandler(async (req, res, next) => {
       if (!uniqueSlots[key] && slot.master && slot.master.class && slot.period) {
         const classId = slot.master.class_id;
         const timingOverride = masterPeriodTimingMap.get(`${slot.master_id}_${slot.period_slot_id}`);
-        const startTime = slot.start_time || timingOverride?.start_time || slot.period?.start_time;
-        const endTime = slot.end_time || timingOverride?.end_time || slot.period?.end_time;
+        const startTime = periodStart(slot.master.semester, slot.period_slot_id, slot.period?.start_time);
+        const endTime = periodEnd(slot.master.semester, slot.period_slot_id, slot.period?.end_time);
         const pairInfo = slot.lab_pair_slot_id ? pairSlotMap.get(slot.lab_pair_slot_id) : null;
 
         uniqueSlots[key] = {
@@ -862,8 +863,8 @@ export const getFacultyTimetableSlots = asyncHandler(async (req, res, next) => {
         labGroup: null,
         periodId: periodMeta.id,
         periodLabel: hours.ofMaster(ov.master_id, ov.period_slot_id),
-        startTime: timingOverride?.start_time || periodMeta.start_time,
-        endTime: timingOverride?.end_time || periodMeta.end_time,
+        startTime: periodStart(ov.master.semester, ov.period_slot_id, periodMeta.start_time),
+        endTime: periodEnd(ov.master.semester, ov.period_slot_id, periodMeta.end_time),
         dayOfWeek: dayName,
         isAlteration: true,
         alterationReason: ov.reason,
@@ -989,8 +990,8 @@ export const getDepartmentAdminClassSlots = asyncHandler(async (req, res, next) 
         const key = `${master.class_id}_${slot.period_slot_id}_${slot.id}`;
         if (!uniqueSlots[key]) {
           const timingOverride = masterPeriodTimingMap.get(`${master.id}_${slot.period_slot_id}`);
-          const startTime = slot.start_time || timingOverride?.start_time || slot.period?.start_time;
-          const endTime = slot.end_time || timingOverride?.end_time || slot.period?.end_time;
+          const startTime = periodStart(master.semester, slot.period_slot_id, slot.period?.start_time);
+          const endTime = periodEnd(master.semester, slot.period_slot_id, slot.period?.end_time);
 
           uniqueSlots[key] = {
             slotId: slot.id,

@@ -33,11 +33,21 @@ export function LessonPlan({ plan, reload }: { plan: CoursePlan; reload: () => P
 
   const base = `/${info.assignmentId}/lessons`;
   const drafts = lessons.filter((row) => !row.approval_status || ['rejected', 'revision_requested'].includes(row.approval_status)).length;
+  const emptyAllowed = info.syllabusType === 'non-syllabus' && !lessons.length;
+  const [saved, setSaved] = useState(false);
   const sendToHod = () => {
-    if (window.confirm(`Send ${drafts} ${drafts === 1 ? 'row' : 'rows'} to the HOD for approval?`)) run(() => call(`/${info.assignmentId}/submit`, 'POST'));
+    const question = emptyAllowed
+      ? 'Final submit this course plan to the HOD without topics?'
+      : `Final submit ${drafts} ${drafts === 1 ? 'row' : 'rows'} to the HOD for approval?`;
+    if (window.confirm(question)) run(() => call(`/${info.assignmentId}/submit`, 'POST'));
+  };
+  // topics are stored as drafts as they are added; this also keeps the one still being typed
+  const saveDraft = () => {
+    if (form.topic.trim()) formRef.current?.requestSubmit();
+    else setSaved(true);
   };
   const outcomes: { code?: string }[] = details.outcomes || [];
-  const set = (key: keyof typeof EMPTY, value: string) => setForm((f) => ({ ...f, [key]: value }));
+  const set = (key: keyof typeof EMPTY, value: string) => { setSaved(false); setForm((f) => ({ ...f, [key]: value })); };
 
   const run = async (work: () => Promise<unknown>) => {
     setBusy(true);
@@ -186,13 +196,18 @@ export function LessonPlan({ plan, reload }: { plan: CoursePlan; reload: () => P
         </div>
       </form>
 
-      {lessons.length > 0 && (
+      {(lessons.length > 0 || emptyAllowed) && (
         <div className="sticky bottom-0 z-10 bg-white flex flex-wrap items-center gap-3 mt-4 py-3 border-t">
-          <button type="button" disabled={busy || !drafts || editing !== null} onClick={sendToHod} className="px-5 py-2 bg-green-700 hover:bg-green-800 text-white text-sm font-semibold rounded-lg disabled:opacity-50">
+          <button type="button" disabled={busy} onClick={saveDraft} className="px-5 py-2 border border-gray-300 text-gray-800 hover:bg-gray-100 text-sm font-semibold rounded-lg disabled:opacity-50">
+            Save as Draft
+          </button>
+          <button type="button" disabled={busy || (!drafts && !emptyAllowed) || editing !== null} onClick={sendToHod} className="px-5 py-2 bg-green-700 hover:bg-green-800 text-white text-sm font-semibold rounded-lg disabled:opacity-50">
             Final Submit
           </button>
-          <span className="text-sm text-gray-600">
-            {drafts ? `${drafts} not submitted yet. Submit when your course plan is complete.` : 'Everything here has been submitted.'}
+          <span className="text-sm text-gray-600" role="status">
+            {saved ? 'Saved as draft. The HOD gets it only after Final Submit.'
+              : emptyAllowed ? 'Non-syllabus subject: you can final submit without adding topics.'
+              : drafts ? `${drafts} not submitted yet. Submit when your course plan is complete.` : 'Everything here has been submitted.'}
           </span>
         </div>
       )}

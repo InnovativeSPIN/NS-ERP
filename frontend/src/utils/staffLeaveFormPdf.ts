@@ -1,4 +1,5 @@
 // The college's staff leave, on-duty and permission forms, filled in, as a PDF.
+import { printPdf } from '@/utils/printPdf';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { addCollegeHeader } from '@/utils/collegeHeader';
@@ -7,6 +8,7 @@ type StaffFormData = {
   form: { id: number; kind: 'cl' | 'od' | 'permission'; from_date: string; to_date: string; status: string; createdAt: string; details: any };
   applicant: { code: string | null; name: string; designation: string | null; department: string | null };
   summary: { clYear: number; overallCl: number; clThisMonth: number; lopYear: number; odYear: number };
+  byPrincipal?: boolean;
   signatures: { applicant: string | null; hod: string | null; vice: string | null; principal: string | null };
 };
 
@@ -46,7 +48,8 @@ function signatureRows(doc: jsPDF, startY: number, rows: [string, string | null]
 
 const lastY = (doc: jsPDF) => (doc as any).lastAutoTable.finalY as number;
 
-async function build({ form, applicant, summary, signatures: s }: StaffFormData) {
+async function build({ form, applicant, summary, signatures: s, byPrincipal }: StaffFormData) {
+  const principalRow: [string, string | null][] = [['Principal', s.principal], ['', null], ['Secretary', null]];
   const doc = new jsPDF();
   const meta = FORMS[form.kind];
   const d = form.details;
@@ -67,7 +70,7 @@ async function build({ form, applicant, summary, signatures: s }: StaffFormData)
   const dates = form.from_date === form.to_date ? day(form.from_date) : `${day(form.from_date)} to ${day(form.to_date)}`;
 
   if (form.kind === 'permission') {
-    const [out, back] = d.slot === 'morning' ? ['9.30 AM', '10.30 AM'] : ['3.30 PM', '4.45 PM'];
+    const [out, back] = d.slot === 'morning' ? ['9.30 AM', '10.30 AM'] : ['3.45 PM', '4.45 PM'];
     autoTable(doc, {
       ...base, startY: y,
       body: [
@@ -84,8 +87,10 @@ async function build({ form, applicant, summary, signatures: s }: StaffFormData)
       headStyles: { fillColor: [222, 232, 248], textColor: BLUE },
       body: (alternates.length ? alternates : [{}]).map((a: any) => [a.className || '', a.period || '', a.subject || '', a.faculty || '']),
       styles: { ...base.styles, minCellHeight: 9 },
+      // the covering staff sign beside their names
+      didDrawCell: (c) => { const sign = c.section === 'body' && c.column.index === 3 && alternates[c.row.index]?.signature; if (sign) drawSignature(doc, sign, { x: c.cell.x + c.cell.width * 0.6, y: c.cell.y, width: c.cell.width * 0.4, height: c.cell.height + 6 }); },
     });
-    signatureRows(doc, lastY(doc), [[['Staff Signature', s.applicant], ['HOD', s.hod], ['Principal', s.principal]]], 28);
+    signatureRows(doc, lastY(doc), [byPrincipal ? principalRow : [['Staff Signature', s.applicant], ['HOD', s.hod], ['Principal', s.principal]]], 28);
   } else {
     autoTable(doc, {
       ...base, startY: y,
@@ -134,9 +139,10 @@ async function build({ form, applicant, summary, signatures: s }: StaffFormData)
       head: [[{ content: 'Alternate Arrangement for Classes', colSpan: 5, styles: { halign: 'center' } }], ['Date', 'Period', 'Class', 'Alternate Faculty Name', 'Signature of Alternate Faculty']],
       headStyles: { fillColor: [222, 232, 248], textColor: BLUE },
       body: rows.map((a: any) => [a.date ? day(a.date) : '', a.period || '', a.className || '', a.faculty || '', '']),
-      styles: { ...base.styles, fontSize: 9, minCellHeight: 6.5 },
+      styles: { ...base.styles, fontSize: 9, minCellHeight: 9 },
+      didDrawCell: (c) => { const sign = c.section === 'body' && c.column.index === 4 && rows[c.row.index]?.signature; if (sign) drawSignature(doc, sign, { x: c.cell.x, y: c.cell.y, width: c.cell.width, height: c.cell.height + 6 }); },
     });
-    signatureRows(doc, lastY(doc), [
+    signatureRows(doc, lastY(doc), byPrincipal ? [principalRow] : [
       [['Signature of the Applicant', s.applicant], ['HOD', s.hod], ['Vice Principal', s.vice]],
       [['Principal', s.principal], ['Joint Secretary', null], ['Secretary', null]],
     ], 23);
@@ -144,10 +150,12 @@ async function build({ form, applicant, summary, signatures: s }: StaffFormData)
   return doc;
 }
 
-export async function downloadStaffForm(id: number) {
+export async function downloadStaffForm(id: number, print = false) {
   const res = await fetch(`/api/v1/staff-leave/forms/${id}`);
   const json = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(json.error || json.message || 'The form could not be downloaded');
   const data = json.data as StaffFormData;
-  (await build(data)).save(`${FORMS[data.form.kind].title} - ${data.applicant.name} - ${data.form.from_date}.pdf`);
+  const doc = await build(data);
+  if (print) printPdf(doc);
+  else doc.save(`${FORMS[data.form.kind].title} - ${data.applicant.name} - ${data.form.from_date}.pdf`);
 }

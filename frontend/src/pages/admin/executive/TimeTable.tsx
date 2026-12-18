@@ -1,3 +1,4 @@
+import { scheduleFor } from '@/utils/periodTimes';
 import { WeekGrid, activityName } from '@/components/WeekGrid';
 import { TimetableDownload } from '@/components/TimetableDownload';
 import { useState, useEffect } from 'react';
@@ -495,7 +496,8 @@ export default function ExecutiveTimeTable({ Layout = AdminLayout, title = 'Exec
             <WeekGrid
               days={DAYS}
               periods={displayPeriods.map((p) => {
-                const [start, end] = p.time.split(' - ');
+                const semester = target === 'class' ? (classes.find((c) => c.id.toString() === selectedClassId) as { semester?: number } | undefined)?.semester : undefined;
+                const [start, end] = (semester && scheduleFor(semester)[p.id]) || p.time.split(' - ');
                 const here = slots.filter((x) => x.period_number === p.id);
                 const isBreak = !here.some((x) => x.session_type !== 'break') && (p.isBreak || here.length > 0);
                 return { id: p.id, label: p.label, start, end, isBreak };

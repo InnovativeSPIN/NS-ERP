@@ -5,7 +5,7 @@ import ProfilePhotoButton from '@/components/common/ProfilePhotoButton';
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { motion, AnimatePresence } from "framer-motion";
-import {
+import { Clock,
   LayoutDashboard,
   User,
   Calendar,
@@ -33,7 +33,9 @@ const menuItems = [
   { title: "Profile", url: "/faculty/profile", icon: User },
   { title: "Timetable", url: "/faculty/timetable", icon: Calendar },
   { title: "Activity Planner", url: "/faculty/planner", icon: CalendarDays },
-  { title: "Attendance", url: "/faculty/attendance", icon: ClipboardCheck },
+  ...([['mark', 'Mark Attendance'], ['history', 'Attendance History'], ['corrections', 'Correction Requests'], ['workload', 'Workload']]
+    .map(([tab, title]) => ({ title, url: `/faculty/attendance?tab=${tab}`, icon: ClipboardCheck, group: 'Attendance' }))),
+  { title: "Hour Alteration", url: "/faculty/hour-alteration", icon: Clock },
   { title: "My Course Plans", url: "/faculty/course-plan", icon: Book },
   { title: "Assessments", url: "/faculty/assessments", icon: FileText },
   { title: "Mentorship", url: "/faculty/mentorship", icon: Users },
@@ -185,7 +187,7 @@ export function AppSidebar({
             { title: "Permission Form", url: "/faculty/leave-forms/permission", icon: CheckCircle2 },
             { title: "Leave Application", url: "/faculty/leave-management", icon: CalendarDays },
             ...(isTimetableIncharge ? [{ title: "Approve Alterations", url: "/faculty/alteration-approval", icon: CheckCircle2 }] : []),
-          ].map((item) => ({ label: item.title, path: item.url, icon: <item.icon /> }))}
+          ].map((item: { title: string; url: string; icon: typeof ClipboardCheck; group?: string }) => ({ label: item.title, path: item.url, icon: <item.icon />, group: item.group }))}
           collapsed={effectiveCollapsed}
           isActive={(path) => location.pathname === path || location.pathname.startsWith(`${path}/`)}
           onNavigate={() => setIsMobileMenuOpen(false)} />

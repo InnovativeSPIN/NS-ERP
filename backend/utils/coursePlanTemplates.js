@@ -162,7 +162,7 @@ const LAB_SYLLABUS = [syl.ltpc, syl.objectives, syl.tools, syl.experiments, syl.
 export const TEMPLATES = {
   // Laboratory subjects. The experiment plan is the list of lessons, so it goes to the HOD and is ticked off as taught.
   lab: {
-    key: 'lab', title: 'Course Plan (Lab)', leafTitle: 'Course File Leaf (Lab)', format: 'NAC/TLP-08a', revision: '03',
+    key: 'lab', title: 'Course Plan (Lab)', leafTitle: 'Course File Leaf (Lab)', format: 'NAC/TLP-08a', revision: '06',
     codeLabel: 'Course Code / Laboratory Code', nameLabel: 'Laboratory Name',
     details: [
       text('course_code', 'Course code (as in the course file, e.g. AD408)'),
@@ -199,7 +199,7 @@ export const TEMPLATES = {
     leafSignatures: ['Staff In Charge', 'Head of the Department', 'Principal'],
   },
   theory: {
-    key: 'theory', title: 'Course Plan (Theory)', leafTitle: 'Course File Leaf (Theory)', format: 'NAC/TLP-08a', revision: '03',
+    key: 'theory', title: 'Course Plan (Theory)', leafTitle: 'Course File Leaf (Theory)', format: 'NAC/TLP-08a', revision: '06',
     details: [
       courseCode, choice,
       list('objectives', 'Objectives - the student should be made to', { minItems: 5, placeholder: 'To understand ...' }),

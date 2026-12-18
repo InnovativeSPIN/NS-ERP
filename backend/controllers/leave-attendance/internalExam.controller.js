@@ -139,7 +139,7 @@ export const updateCoaching = asyncHandler(async (req, res) => {
   if (await CoachingHour.findOne({ where: { faculty_id: facultyId, coaching_date: row.coaching_date, period_slot_id: row.period_slot_id, cancelled: false, id: { [Op.ne]: row.id } } })) {
     throw new ErrorResponse('That staff member is coaching another class this hour', 409);
   }
-  const type = ['Leave', 'On Duty', 'Other'].includes(req.body.reasonType) ? req.body.reasonType : 'Other';
+  const type = ['Leave', 'On Duty', 'Work'].includes(req.body.reasonType) ? req.body.reasonType : 'Work';
   await row.update({ faculty_id: facultyId, note: null, handover_reason: reason ? `${type}: ${reason}` : 'Assigned by HOD' });
   await models.PushNotification.create({
     ...staffRecipient(facultyId, staff.role_id), department_id: staff.department_id, category: 'hour_alteration',

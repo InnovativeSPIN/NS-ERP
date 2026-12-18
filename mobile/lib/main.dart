@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'core/notification_routes.dart';
 import 'core/push.dart';
 import 'core/router.dart';
 import 'core/session.dart';
@@ -30,10 +31,12 @@ class _NsErpAppState extends ConsumerState<NsErpApp> with WidgetsBindingObserver
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    // A tapped notification opens the notifications list (the in-app list has the detail)
-    PushService.instance.onOpen = (_) {
-      final faculty = ref.read(sessionProvider).user?.isStudent != true; // faculty and HOD
-      ref.read(routerProvider).go(faculty ? '/faculty/notifications' : '/student/notifications');
+    // A tapped notification opens the page it is about, or the history when it has none
+    PushService.instance.onOpen = (path) {
+      final user = ref.read(sessionProvider).user;
+      final router = ref.read(routerProvider);
+      final route = user == null ? null : notificationRoute(path, user);
+      openRoute(router, route ?? (user?.isStudent == true ? '/student/notifications' : '/faculty/notifications'));
     };
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await Future<void>.delayed(const Duration(seconds: 2));

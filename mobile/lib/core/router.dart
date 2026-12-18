@@ -16,7 +16,6 @@ import '../features/faculty/leave_page.dart';
 import '../features/faculty/mark_attendance_page.dart';
 import '../features/faculty/mentees_page.dart';
 import '../features/faculty/more_page.dart';
-import '../features/faculty/notifications_page.dart';
 import '../features/account_profile.dart';
 import '../features/faculty/profile_page.dart';
 import '../features/faculty/timetable_page.dart';
@@ -32,7 +31,7 @@ import '../features/student/disciplinary_page.dart';
 import '../features/student/leave_page.dart';
 import '../features/student/marks_page.dart';
 import '../features/student/more_page.dart';
-import '../features/student/notifications_page.dart';
+import '../features/notification_history.dart';
 import '../features/student/performance_page.dart';
 import '../features/student/portfolio_page.dart';
 import '../features/student/profile_page.dart';
@@ -249,7 +248,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/faculty/substitutions', builder: (_, __) => const SubstitutionsPage()),
       GoRoute(path: '/faculty/marks', builder: (_, __) => const FacultyMarksPage()),
       GoRoute(path: '/faculty/profile', builder: (_, __) => const FacultyProfilePage()),
-      GoRoute(path: '/faculty/notifications', builder: (_, __) => const FacultyNotificationsPage()),
+      GoRoute(path: '/faculty/notifications', builder: (_, __) => const NotificationHistoryPage()),
       GoRoute(path: '/faculty/leave', builder: (_, __) => const FacultyLeavePage()),
       GoRoute(path: '/faculty/change-password', builder: (_, __) => const ChangePasswordPage()),
       GoRoute(path: '/student/announcements', builder: (_, __) => const AnnouncementsPage()),
@@ -258,7 +257,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/student/performance', builder: (_, __) => const PerformancePage()),
       GoRoute(path: '/student/syllabus', builder: (_, __) => const SyllabusPage()),
       GoRoute(path: '/student/profile', builder: (_, __) => const ProfilePage()),
-      GoRoute(path: '/student/notifications', builder: (_, __) => const NotificationsPage()),
+      GoRoute(path: '/student/notifications', builder: (_, __) => const NotificationHistoryPage()),
       GoRoute(path: '/student/leave', builder: (_, __) => const LeavePage()),
       GoRoute(path: '/student/portfolio', builder: (_, __) => const PortfolioPage()),
       GoRoute(path: '/student/disciplinary', builder: (_, __) => const DisciplinaryPage()),

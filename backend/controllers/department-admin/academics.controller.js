@@ -16,6 +16,12 @@ const {
   CourseLessonPlan
 } = models;
 
+// the staff member hears what the HOD decided
+const tellPlanOwner = (plan, decision, adminId) => models.CourseLessonPlanNotification?.create({
+  course_lesson_plan_id: plan.id, faculty_id: plan.faculty_id, subject_id: plan.subject_id, class_id: plan.class_id,
+  recipient_type: 'faculty', recipient_id: plan.faculty_id, notification_type: decision, is_read: false,
+}).catch((error) => console.warn('Course plan notification failed:', adminId, error.message));
+
 /**
  * @desc    Get pending course file approvals for department admin
  * @route   GET /api/v1/department-admin/academics/approvals
@@ -695,6 +701,7 @@ export const approveCourseLessonPlan = asyncHandler(async (req, res, next) => {
       )
     );
 
+    await tellPlanOwner(batchPlans[0], 'approved', adminId);
     console.log('[approveCourseLessonPlan] Batch approved:', { batchId, count: batchPlans.length, approved_by: adminId });
 
     // Get updated plans with all details
@@ -787,6 +794,7 @@ export const rejectCourseLessonPlan = asyncHandler(async (req, res, next) => {
       )
     );
 
+    await tellPlanOwner(batchPlans[0], 'rejected', adminId);
     console.log('[rejectCourseLessonPlan] Batch rejected:', { batchId, count: batchPlans.length, rejected_by: adminId });
 
     // Get updated plans with all details

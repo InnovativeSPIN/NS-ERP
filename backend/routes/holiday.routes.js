@@ -8,6 +8,7 @@ import { models, sequelize } from '../models/index.js';
 import { Holiday } from '../utils/attendanceHours.js';
 import { parseDateOnly } from '../utils/dates.js';
 import { AUTO_REMARK } from '../services/attendanceWatch.js';
+import { notify } from '../utils/webPush.js';
 
 const router = express.Router();
 router.use(protect);
@@ -27,6 +28,7 @@ router.post('/', authorize('superadmin'), asyncHandler(async (req, res) => {
       where: { attendance_date: date, is_modified: 0, remarks: { [Op.like]: `${AUTO_REMARK}%` } }, transaction,
     });
   });
+  notify({ recipient_type: 'all', category: 'general', title: 'Holiday', message: `${date.split('-').reverse().join('-')}: ${name}`, action_url: '/' });
   res.status(201).json({ success: true, data: { date, name, removed } });
 }));
 

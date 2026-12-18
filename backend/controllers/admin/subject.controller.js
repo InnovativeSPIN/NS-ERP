@@ -10,6 +10,14 @@ import { restoreIfPast } from '../../utils/archiveSubjects.js';
 const { Subject, Department, Class, Student } = models;
 
 
+// "Non-Syllabus", "non syllabus" -> non-syllabus; empty or anything else starting "syll" -> syllabus
+const syllabusType = (value) => {
+  const v = String(value || '').toLowerCase().replace(/[^a-z]/g, '');
+  if (!v || v === 'syllabus') return 'syllabus';
+  if (v === 'nonsyllabus') return 'non-syllabus';
+  throw new ErrorResponse('Syllabus type must be "Syllabus" or "Non-Syllabus"', 400);
+};
+
 async function placeSubject(departmentId, branch) {
   const pg = (await pgDepartments()).byId.get(departmentId);
   if (pg) return { department_id: pg.parent_id, branch_department_id: pg.id, programme: 'PG' };
@@ -39,6 +47,7 @@ export const getSubjects = asyncHandler(async (req, res, next) => {
     if (semester) where.semester = parseInt(semester);
     if (sem_type) where.sem_type = sem_type;
     if (status) where.status = status;
+    if (req.query.syllabus_type) where.syllabus_type = syllabusType(req.query.syllabus_type);
     if (is_elective !== undefined) where.is_elective = is_elective === 'true';
     if (academic_year) where.academic_year = academic_year;
     if (['UG', 'PG'].includes(req.query.programme)) where.programme = req.query.programme;
@@ -63,6 +72,7 @@ export const getSubjects = asyncHandler(async (req, res, next) => {
         code: subject.subject_code,
         name: subject.subject_name,
         short_name: subject.short_name,
+        syllabus_type: subject.syllabus_type,
         programme: subject.programme,
         description: subject.description,
         department_id: subject.department_id,
@@ -250,6 +260,7 @@ export const createSubject = asyncHandler(async (req, res, next) => {
 
     const subject = await Subject.create({
       short_name: String(req.body.short_name || '').trim() || null,
+      syllabus_type: syllabusType(req.body.syllabus_type),
       subject_code: code,
       subject_name: name,
       description: description || null,
@@ -386,6 +397,7 @@ export const updateSubject = asyncHandler(async (req, res, next) => {
 
   // Update subject - use database column names
   subject = await subject.update({
+    syllabus_type: req.body.syllabus_type ? syllabusType(req.body.syllabus_type) : subject.syllabus_type,
     short_name: short_name !== undefined ? String(short_name || '').trim() || null : subject.short_name,
     subject_code: code || subject.subject_code,
     subject_name: name || subject.subject_name,
@@ -597,6 +609,7 @@ export const bulkUploadSubjects = asyncHandler(async (req, res, next) => {
         const newSubject = await Subject.create({
           subject_code: code,
           subject_name: name,
+          syllabus_type: syllabusType(subjectData.syllabus_type),
           description: description || null,
           ...(await placeSubject(parseInt(department_id))),
           semester: semesterNum,

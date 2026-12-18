@@ -1,7 +1,8 @@
-import { useState, type ReactNode } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { useEffect, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
-  Award, BookMarked, BookOpen, CalendarCheck, CalendarDays, ChevronDown, FolderOpen, Megaphone, UserCog, Users,
+  ArrowLeft, Award, BookMarked, BookOpen, CalendarCheck, CalendarDays, ChevronDown, FolderOpen, Megaphone, UserCog, Users,
   type LucideIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -12,6 +13,8 @@ export interface NavEntry {
   icon: ReactNode;
   /** for entries that do more than open a page */
   onClick?: () => void;
+  /** list it under the heading that owns this name (for the sections of one page) */
+  group?: string;
 }
 
 // One list for every login: a heading takes the menu entries with these names.
@@ -19,7 +22,7 @@ const HEADINGS: [string, LucideIcon, string[]][] = [
   ['People', Users, ['Admins', 'Students', 'Faculty', 'Support Staff', 'Student Profiles', 'Faculty Directory', 'Nominal Roll', 'My Students', 'Mentorship', 'Mentorship Allocation', 'Class In-charge', 'Class Incharge', 'Placement']],
   ['Academics', BookOpen, ['Departments', 'Classes', 'Subjects', 'Subject Allocation', 'Academics', 'Time Table', 'Timetable', 'Timetable Master', 'Timetable Mgmt', 'Activity Planner', 'Holidays', 'Promotion', 'Assessments']],
   ['Course Plans', BookMarked, ['My Course Plan', 'My Course Plans', 'Course Plans', 'Course Plan Report', 'Faculty Course Plans', 'Course Plan Approvals']],
-  ['Attendance', CalendarCheck, ['Daily Attendance', 'Department Attendance', 'Attendance']],
+  ['Attendance', CalendarCheck, ['Daily Attendance', 'Department Attendance', 'Attendance', 'Hour Alteration']],
   ['Leave Management', CalendarDays, ['Casual Leave Form', 'On-Duty Form', 'Permission Form', 'Form Approvals', 'Leave', 'Leave Application', 'Leave & Alteration', 'Leave Requests', 'Approve Alterations']],
   ['Results', Award, ['IA1 / IA2 Results', 'Semester Results', 'Academic Performance', 'Performance', 'Results', 'Submissions']],
   ['Reports & Records', FolderOpen, ['Department Overview', 'Reports', 'Past Records', 'Past Records Access', 'Transfer Certificates', 'Audit & Reports', 'Fees Pending']],
@@ -37,14 +40,37 @@ export default function GroupedNav({ items, collapsed, isActive, onNavigate }: {
   isActive: (path: string) => boolean;
   onNavigate?: () => void;
 }) {
-  const { pathname } = useLocation();
-  const activeHeading = HEADINGS.find(([, , labels]) => items.some((i) => labels.includes(i.label) && isActive(i.path)))?.[0] ?? null;
+  const { pathname, search } = useLocation();
+  // "page?tab=x" entries are lit only while that section is showing
+  const activeItem = (item: NavEntry) => {
+    const [base, tab] = item.path.split('?tab=');
+    return isActive(base) && (!tab || (new URLSearchParams(search).get('tab') || 'mark') === tab);
+  };
+  const activeHeading = HEADINGS.find(([, , labels]) => items.some((i) => labels.includes(i.group ?? i.label) && activeItem(i)))?.[0] ?? null;
   // what the user opened or closed by hand, forgotten when they move to another page
   const [choice, setChoice] = useState<{ at: string; open: string | null }>({ at: pathname, open: activeHeading });
   const open = choice.at === pathname ? choice.open : activeHeading;
 
+  // A page inside a heading of several sections gets a Back button at the top, to leave it and pick another.
+  const navigate = useNavigate();
+  const labels = HEADINGS.find(([name]) => name === activeHeading)?.[2];
+  const inSection = !!labels && items.filter((i) => labels.includes(i.group ?? i.label)).length > 1;
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    const main = inSection ? document.querySelector('main') : null;
+    if (!main || main.querySelector(':scope > [data-section-back]')) return;
+    const el = document.createElement('div');
+    el.dataset.sectionBack = '';
+    if (getComputedStyle(main).paddingLeft === '0px') el.style.padding = '12px 20px 0'; // some layouts pad each page, not main
+    main.prepend(el);
+    setSlot(el);
+    return () => { el.remove(); setSlot(null); };
+  }, [inSection, pathname]);
+  // opened straight from a link there is nothing to go back to: the first menu entry is the dashboard
+  const back = () => (window.history.state?.idx > 0 ? navigate(-1) : navigate(items[0].path));
+
   const entry = (item: NavEntry, sub: boolean) => {
-    const active = isActive(item.path);
+    const active = activeItem(item);
     const className = cn(row, active ? on : off);
     const body = (
       <>
@@ -62,12 +88,16 @@ export default function GroupedNav({ items, collapsed, isActive, onNavigate }: {
   };
 
   const grouped = HEADINGS
-    .map(([heading, Icon, labels]) => ({ heading, Icon, list: items.filter((i) => labels.includes(i.label)) }))
+    .map(([heading, Icon, labels]) => ({ heading, Icon, list: items.filter((i) => labels.includes(i.group ?? i.label)) }))
     .filter((g) => g.list.length);
   const taken = new Set(grouped.flatMap((g) => g.list));
 
   return (
     <ul className="space-y-1 px-3">
+      {slot && createPortal(
+        <button type="button" onClick={back} className="mb-3 inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm font-semibold text-gray-700 shadow-sm hover:bg-gray-50 print:hidden">
+          <ArrowLeft className="h-4 w-4" /> Back
+        </button>, slot)}
       {items.filter((i) => !taken.has(i)).map((i) => entry(i, false))}
       {grouped.map(({ heading, Icon, list }) => {
         if (list.length === 1) return entry(list[0], false);

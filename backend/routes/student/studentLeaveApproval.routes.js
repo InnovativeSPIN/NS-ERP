@@ -14,7 +14,9 @@ import {
     withdrawLeave,
     checkIfClassIncharge,
     checkIfDepartmentAdmin,
-    getDepartmentAdminId
+    getDepartmentAdminId,
+    getPendingLeavesForMentor,
+    mentorDecideLeave
 } from '../../controllers/student/studentLeaveApproval.controller.js';
 import { 
     notifyStudentLeaveEvent, 
@@ -41,6 +43,9 @@ router.get(
     authorize('student'),
     getMyLeaveApplications
 );
+
+router.get('/pending/mentor', protect, authorize('faculty', 'department-admin'), getPendingLeavesForMentor);
+router.patch('/:id/mentor/:action', protect, authorize('faculty', 'department-admin'), mentorDecideLeave);
 
 // Class Incharge pending approvals - MUST be before /:id to avoid shadowing
 router.get(

@@ -62,6 +62,7 @@ export default (sequelize) => {
     reviewed_at: { type: DataTypes.DATE, allowNull: true },
     review_remarks: { type: DataTypes.TEXT, allowNull: true },
     overlay_id: { type: DataTypes.INTEGER, allowNull: true },
+    form_id: { type: DataTypes.INTEGER, allowNull: true }, // the staff leave form that handed this class over
   }, {
     tableName: 'hour_alterations',
     timestamps: true,

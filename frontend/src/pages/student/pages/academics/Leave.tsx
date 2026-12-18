@@ -1,12 +1,14 @@
+import { printPdf } from '@/utils/printPdf';
+import { useAuth } from '@/contexts/AuthContext';
 import { useState, useEffect } from 'react';
 import PageHeader from '@/pages/student/components/layout/PageHeader';
 import SectionCard from '@/pages/student/components/common/SectionCard';
 import Badge from '@/pages/student/components/common/Badge';
 import Modal from '@/pages/student/components/common/Modal';
-import { Plus, Calendar, Send, CheckCircle, Clock, XCircle, Download, Loader2, X } from 'lucide-react';
+import { Plus, Calendar, Send, CheckCircle, Clock, XCircle, Download, Printer, Loader2, X } from 'lucide-react';
 import { useToast } from '@/pages/student/hooks/use-toast';
 import { formatDate } from '@/pages/student/utils/formatDate';
-import { getMyLeaves, applyLeave, cancelLeave } from '@/pages/student/services/studentApi';
+import { getMyLeaves, getLeave, applyLeave, cancelLeave } from '@/pages/student/services/studentApi';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { addCollegeHeader } from '@/utils/collegeHeader';
@@ -35,12 +37,14 @@ interface LeaveRequest {
 }
 
 const approvalsOf = (r: LeaveRequest) => [
+  { role: 'Mentor', status: (r as any).mentor_id ? (r as any).mentor_approval_status : undefined, name: (r as any).mentorApprover?.Name, date: undefined },
   { role: 'Class Incharge', status: r.class_incharge_approval_status, name: r.classInchargeApprover?.Name, date: r.class_incharge_approval_date },
   { role: 'Department Admin', status: r.department_admin_approval_status, name: r.deptAdminApprover?.Name, date: r.department_admin_approval_date },
 ].filter((a) => a.status === 'approved').map((a) => ({ ...a, name: a.name || 'Not recorded' }));
 
 export default function Leave() {
   const { toast } = useToast();
+  const { user } = useAuth();
   console.log('[DEBUG-LEAVE] COMPONENT MOUNTED');
   
   const [leaveRequests, setLeaveRequests] = useState<LeaveRequest[]>([]);
@@ -163,100 +167,65 @@ export default function Leave() {
     }
   };
 
-  const handleDownloadCertificate = async (request: LeaveRequest) => {
+  const handleDownloadCertificate = async (request: LeaveRequest, print = false) => {
     toast({
       title: 'Generating PDF',
-      description: 'Please wait while we generate your leave certificate.',
+      description: 'Please wait while we generate your leave form.',
     });
 
     try {
+      const full: any = await getLeave(request.id);
+      const signs = full.data?.signatures || {};
       const doc = new jsPDF();
       const pageWidth = doc.internal.pageSize.width;
-      
       const top = await addCollegeHeader(doc);
 
-      doc.setFontSize(14);
-      doc.setTextColor(100);
-      doc.text('Leave Authorization Certificate', pageWidth / 2, top + 4, { align: 'center' });
+      doc.setFont('times', 'bold');
+      doc.setFontSize(15);
+      doc.setTextColor(30, 80, 160);
+      doc.text('STUDENT LEAVE FORM', pageWidth / 2, top + 4, { align: 'center' });
 
-      doc.setDrawColor(0, 51, 102);
-      doc.setLineWidth(0.5);
-      doc.line(14, top + 9, pageWidth - 14, top + 9);
-
-      // Certificate content
-      doc.setFontSize(11);
-      doc.setTextColor(0);
-      
-      const submitDate = formatDate(request.createdAt);
-      
-      let startY = top + 19;
-      
-      doc.setFont('', 'bold');
-      doc.text('Application Details:', 14, startY);
-      
-      doc.setFont('', 'normal');
-      startY += 10;
-      doc.text(`Reference No: LEAVE-${new Date(request.createdAt).getFullYear()}-${request.id || Math.floor(Math.random() * 1000)}`, 14, startY);
-      doc.text(`Submitted On: ${submitDate}`, pageWidth - 14, startY, { align: 'right' });
-      
-      startY += 10;
-      
-      // Create summary table
+      const table = { theme: 'grid' as const, styles: { font: 'times', fontSize: 11, textColor: 20, lineColor: [30, 80, 160] as [number, number, number], lineWidth: 0.25 } };
       autoTable(doc, {
-        startY: startY,
-        head: [['Leave Summary', 'Details']],
+        ...table,
+        startY: top + 9,
         body: [
+          ['Reference No.', `LEAVE-${new Date(request.createdAt).getFullYear()}-${request.id}`],
+          ['Submitted On', formatDate(request.createdAt)],
+          ['Name', user?.name || ''],
+          ['Department', typeof user?.department === 'string' ? user.department : (user?.department as any)?.short_name || ''],
           ['Leave Type', `${request.leaveType} ${request.leaveSubType ? `(${request.leaveSubType})` : ''}`],
-          ['Reason', request.reason],
           ['From Date', formatDate(request.startDate)],
           ['To Date', formatDate(request.endDate)],
-          ['Total Days', `${request.totalDays} Days`],
-          ['Status', request.overall_status.toUpperCase()]
+          ['Total Days', `${request.totalDays}`],
+          ['Reason', request.reason],
+          ['Status', request.overall_status.toUpperCase()],
+          ...approvalsOf(request).map((a) => [`Approved by (${a.role})`, `${a.name}${a.date ? ` on ${formatDate(a.date)}` : ''}`]),
         ],
-        theme: 'grid',
-        headStyles: { fillColor: [0, 51, 102] },
-        columnStyles: { 0: { fontStyle: 'bold', cellWidth: 50 } }
+        columnStyles: { 0: { fontStyle: 'bold', cellWidth: 55 } },
       });
 
-      const finalY = (doc as any).lastAutoTable.finalY || startY + 50;
-      
-      // Approval details
-      let approvalY = finalY + 15;
-      doc.setFont('', 'bold');
-      doc.text('Approval Information:', 14, approvalY);
-      
-      doc.setFont('', 'normal');
-      approvalY += 10;
-      doc.text(`Submitted To: ${request.submitted_to || 'Class Incharge'}`, 14, approvalY);
-      
-      approvalY += 10;
-      approvalsOf(request).forEach((a, i) => {
-        if (i) approvalY += 10;
-        doc.text(`Approved By (${a.role}): ${a.name}`, 14, approvalY);
-        if (a.date) doc.text(`On: ${formatDate(a.date)}`, pageWidth - 14, approvalY, { align: 'right' });
+      const boxes: [string, string | null][] = [
+        ['Student', signs.applicant], ['Mentor', signs.mentor], ['Class Incharge', signs.classIncharge], ['HOD', signs.hod],
+      ];
+      autoTable(doc, {
+        ...table,
+        startY: (doc as any).lastAutoTable.finalY + 8,
+        body: [boxes.map(([label]) => label)],
+        styles: { ...table.styles, halign: 'center', valign: 'bottom', minCellHeight: 30 },
+        didDrawCell: (cell) => {
+          const image = boxes[cell.column.index][1];
+          if (!image) return;
+          const size = doc.getImageProperties(image);
+          const scale = Math.min((cell.cell.width - 6) / size.width, (cell.cell.height - 9) / size.height);
+          const w = size.width * scale;
+          const h = size.height * scale;
+          doc.addImage(image, size.fileType, cell.cell.x + (cell.cell.width - w) / 2, cell.cell.y + 1, w, h);
+        },
       });
-      
-      if (request.approvalRemarks) {
-        approvalY += 10;
-        doc.text(`Remarks: ${request.approvalRemarks}`, 14, approvalY);
-      }
-      
-      // Signatures
-      approvalY += 30;
-      doc.setDrawColor(0);
-      doc.line(14, approvalY, 64, approvalY);
-      doc.text('Applicant Signature', 39, approvalY + 5, { align: 'center' });
-      
-      doc.line(pageWidth - 64, approvalY, pageWidth - 14, approvalY);
-      doc.text('Authorized Signature', pageWidth - 39, approvalY + 5, { align: 'center' });
 
-      // Footer
-      doc.setFontSize(8);
-      doc.setTextColor(150);
-      doc.text('This is a computer-generated document. No signature is required.', pageWidth / 2, doc.internal.pageSize.height - 10, { align: 'center' });
-
-      // Save PDF
-      doc.save(`Leave_Certificate_${formatDate(request.startDate).replace(/ /g, '_')}.pdf`);
+      if (print) printPdf(doc);
+      else doc.save(`Leave_Certificate_${formatDate(request.startDate).replace(/ /g, '_')}.pdf`);
       
       toast({
         title: 'Download Complete',
@@ -487,6 +456,7 @@ export default function Leave() {
                 </div>
 
                 {request.overall_status === 'approved' && (
+                  <>
                   <button
                     onClick={() => handleDownloadCertificate(request)}
                     className="w-full sm:w-auto px-4 py-2.5 rounded-lg bg-primary/10 text-primary hover:bg-primary/20 transition-colors flex items-center justify-center gap-2 whitespace-nowrap shadow-sm shrink-0"
@@ -494,6 +464,14 @@ export default function Leave() {
                     <Download className="w-4 h-4" />
                     <span className="text-sm font-medium">Download</span>
                   </button>
+                  <button
+                    onClick={() => handleDownloadCertificate(request, true)}
+                    className="w-full sm:w-auto px-4 py-2.5 rounded-lg bg-primary/10 text-primary hover:bg-primary/20 transition-colors flex items-center justify-center gap-2 whitespace-nowrap shadow-sm shrink-0"
+                  >
+                    <Printer className="w-4 h-4" />
+                    <span className="text-sm font-medium">Print</span>
+                  </button>
+                  </>
                 )}
               </div>
             </div>
@@ -542,19 +520,6 @@ export default function Leave() {
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium mb-1.5">Submit To *</label>
-              <select
-                required
-                value={formData.recipient}
-                onChange={(e) => setFormData({ ...formData, recipient: e.target.value })}
-                className="input-field w-full cursor-pointer"
-              >
-                <option value="Class Incharge">Class Incharge</option>
-                <option value="Faculty Advisor">Mentor</option>
-                <option value="HOD">Head of Department (HOD)</option>
-              </select>
-            </div>
             <div>
               <label className="block text-sm font-medium mb-1.5">Leave Type *</label>
               <select

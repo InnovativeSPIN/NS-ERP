@@ -1,0 +1,1 @@
+function n(o){const t=document.createElement("iframe");t.style.cssText="position:fixed;width:0;height:0;border:0",t.src=URL.createObjectURL(o.output("blob")),t.onload=()=>{var e;return(e=t.contentWindow)==null?void 0:e.print()},document.body.appendChild(t)}export{n as p};

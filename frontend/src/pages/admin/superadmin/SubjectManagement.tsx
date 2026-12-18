@@ -33,6 +33,7 @@ interface Subject {
   lab_name?: string;
   credits: number;
   type: string;
+  syllabus_type?: 'syllabus' | 'non-syllabus';
   is_elective: boolean;
   is_laboratory: boolean;
   subject_category?: 'academic' | 'library' | 'sports' | 'placement';
@@ -62,6 +63,7 @@ export default function SuperAdminSubjectManagement() {
     academic_year: '',
     programme: '',
     period: 'current',
+    syllabus_type: '',
     search: ''
   });
   const [years, setYears] = useState<string[]>([]);
@@ -108,6 +110,7 @@ export default function SuperAdminSubjectManagement() {
     department_id: '',
     credits: 4,
     type: 'Theory',
+    syllabus_type: 'syllabus',
     subject_category: 'academic', // 'academic', 'library', 'sports', 'placement'
     is_elective: false,
     is_laboratory: false,
@@ -159,6 +162,7 @@ export default function SuperAdminSubjectManagement() {
       params.append('period', filters.period);
       if (filters.academic_year) params.append('academic_year', filters.academic_year);
       if (filters.programme) params.append('programme', filters.programme);
+      if (filters.syllabus_type) params.append('syllabus_type', filters.syllabus_type);
       if (filters.search.trim()) params.append('search', filters.search.trim());
 
       const response = await fetch(`/api/v1/admin/subjects?${params}`);
@@ -185,6 +189,7 @@ export default function SuperAdminSubjectManagement() {
       department_id: '',
       credits: 4,
       type: 'Theory',
+      syllabus_type: 'syllabus',
       subject_category: 'academic',
       is_elective: false,
       is_laboratory: false,
@@ -207,6 +212,7 @@ export default function SuperAdminSubjectManagement() {
       branch_department_id: subject.branch_department_id ? String(subject.branch_department_id) : '',
       credits: subject.credits,
       type: subject.type,
+      syllabus_type: subject.syllabus_type || 'syllabus',
       subject_category: subject.code === 'LIB' || subject.name?.includes('Library') ? 'library' : 
                         subject.code === 'SPT' || subject.name?.includes('Sports') ? 'sports' :
                         subject.code === 'PLC' || subject.name?.includes('Placement') ? 'placement' : 'academic',
@@ -251,6 +257,7 @@ export default function SuperAdminSubjectManagement() {
         branch_department_id: formData.branch_department_id ? parseInt(formData.branch_department_id) : null,
         credits: isSpecialSubject ? 0 : parseFloat(formData.credits.toString()),
         type: formData.type,
+        syllabus_type: formData.syllabus_type,
         subject_category: formData.subject_category,
         is_elective: formData.is_elective,
         is_laboratory: formData.is_laboratory,
@@ -344,7 +351,7 @@ export default function SuperAdminSubjectManagement() {
     // Headings in any spelling: "Subject Code", "code", "Is Elective"...
     const ALIASES: Record<string, string> = {
       subjectcode: 'code', subjectname: 'name', departmentcode: 'department', departmentname: 'department',
-      departmentid: 'department_id', iselective: 'is_elective', islaboratory: 'is_laboratory',
+      departmentid: 'department_id', syllabustype: 'syllabus_type', iselective: 'is_elective', islaboratory: 'is_laboratory',
     };
     const headers = lines[0].map((h) => {
       const key = h.toLowerCase().replace(/[^a-z]/g, '');
@@ -495,12 +502,13 @@ export default function SuperAdminSubjectManagement() {
   };
 
   const downloadTemplate = () => {
-    const template = `code,name,department,semester,credits,type
+    const template = `code,name,department,semester,credits,type,syllabus type
 # Type one subject per row under the headings. Lines starting with # are ignored.
 # code, name and department are needed; leave the others empty if you like.
 # department: ${departments.map((d) => d.short_name).join(' | ')}
 # type: Theory | Practical | Theory+Practical | Project | Seminar | Internship (empty: Theory)
-# Example row: CS3301 , Data Structures , CSE , 3 , 3 , Theory
+# syllabus type: Syllabus | Non-Syllabus (empty: Syllabus)
+# Example row: CS3301 , Data Structures , CSE , 3 , 3 , Theory , Syllabus
 `;
 
     const blob = new Blob([template], { type: 'text/csv;charset=utf-8;' });
@@ -550,7 +558,7 @@ export default function SuperAdminSubjectManagement() {
                 placeholder="Search by subject code, name or lab name"
               />
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-7 gap-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">UG / PG</label>
                 <Select value={filters.programme || 'all'} onValueChange={(value) => setFilters({ ...filters, programme: value === 'all' ? '' : value })}>
@@ -611,6 +619,18 @@ export default function SuperAdminSubjectManagement() {
               </div>
 
               <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Syllabus type</label>
+                <Select value={filters.syllabus_type || 'all'} onValueChange={(value) => setFilters({ ...filters, syllabus_type: value === 'all' ? '' : value })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All</SelectItem>
+                    <SelectItem value="syllabus">Syllabus</SelectItem>
+                    <SelectItem value="non-syllabus">Non-Syllabus</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">Semester</label>
                 <Select value={filters.semester || 'all'} onValueChange={(value) => setFilters({ ...filters, semester: value === 'all' ? '' : value })}>
                   <SelectTrigger><SelectValue placeholder="All semesters" /></SelectTrigger>
@@ -650,6 +670,7 @@ export default function SuperAdminSubjectManagement() {
                         <th className="px-4 lg:px-6 py-3 text-left text-sm font-semibold text-gray-700 whitespace-nowrap">Name</th>
                         <th className="px-4 lg:px-6 py-3 text-left text-sm font-semibold text-gray-700 whitespace-nowrap">Department</th>
                         <th className="px-4 lg:px-6 py-3 text-left text-sm font-semibold text-gray-700 whitespace-nowrap">Type</th>
+                        <th className="px-4 lg:px-6 py-3 text-left text-sm font-semibold text-gray-700 whitespace-nowrap">Syllabus</th>
                         <th className="px-4 lg:px-6 py-3 text-left text-sm font-semibold text-gray-700 whitespace-nowrap">Credits</th>
                         <th className="px-4 lg:px-6 py-3 text-left text-sm font-semibold text-gray-700 whitespace-nowrap">Lab</th>
                         <th className="px-4 lg:px-6 py-3 text-left text-sm font-semibold text-gray-700 whitespace-nowrap">Status</th>
@@ -663,6 +684,7 @@ export default function SuperAdminSubjectManagement() {
                           <td className="px-4 lg:px-6 py-3 text-sm text-gray-600 max-w-[240px] truncate" title={subject.name}>{subject.name}</td>
                           <td className="px-4 lg:px-6 py-3 text-sm text-gray-600 whitespace-nowrap">{departmentLabel(subject)}</td>
                           <td className="px-4 lg:px-6 py-3 text-sm text-gray-600 whitespace-nowrap">{subject.type}</td>
+                          <td className="px-4 lg:px-6 py-3 text-sm text-gray-600 whitespace-nowrap">{subject.syllabus_type === 'non-syllabus' ? 'Non-Syllabus' : 'Syllabus'}</td>
                           <td className="px-4 lg:px-6 py-3 text-sm text-gray-600 whitespace-nowrap">{subject.credits}</td>
                           <td className="px-4 lg:px-6 py-3 text-sm text-gray-600 whitespace-nowrap">
                             {subject.is_laboratory ? '✓ Lab' : '—'}
@@ -926,6 +948,17 @@ export default function SuperAdminSubjectManagement() {
                 </div>
 
                 <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Syllabus type</label>
+                  <Select value={formData.syllabus_type} onValueChange={(value) => setFormData({ ...formData, syllabus_type: value })}>
+                    <SelectTrigger aria-label="Syllabus type"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="syllabus">Syllabus</SelectItem>
+                      <SelectItem value="non-syllabus">Non-Syllabus</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Semester</label>
                   <Select value={formData.semester || 'none'} onValueChange={(value) => setFormData({ ...formData, semester: value === 'none' ? '' : value })}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
@@ -1134,6 +1167,7 @@ export default function SuperAdminSubjectManagement() {
                     <ul className="text-xs text-yellow-800 space-y-1 list-disc list-inside">
                       <li><span className="font-semibold">semester</span> - 1 to 8 (optional)</li>
                       <li><span className="font-semibold">type</span> - "Theory", "Practical", "Theory+Practical", "Project", "Seminar", "Internship" (optional)</li>
+                      <li><span className="font-semibold">syllabus type</span> - "Syllabus" or "Non-Syllabus" (empty: Syllabus)</li>
                       <li><span className="font-semibold">is_elective</span> - true/false (optional)</li>
                       <li><span className="font-semibold">is_laboratory</span> - true/false (for Lab subjects - leave empty; dept admin adds lab name)</li>
                       <li><span className="font-semibold">status</span> - "active", "inactive", "archived" (default: active)</li>

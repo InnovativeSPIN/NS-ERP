@@ -1,4 +1,5 @@
 import { DataTypes } from 'sequelize';
+import ErrorResponse from '../utils/errorResponse.js';
 
 const StudentLeave = (sequelize) => {
     const StudentLeaveModel = sequelize.define('StudentLeave', {
@@ -31,7 +32,9 @@ const StudentLeave = (sequelize) => {
             type: DataTypes.ENUM('Class Incharge', 'Faculty Advisor', 'HOD'),
             defaultValue: 'Class Incharge',
         },
-        // Approval tracking
+        // Approval tracking: mentor, then class incharge, then HOD
+        mentor_approval_status: { type: DataTypes.STRING(10), allowNull: false, defaultValue: 'approved' },
+        mentor_id: { type: DataTypes.INTEGER, allowNull: true },
         class_incharge_approval_status: {
             type: DataTypes.ENUM('pending', 'approved', 'rejected'),
             defaultValue: 'pending',
@@ -52,6 +55,19 @@ const StudentLeave = (sequelize) => {
         timestamps: true
     });
 
+    // Mentor first, then the class incharge, then the HOD. Set here so every way of applying or approving follows it.
+    StudentLeaveModel.addHook('beforeCreate', async (leave) => {
+        const mentor = await sequelize.models.MentorAllocation.findOne({ where: { student_id: leave.studentId, status: 'active' }, order: [['id', 'DESC']] });
+        leave.mentor_id = mentor?.faculty_id || null;
+        leave.mentor_approval_status = mentor ? 'pending' : 'approved';
+        leave.class_incharge_approval_status = 'pending';
+    });
+    StudentLeaveModel.addHook('beforeUpdate', (leave) => {
+        if (leave.changed('class_incharge_approval_status') && leave.mentor_approval_status !== 'approved') {
+            throw new ErrorResponse('The mentor has not approved this leave yet', 400);
+        }
+    });
+
     StudentLeaveModel.associate = (models) => {
         StudentLeaveModel.belongsTo(models.Student, { foreignKey: 'studentId', as: 'student' });
         StudentLeaveModel.belongsTo(models.Class, { foreignKey: 'classId', as: 'class' });
@@ -60,6 +76,7 @@ const StudentLeave = (sequelize) => {
             as: 'classInchargeApprover',
             targetKey: 'faculty_id'
         });
+        StudentLeaveModel.belongsTo(models.Faculty, { foreignKey: 'mentor_id', as: 'mentorApprover', targetKey: 'faculty_id', constraints: false });
         StudentLeaveModel.belongsTo(models.Faculty, { 
             foreignKey: 'department_admin_id', 
             as: 'deptAdminApprover',

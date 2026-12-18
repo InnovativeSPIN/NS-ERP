@@ -1,3 +1,4 @@
+import { Signature } from '../../models/StaffLeaveForm.model.js';
 import asyncHandler from '../../middleware/async.js';
 import ErrorResponse from '../../utils/errorResponse.js';
 import { models } from '../../models/index.js';
@@ -60,6 +61,7 @@ export const getMyLeaves = asyncHandler(async (req, res, next) => {
         const leaves = await StudentLeave.findAll({
             where: limit(req.user, where, leaveSql(`\`${StudentLeave.name}\``)),
             include: [
+                { model: Faculty, as: 'mentorApprover', attributes: ['Name'] },
                 { model: Faculty, as: 'classInchargeApprover', attributes: ['Name', 'email'] },
                 { model: Faculty, as: 'deptAdminApprover', attributes: ['Name', 'email'] }
             ],
@@ -83,13 +85,26 @@ export const getLeave = asyncHandler(async (req, res, next) => {
     const leave = await StudentLeave.findOne({
         where: limit(req.user, { id: req.params.id, studentId }, leaveSql(`\`${StudentLeave.name}\``)),
         include: [
+            { model: Faculty, as: 'mentorApprover', attributes: ['Name'] },
             { model: Faculty, as: 'classInchargeApprover', attributes: ['Name', 'email'] },
             { model: Faculty, as: 'deptAdminApprover', attributes: ['Name', 'email'] }
         ]
     });
 
     if (!leave) return next(new ErrorResponse('Leave application not found', 404));
-    res.status(200).json({ success: true, data: leave });
+    const data = leave.get({ plain: true });
+    // the signed form: everyone who approved signs, once the leave is finally approved
+    if (data.overall_status === 'approved') {
+        const signature = async (owner_type, owner_id) =>
+            (owner_id ? (await Signature.findOne({ where: { owner_type, owner_id } }))?.image || null : null);
+        data.signatures = {
+            applicant: await signature('student', studentId),
+            mentor: await signature('faculty', data.mentor_id),
+            classIncharge: await signature('faculty', data.class_incharge_id),
+            hod: await signature('faculty', data.department_admin_id),
+        };
+    }
+    res.status(200).json({ success: true, data });
 });
 
 // @desc   Apply for leave
@@ -147,8 +162,6 @@ export const applyLeave = asyncHandler(async (req, res, next) => {
 
         if (recipient === 'Faculty Advisor') {
             assignedClassInchargeId = approvers.asst_coordinator_id || approvers.class_coordinator_id;
-        } else if (recipient === 'HOD') {
-            assignedClassInchargeId = null; // Direct to HOD
         } else {
             assignedClassInchargeId = approvers.class_coordinator_id;
         }
@@ -176,9 +189,9 @@ export const applyLeave = asyncHandler(async (req, res, next) => {
             totalDays: parseFloat(totalDays) || 1,
             reason,
             attachment: imageFilename,
-            submitted_to: recipient || 'Class Incharge',
+            submitted_to: recipient === 'Faculty Advisor' ? recipient : 'Class Incharge',
             overall_status: 'pending',
-            class_incharge_approval_status: (recipient === 'HOD') ? 'approved' : 'pending',
+            class_incharge_approval_status: 'pending',
             department_admin_approval_status: 'pending',
             class_incharge_id: assignedClassInchargeId,
             department_admin_id: assignedDeptAdminId
@@ -202,7 +215,7 @@ export const applyLeave = asyncHandler(async (req, res, next) => {
 
         // Notify the primary recipient
         try {
-            const primaryApproverId = (recipient === 'HOD') ? approvers.hod_id : assignedClassInchargeId;
+            const primaryApproverId = leave.mentor_approval_status === 'pending' ? leave.mentor_id : assignedClassInchargeId;
             if (primaryApproverId) {
                 await notifyFacultyApprovalPending({
                     facultyId: primaryApproverId,
@@ -284,6 +297,8 @@ export const updateLeave = asyncHandler(async (req, res, next) => {
     }
 
     // Prevent student from manually setting approval fields or other statuses
+    delete req.body.mentor_approval_status;
+    delete req.body.mentor_id;
     delete req.body.class_incharge_approval_status;
     delete req.body.class_incharge_id;
     delete req.body.class_incharge_remarks;

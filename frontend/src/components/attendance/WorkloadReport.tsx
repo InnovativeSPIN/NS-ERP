@@ -162,7 +162,7 @@ export function WorkloadReport({ authToken }: { authToken: string | null }) {
                         {!data.isHod && (
                           <>
                             <select aria-label="Reason type" value={handover.reasonType} onChange={(e) => setHandover({ ...handover, reasonType: e.target.value })} className={field}>
-                              {["Leave", "On Duty", "Other"].map((type) => <option key={type}>{type}</option>)}
+                              {["Leave", "On Duty", "Work"].map((type) => <option key={type}>{type}</option>)}
                             </select>
                             <input aria-label="Reason" placeholder="Reason" value={handover.reason} maxLength={200}
                               onChange={(e) => setHandover({ ...handover, reason: e.target.value })} className={field} />

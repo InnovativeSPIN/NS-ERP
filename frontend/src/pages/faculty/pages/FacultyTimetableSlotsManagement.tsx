@@ -1,4 +1,5 @@
 import { csvCells, parseTimetableCsv } from '@/utils/timetableCsv';
+import { scheduleFor } from '@/utils/periodTimes';
 import { hourName, breakIdList } from '@/utils/periodColumns';
 import React, { useState, useEffect } from "react";
 import { MainLayout } from "@/pages/faculty/components/layout/MainLayout";
@@ -112,6 +113,7 @@ export default function FacultyTimetableSlotsManagement() {
   const [breakPeriodIds, setBreakPeriodIds] = useState<number[]>([]);
   const [periodsList, setPeriodsList] = useState(periods);
   const [timetableName, setTimetableName] = useState<string>("");
+  const [uploadErrors, setUploadErrors] = useState<{ row: number; reason: string }[]>([]);
   const [timetableInfo, setTimetableInfo] = useState<{ academic_year?: string; semester?: number; batch?: string; status?: string } | null>(null);
   const [loading, setLoading] = useState(false);
   const [pageLoading, setPageLoading] = useState(true);
@@ -442,18 +444,19 @@ export default function FacultyTimetableSlotsManagement() {
 
   // ── Download Template ────────────────────────────────────────────────────────
   const downloadTemplate = () => {
-    const headers = ["Day*", "Period ID*", "Subject Code", "Faculty Code", "Session Type", "Room", "Notes"];
+    const headers = ["Day*", "Period ID*", "Subject Code", "Faculty Code", "Session Type", "Start Time", "End Time", "Is Lab Session", "Lab Pair Slot ID", "Lab Group", "Room", "Notes"];
     const dataToExport: (string | number)[][] = [];
     days.forEach(day => {
       periods.forEach(period => {
         const cell = slots.filter(s => s.day === day && s.period_slot_id === period.id);
         if (cell.length) {
-          dataToExport.push(csvCells(cell));
+          dataToExport.push(csvCells(cell, scheduleFor(timetableInfo?.semester)[period.id]));
         } else {
           dataToExport.push([
             day, period.id, "", "",
             period.isBreak ? "break" : "theory",
-            "",
+            ...(scheduleFor(timetableInfo?.semester)[period.id] ?? ["", ""]),
+            "false", "", "", "",
             period.isBreak ? `${period.label} (${period.time})` : "",
           ]);
         }
@@ -470,8 +473,9 @@ export default function FacultyTimetableSlotsManagement() {
       "# 3. Subject Code: Use the subject code from list below",
       "# 4. Faculty Code: Use faculty code from list below",
       "# 5. Session Type: theory, lab, tutorial, activity, project, break, or free",
-      "# 6. Room: Room number or location",
-      "# 7. Notes: Additional notes",
+      "# 6. Start Time / End Time: already filled with the college time of the period (do not change)",
+      "# 7. Room: Room number or location",
+      "# 8. Notes: Additional notes",
       "#",
       `# BREAK PERIODS: ${breakTimings.morningBreak.startPeriod} (Break), ${breakTimings.lunch.startPeriod} (Lunch), ${breakTimings.afternoonBreak.startPeriod} (Break)`,
       "#",
@@ -507,11 +511,13 @@ export default function FacultyTimetableSlotsManagement() {
         subjects,
         faculties,
         isBreak: (id) => !!periods.find(p => p.id === id)?.isBreak,
+        semester: timetableInfo?.semester,
       });
 
-      if (slotsToCreate.length === 0) throw new Error(failedRows.length ? `Row ${failedRows[0].row}: ${failedRows[0].reason}` : "No slots found in CSV");
-      // the upload replaces the whole timetable, so say what would be left out first
-      if (failedRows.length > 0 && !window.confirm(`${failedRows.length} row(s) cannot be read:\n${failedRows.slice(0, 8).map(r => `Row ${r.row}: ${r.reason}`).join("\n")}\n\nUpload the rest and leave these hours empty?`)) return;
+      // the upload replaces the whole timetable, so a file with any mistake is not uploaded at all
+      setUploadErrors(failedRows);
+      if (failedRows.length > 0) throw new Error(`Nothing was uploaded: ${failedRows.length} row(s) have mistakes, listed on this page`);
+      if (slotsToCreate.length === 0) throw new Error("No slots found in CSV");
 
       const res = await fetch(`/api/v1/timetable-master/${masterId}/slots/bulk`, {
         method: "POST",
@@ -524,7 +530,6 @@ export default function FacultyTimetableSlotsManagement() {
         const fresh = await fetch(`/api/v1/timetable-master/${masterId}/slots`, { headers: { Authorization: `Bearer ${authToken}` } });
         setSlots(fresh.ok ? (await fresh.json()).data ?? [] : result.data || []);
         let msg = `${result.data?.length ?? slotsToCreate.length} slot(s) uploaded successfully`;
-        if (failedRows.length > 0) msg += ` (${failedRows.length} row(s) skipped)`;
         if (unlinked.length) msg += `. Saved by name only, not allocated to this class: ${unlinked.join(", ")}`;
         toast({ title: "✅ Upload Successful", description: msg });
       } else {
@@ -553,6 +558,18 @@ export default function FacultyTimetableSlotsManagement() {
   // ── Render ────────────────────────────────────────────────────────────────────
   return (
     <MainLayout>
+      {uploadErrors.length > 0 && (
+        <div role="alert" className="mb-4 rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-800">
+          <div className="flex items-center justify-between gap-2">
+            <p className="font-semibold">The file was not uploaded. Correct these and upload again:</p>
+            <button type="button" className="underline" onClick={() => setUploadErrors([])}>Close</button>
+          </div>
+          <ul className="mt-2 max-h-60 overflow-auto list-disc pl-5">
+            {uploadErrors.map((e) => <li key={e.row}>Row {e.row} — {e.reason}</li>)}
+          </ul>
+        </div>
+      )}
+
       {/* Header */}
       <motion.div
         initial={{ opacity: 0, y: -10 }}

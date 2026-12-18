@@ -158,7 +158,7 @@ export function HourAlterationPanel({ authToken, currentFacultyId }: Props) {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {["Leave", "On Duty", "Other"].map(type => <SelectItem key={type} value={type}>{type}</SelectItem>)}
+                {["Leave", "On Duty", "Work"].map(type => <SelectItem key={type} value={type}>{type}</SelectItem>)}
               </SelectContent>
             </Select>
           </div>

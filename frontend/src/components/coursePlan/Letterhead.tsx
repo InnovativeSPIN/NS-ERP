@@ -35,10 +35,10 @@ export function PrintWatermark() {
 }
 
 // One grid for every header row, so the vertical lines run straight and the format box
-// sits exactly above Strength / Credit: label, value, label, value, label, value.
+// sits in the top right corner, exactly above Strength / Credit: label, value, label, value, label, value.
 const COLUMNS = [15, 24, 15, 18, 14, 14];
 export type FormatNumbers = { number: string; revision: string; date: string; pages: string };
-const DEFAULT_FORMAT: FormatNumbers = { number: 'NAC/TLP-08a', revision: '03', date: '01-07-2024', pages: '01' };
+const DEFAULT_FORMAT: FormatNumbers = { number: 'NAC/TLP-08a', revision: '06', date: '10.03.2026', pages: '01' };
 
 export function Letterhead({ title, year, info, details, codeLabel = 'Course Code / Subject Code / Choice', nameLabel = 'Subject Name', format = DEFAULT_FORMAT }: {
   format?: FormatNumbers;
@@ -49,17 +49,19 @@ export function Letterhead({ title, year, info, details, codeLabel = 'Course Cod
   info: CourseInfo;
   details: Record<string, any>;
 }) {
-  const FORMAT = [['Format No.', format.number], ['Rev. No.', format.revision], ['Date', format.date], ['Total Pages', format.pages]];
+  // the staff member writes the number of pages in by hand
+  const FORMAT = [['Format No.', format.number], ['Rev. No.', format.revision], ['Date', format.date], ['Total Pages', '']];
   return (
     <>
       <table className="letterhead">
         <colgroup>{COLUMNS.map((w, i) => <col key={i} style={{ width: `${w}%` }} />)}</colgroup>
         <tbody>
           <tr><td colSpan={6}><img className="college-header" src={HEADER_URL} alt="Nadar Saraswathi College of Engineering & Technology" /></td></tr>
-          {FORMAT.map(([label, value]) => (
+          {FORMAT.map(([label, value], i) => (
             <tr key={label}>
-              <th colSpan={4} className="right">{label}</th>
-              <th style={{ whiteSpace: 'nowrap' }} colSpan={2}>{value}</th>
+              {i === 0 && <td colSpan={4} rowSpan={FORMAT.length} />}
+              <th style={{ whiteSpace: 'nowrap' }}>{label}</th>
+              <th style={{ whiteSpace: 'nowrap' }}>{value}</th>
             </tr>
           ))}
           <tr><th colSpan={6} className="center">{title}</th></tr>

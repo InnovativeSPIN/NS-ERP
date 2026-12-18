@@ -5,6 +5,9 @@ import { StaffLeaveForm, Signature } from '../../models/StaffLeaveForm.model.js'
 import { STAFF_RECORD_OF } from '../../utils/teachingView.js';
 import { summarise, workingDates, SLOTS } from '../../utils/staffLeaveRules.js';
 import { todayLocal } from '../../utils/dates.js';
+import { periodsFor, staffFor } from '../../utils/leaveSubstitutes.js';
+import { hourNames } from '../../utils/hourLabels.js';
+import { applyToTimetable } from './hourAlteration.controller.js';
 import { Op } from 'sequelize';
 
 const select = (sql, replacements = {}) => sequelize.query(sql, { replacements, type: sequelize.QueryTypes.SELECT });
@@ -14,6 +17,8 @@ const today = () => {
 };
 const role = (req) => String(req.user.role).toLowerCase().replace(/-/g, '');
 const isFinal = (req) => ['executiveadmin', 'viceprincipal', 'principal'].includes(role(req));
+// substitutes -> pending (HOD) -> hod_approved (Vice Principal) -> vp_approved (Principal) -> approved
+const stageOf = (req) => (isHod(req) ? ['pending', 'hod_approved'] : role(req) === 'viceprincipal' ? ['hod_approved', 'vp_approved'] : isFinal(req) ? ['vp_approved', 'approved'] : null);
 const seesAll = (req) => isFinal(req) || ['superadmin', 'secretary'].includes(role(req));
 const isHod = (req) => role(req) === 'departmentadmin';
 const staffId = (req) => (['faculty', 'departmentadmin'].includes(role(req)) ? req.user.faculty_id : null);
@@ -65,8 +70,9 @@ async function entriesOf(ids) {
   if (!ids.length) return out;
   const forms = await StaffLeaveForm.findAll({ where: { faculty_id: ids, status: 'approved' }, raw: true });
   for (const f of forms) {
-    const kind = f.kind === 'cl' ? (f.details?.leaveType === 'CL' ? 'cl' : null) : f.kind;
-    if (kind) out.get(f.faculty_id)?.push({ kind, from: f.from_date, to: f.to_date });
+    const details = typeof f.details === 'string' ? JSON.parse(f.details) : f.details || {};
+    const kind = f.kind === 'cl' ? { CL: 'cl', LOP: 'lop' }[details.leaveType] : f.kind;
+    if (kind) out.get(f.faculty_id)?.push({ kind, from: f.from_date, to: f.to_date, half: details.half });
   }
   // leave already approved through Leave Application counts too
   const leaves = await select(
@@ -83,10 +89,10 @@ export const getMine = asyncHandler(async (req, res, next) => {
   const [me] = await select(
     `SELECT f.faculty_college_code code, f.Name name, f.designation, COALESCE(d.short_name, d.full_name) department, f.phone_number phone
        FROM faculty_profiles f LEFT JOIN departments d ON d.id = f.department_id WHERE f.faculty_id = :id`, { id });
-  const forms = await StaffLeaveForm.findAll({ where: { faculty_id: id }, order: [['id', 'DESC']] });
+  const forms = await withHours(await StaffLeaveForm.findAll({ where: { faculty_id: id }, order: [['id', 'DESC']], raw: true }));
   const entries = (await entriesOf([id])).get(Number(id)) || [];
   res.set('Cache-Control', 'no-store');
-  res.json({ success: true, data: { me, today: today(), summary: summarise(entries, today()), forms } });
+  res.json({ success: true, data: { byPrincipal: await isPrincipal(id), me, today: today(), summary: summarise(entries, today()), forms } });
 });
 
 export const getOverview = asyncHandler(async (req, res, next) => {
@@ -104,6 +110,104 @@ export const getOverview = asyncHandler(async (req, res, next) => {
 const text = (value, max) => String(value ?? '').trim().slice(0, max);
 const isDate = (value) => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
 
+/** Each form with the class hours it handed over and what each colleague answered. */
+async function withHours(forms) {
+  const rows = forms.length ? await select(
+    `SELECT h.id, h.form_id, DATE_FORMAT(h.alteration_date, '%Y-%m-%d') date, h.period_slot_id periodSlotId, h.master_id masterId,
+            h.substitute_faculty_id substituteId, h.substitute_status status, f.Name substitute,
+            CONCAT_WS(' ', c.name, c.section) className, s.subject_name subject
+       FROM hour_alterations h JOIN faculty_profiles f ON f.faculty_id = h.substitute_faculty_id
+       JOIN classes c ON c.id = h.class_id JOIN subjects s ON s.id = h.subject_id
+      WHERE h.form_id IN (:ids) ORDER BY h.alteration_date, h.period_slot_id`, { ids: forms.map((f) => f.id) }) : [];
+  const names = await hourNames();
+  return forms.map((f) => ({
+    ...f,
+    details: typeof f.details === 'string' ? JSON.parse(f.details) : f.details,
+    hours: rows.filter((r) => r.form_id === f.id).map((r) => ({ ...r, periodLabel: names.ofMaster(r.masterId, r.periodSlotId) })),
+  }));
+}
+
+/** The part of the day a form covers, from what was typed. */
+const windowOf = (kind, q) => {
+  const from = String(q.from || '');
+  const to = kind === 'permission' ? from : String(q.to || from);
+  return {
+    from, to,
+    half: kind === 'cl' && from === to && ['morning', 'afternoon'].includes(q.half) ? q.half : undefined,
+    slot: kind === 'permission' && Object.hasOwn(SLOTS, q.slot) ? q.slot : undefined,
+  };
+};
+
+export const getPeriods = asyncHandler(async (req, res, next) => {
+  const id = staffId(req);
+  if (!id) return next(new ErrorResponse('Leave forms are for staff logins', 403));
+  const window = windowOf(req.query.kind, req.query);
+  if (!isDate(window.from) || !isDate(window.to) || window.to < window.from) return next(new ErrorResponse('Choose valid dates', 400));
+  if (workingDates(window.from, window.to).length > 120) return next(new ErrorResponse('That is too many days for one form', 400));
+  res.set('Cache-Control', 'no-store');
+  res.json({ success: true, data: await periodsFor(id, window) });
+});
+
+const tell = (values) => models.PushNotification.create({ category: 'hour_alteration', ...values }).catch((e) => console.warn('Notification failed:', e.message));
+
+const PRINCIPAL_ROLE = 4;
+const isPrincipal = async (facultyId) => (await select('SELECT role_id FROM faculty_profiles WHERE faculty_id = :facultyId', { facultyId }))[0]?.role_id === PRINCIPAL_ROLE;
+
+/** A form is approved: only now does the timetable change, for that one day. */
+async function applyHours(hours, facultyId, transaction) {
+  for (const alt of hours) {
+    const overlayId = await applyToTimetable(alt, facultyId, transaction);
+    await alt.update({ hod_status: 'approved', reviewed_at: new Date(), overlay_id: overlayId }, { transaction });
+  }
+}
+
+/** Where a form starts: the Principal's own needs no approval, an HOD's goes to the Vice Principal, the Vice Principal's to the Principal. */
+async function firstStage(facultyId) {
+  const [me] = await select('SELECT role_id, email FROM faculty_profiles WHERE faculty_id = :facultyId', { facultyId });
+  if (Object.values(STAFF_RECORD_OF).includes(String(me?.email).toLowerCase())) return 'vp_approved';
+  if (me?.role_id === PRINCIPAL_ROLE) return 'approved';
+  return me?.role_id === 7 ? 'hod_approved' : 'pending';
+}
+
+/** Once every colleague has agreed, the form goes up. */
+export async function substituteAnswered(alt, accepted, byName) {
+  const form = await StaffLeaveForm.findByPk(alt.form_id);
+  if (!form) return;
+  if (!accepted) {
+    await tell({
+      recipient_type: 'faculty', recipient_id: form.faculty_id, department_id: alt.department_id, reference_id: form.id,
+      title: 'Choose another staff member', message: `${byName} did not accept your class on ${alt.alteration_date}. Open My Requests and give it to someone else.`,
+      action_url: '/faculty/leave-management',
+    });
+    return;
+  }
+  if (form.status !== 'substitutes') return;
+  const waiting = await models.HourAlteration.count({ where: { form_id: form.id, substitute_status: { [Op.ne]: 'accepted' } } });
+  if (waiting) return;
+  const status = await firstStage(form.faculty_id);
+  await sequelize.transaction(async (transaction) => {
+    await form.update({ status }, { transaction });
+    if (status === 'approved') await applyHours(await models.HourAlteration.findAll({ where: { form_id: form.id }, transaction }), form.faculty_id, transaction);
+  });
+}
+
+export const reassign = asyncHandler(async (req, res, next) => {
+  const row = await models.HourAlteration.findByPk(Number(req.params.id) || 0);
+  if (!row || !row.form_id || row.requesting_faculty_id !== staffId(req)) return next(new ErrorResponse('Hour not found', 404));
+  if (row.substitute_status !== 'rejected' || row.hod_status !== 'pending') return next(new ErrorResponse('This hour does not need a new staff member', 400));
+  const date = String(row.alteration_date);
+  const [{ day }] = await select('SELECT DAYNAME(:date) day', { date });
+  const staff = await staffFor(row.requesting_faculty_id, [{ key: 'k', date, day, periodSlotId: row.period_slot_id }]);
+  const next_ = staff.find((s) => s.id === Number(req.body?.facultyId));
+  if (!next_ || next_.busy.length) return next(new ErrorResponse('Choose a free staff member of your department', 400));
+  await row.update({ substitute_faculty_id: next_.id, substitute_status: 'pending' });
+  await tell({
+    recipient_type: 'faculty', recipient_id: next_.id, department_id: row.department_id, reference_id: row.id,
+    title: 'Class to cover', message: `${req.user.Name || 'A colleague'} asked you to take a class on ${date}.`, action_url: '/faculty/leave-management',
+  });
+  res.json({ success: true, data: {} });
+});
+
 export const createForm = asyncHandler(async (req, res, next) => {
   const id = staffId(req);
   if (!id) return next(new ErrorResponse('Leave forms are for staff logins', 403));
@@ -119,36 +223,63 @@ export const createForm = asyncHandler(async (req, res, next) => {
   const purpose = text(body.purpose, 1000);
   if (!purpose) return next(new ErrorResponse(kind === 'cl' ? 'Write the reason for leave' : 'Write the purpose', 400));
 
-  const details = {
-    purpose, days,
-    alternates: (Array.isArray(body.alternates) ? body.alternates : []).slice(0, 7).map((a) => ({
-      date: text(a.date, 20), period: text(a.period, 30), className: text(a.className, 60), subject: text(a.subject, 60), faculty: text(a.faculty, 100),
-    })).filter((a) => Object.values(a).some(Boolean)),
-  };
+  const window = windowOf(kind, body);
+  const details = { purpose, days };
   if (kind === 'cl') {
-    details.leaveType = ['CL', 'ML', 'Special'].includes(body.leaveType) ? body.leaveType : 'CL';
+    details.leaveType = ['CL', 'ML', 'Special', 'LOP'].includes(body.leaveType) ? body.leaveType : 'CL';
     details.address = text(body.address, 500);
+    if (window.half) Object.assign(details, { half: window.half, days: 0.5 });
   }
   if (kind === 'od') {
     details.place = text(body.place, 300);
     if (!details.place) return next(new ErrorResponse('Write the place of duty', 400));
   }
   if (kind === 'permission') {
-    if (!Object.hasOwn(SLOTS, body.slot)) return next(new ErrorResponse('Choose morning or evening', 400));
-    details.slot = body.slot;
+    if (!window.slot) return next(new ErrorResponse('Choose morning or evening', 400));
+    details.slot = window.slot;
     const month = from.slice(0, 7);
     const used = await StaffLeaveForm.findOne({
       where: { faculty_id: id, kind, status: { [Op.ne]: 'rejected' }, from_date: { [Op.between]: [`${month}-01`, `${month}-31`] } },
     });
     if (used) return next(new ErrorResponse('You have already taken your one hour permission for this month', 400));
+  } else {
+    const others = await StaffLeaveForm.findAll({
+      where: { faculty_id: id, kind, status: { [Op.ne]: 'rejected' }, from_date: { [Op.lte]: to }, to_date: { [Op.gte]: from } }, raw: true,
+    });
+    // a morning and an afternoon of the same day are two separate forms
+    const halfOf = (f) => (typeof f.details === 'string' ? JSON.parse(f.details) : f.details)?.half;
+    if (others.some((f) => !details.half || !halfOf(f) || halfOf(f) === details.half)) return next(new ErrorResponse('You already have a form for these dates', 400));
   }
-  const clash = kind !== 'permission' && await StaffLeaveForm.findOne({
-    where: { faculty_id: id, kind, status: { [Op.ne]: 'rejected' }, from_date: { [Op.lte]: to }, to_date: { [Op.gte]: from } },
-  });
-  if (clash) return next(new ErrorResponse('You already have a form for these dates', 400));
 
-  // an HOD's own form goes straight to the Principal and Vice Principal
-  const row = await StaffLeaveForm.create({ faculty_id: id, kind, from_date: from, to_date: to, details, status: isHod(req) ? 'hod_approved' : 'pending' });
+  // every class hour in the time asked for must be handed to a free colleague of the same department
+  const { periods, staff } = await periodsFor(id, window);
+  const chosen = body.substitutes || {};
+  const given = periods.map((p) => ({ ...p, to: staff.find((s) => s.id === Number(chosen[p.key]) && !s.busy.includes(p.key)) }));
+  if (given.some((p) => !p.to)) return next(new ErrorResponse('Give every listed class to a free staff member of your department', 400));
+  details.alternates = given.map((p) => ({ date: p.date, period: p.periodLabel, className: p.className, subject: p.subject, faculty: p.to.name }));
+
+  const [me] = await select('SELECT department_id FROM faculty_profiles WHERE faculty_id = :id', { id });
+  const start = await firstStage(id);
+  const row = await sequelize.transaction(async (transaction) => {
+    const form = await StaffLeaveForm.create(
+      { faculty_id: id, kind, from_date: from, to_date: to, details, status: given.length ? 'substitutes' : start },
+      { transaction });
+    for (const p of given) {
+      await models.HourAlteration.create({
+        form_id: form.id, department_id: me.department_id, class_id: p.classId, master_id: p.masterId, subject_id: p.subjectId,
+        substitute_subject_id: p.subjectId, period_slot_id: p.periodSlotId, alteration_date: p.date,
+        requesting_faculty_id: id, substitute_faculty_id: p.to.id, reason: `${kind === 'od' ? 'On Duty' : 'Leave'}: ${purpose}`,
+      }, { transaction });
+    }
+    return form;
+  });
+  for (const p of given) {
+    await tell({
+      recipient_type: 'faculty', recipient_id: p.to.id, department_id: me.department_id, reference_id: row.id,
+      title: 'Class to cover', message: `${req.user.Name || 'A colleague'} asked you to take ${p.className} on ${p.date} (Period ${p.periodLabel}).`,
+      action_url: '/faculty/leave-management',
+    });
+  }
   res.status(201).json({ success: true, data: row });
 });
 
@@ -156,6 +287,7 @@ export const deleteForm = asyncHandler(async (req, res, next) => {
   const row = await StaffLeaveForm.findByPk(Number(req.params.id) || 0);
   if (!row || row.faculty_id !== staffId(req)) return next(new ErrorResponse('Form not found', 404));
   if (row.status === 'approved') return next(new ErrorResponse('An approved form cannot be deleted', 400));
+  await models.HourAlteration.destroy({ where: { form_id: row.id } });
   await row.destroy();
   res.json({ success: true, data: {} });
 });
@@ -172,48 +304,83 @@ export const getForm = asyncHandler(async (req, res, next) => {
   const allowed = row.faculty_id === staffId(req) || seesAll(req) || (isHod(req) && applicant?.departmentId === req.user.department_id);
   if (!allowed) return next(new ErrorResponse('Form not found', 404));
   const all = (await entriesOf([row.faculty_id])).get(row.faculty_id) || [];
-  const hodSigned = ['hod_approved', 'approved'].includes(row.status);
-  const officers = row.status === 'approved' ? await officerSignatures() : {};
+  // the Principal's own form prints signed without anyone's approval; the Secretary signs it by hand
+  const own = await isPrincipal(row.faculty_id);
+  const hodSigned = !own && ['hod_approved', 'vp_approved', 'approved'].includes(row.status);
+  const officers = !own && ['vp_approved', 'approved'].includes(row.status) ? await officerSignatures() : {};
+  // the covering staff sign their lines once they have accepted
+  const [{ hours }] = await withHours([row.get({ plain: true })]);
+  const alternates = await Promise.all(hours.map(async (h) => ({
+    date: h.date, period: h.periodLabel, className: h.className, subject: h.subject, faculty: h.substitute,
+    signature: h.status === 'accepted' ? await signatureOf('faculty', h.substituteId) : null,
+  })));
+  const form = row.get({ plain: true });
+  const details = typeof form.details === 'string' ? JSON.parse(form.details) : form.details;
   res.set('Cache-Control', 'no-store');
   res.json({
     success: true,
     data: {
-      form: row, applicant, summary: summarise(all, today()),
+      form: { ...form, details: alternates.length ? { ...details, alternates } : details }, applicant, summary: summarise(all, today()),
+      byPrincipal: own,
       signatures: {
         applicant: await signatureOf('faculty', row.faculty_id),
         hod: hodSigned ? await signatureOf('faculty', row.hod_id) : null,
         vice: officers.vice || null,
-        principal: officers.principal || null,
+        principal: own ? await signatureOf('faculty', row.faculty_id) : row.status === 'approved' ? officers.principal || null : null,
       },
     },
   });
 });
 
+const formRows = (where, replacements) => select(
+  `SELECT s.id, s.faculty_id, s.kind, s.from_date, s.to_date, s.details, s.status, s.remarks, f.Name name, f.faculty_college_code code,
+          COALESCE(d.short_name, d.full_name) department
+     FROM staff_leave_forms s JOIN faculty_profiles f ON f.faculty_id = s.faculty_id LEFT JOIN departments d ON d.id = f.department_id
+    WHERE ${where} ORDER BY s.id DESC LIMIT 500`, replacements);
+
+/** `waiting`: forms for this login to decide. `approved`: other people's approved forms this login had a part in. */
 export const getApprovals = asyncHandler(async (req, res, next) => {
-  if (!isFinal(req) && !isHod(req)) return next(new ErrorResponse('Not authorized to access this route', 403));
-  const rows = await select(
-    `SELECT s.id, s.kind, s.from_date, s.to_date, s.details, s.status, f.Name name, f.faculty_college_code code, COALESCE(d.short_name, d.full_name) department
-       FROM staff_leave_forms s JOIN faculty_profiles f ON f.faculty_id = s.faculty_id LEFT JOIN departments d ON d.id = f.department_id
-      WHERE s.status IN (:open) ${isHod(req) ? 'AND f.department_id = :dept AND s.faculty_id <> :me' : ''}
-      ORDER BY s.id DESC LIMIT 500`,
-    { open: isHod(req) ? ['pending'] : ['pending', 'hod_approved'], dept: req.user.department_id || 0, me: req.user.faculty_id || 0 });
+  const me = req.user.faculty_id || 0;
+  const stage = stageOf(req);
+  const scope = isHod(req) ? 'AND f.department_id = :dept AND s.faculty_id <> :me' : '';
+  const values = { dept: req.user.department_id || 0, me };
+  const waiting = stage ? await withHours(await formRows(`s.status = :open ${scope}`, { ...values, open: stage[0] })) : [];
+  const covered = staffId(req) ? (await select('SELECT DISTINCT form_id id FROM hour_alterations WHERE substitute_faculty_id = :me AND form_id IS NOT NULL', { me })).map((r) => r.id) : [];
+  const ors = [stage && `(1 = 1 ${scope})`, covered.length && 's.id IN (:covered)'].filter(Boolean);
+  const approved = ors.length ? await withHours(await formRows(`s.status = 'approved' AND (${ors.join(' OR ')})`, { ...values, covered })) : [];
+  const classes = staffId(req) ? await select(
+    `SELECT h.id, DATE_FORMAT(h.alteration_date, '%Y-%m-%d') date, h.period_slot_id periodSlotId, h.master_id masterId, f.Name name,
+            CONCAT_WS(' ', c.name, c.section) className, sub.subject_name subject, s.kind
+       FROM hour_alterations h JOIN staff_leave_forms s ON s.id = h.form_id AND s.status <> 'rejected'
+       JOIN faculty_profiles f ON f.faculty_id = h.requesting_faculty_id
+       JOIN classes c ON c.id = h.class_id JOIN subjects sub ON sub.id = h.subject_id
+      WHERE h.substitute_faculty_id = :me AND h.substitute_status = 'pending' AND h.hod_status = 'pending'
+      ORDER BY h.alteration_date, h.period_slot_id`, { me }) : [];
+  const names = await hourNames();
   res.set('Cache-Control', 'no-store');
-  res.json({ success: true, data: rows.map((r) => ({ ...r, details: typeof r.details === 'string' ? JSON.parse(r.details) : r.details })) });
+  res.json({ success: true, data: { waiting, approved, classes: classes.map((c) => ({ ...c, periodLabel: names.ofMaster(c.masterId, c.periodSlotId) })) } });
 });
 
 export const decide = asyncHandler(async (req, res, next) => {
-  if (!isFinal(req) && !isHod(req)) return next(new ErrorResponse('Not authorized to access this route', 403));
+  const stage = stageOf(req);
+  if (!stage) return next(new ErrorResponse('Not authorized to access this route', 403));
   const row = await StaffLeaveForm.findByPk(Number(req.params.id) || 0);
   if (!row) return next(new ErrorResponse('Form not found', 404));
-  const approve = req.body?.approve === true;
   if (isHod(req)) {
     const applicant = await applicantOf(row);
     if (applicant?.departmentId !== req.user.department_id || row.faculty_id === req.user.faculty_id) return next(new ErrorResponse('Form not found', 404));
-    if (row.status !== 'pending') return next(new ErrorResponse('This form has already been decided', 400));
-    await row.update({ status: approve ? 'hod_approved' : 'rejected', hod_id: req.user.faculty_id, decided_by: req.user.Name || 'HOD', remarks: text(req.body?.remarks, 500) || null });
-  } else {
-    if (!['pending', 'hod_approved'].includes(row.status)) return next(new ErrorResponse('This form has already been decided', 400));
-    await row.update({ status: approve ? 'approved' : 'rejected', decided_by: req.user.Name || req.user.name || req.user.email || 'Principal', remarks: text(req.body?.remarks, 500) || null });
   }
+  if (row.status !== stage[0]) return next(new ErrorResponse('This form is not waiting for you', 400));
+  const approve = req.body?.approve === true;
+  const by = req.user.Name || req.user.name || req.user.email || 'Approver';
+  await sequelize.transaction(async (transaction) => {
+    await row.update({
+      status: approve ? stage[1] : 'rejected', decided_by: by, remarks: text(req.body?.remarks, 500) || null,
+      ...(isHod(req) ? { hod_id: req.user.faculty_id } : {}),
+    }, { transaction });
+    const hours = await models.HourAlteration.findAll({ where: { form_id: row.id }, transaction });
+    if (!approve) for (const alt of hours) await alt.update({ hod_status: 'rejected' }, { transaction });
+    else if (row.status === 'approved') await applyHours(hours, row.faculty_id, transaction);
+  });
   res.json({ success: true, data: row });
 });

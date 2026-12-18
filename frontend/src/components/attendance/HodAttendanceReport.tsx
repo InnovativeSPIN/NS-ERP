@@ -38,7 +38,7 @@ export function HodAttendanceReport({ authToken }: { authToken: string | null })
   const [subjectId, setSubjectId] = useState("");
   const [from, setFrom] = useState(() => { const d = new Date(); d.setDate(d.getDate() - 30); return d.toLocaleDateString("en-CA"); });
   const [to, setTo] = useState(today);
-  const [data, setData] = useState<{ students: Student[]; records: Mark[] }>({ students: [], records: [] });
+  const [data, setData] = useState<{ students: Student[]; records: Mark[]; subjects?: { id: number; code: string; name: string }[] }>({ students: [], records: [] });
   const [loading, setLoading] = useState(false);
 
   const get = async (query: string) => {
@@ -67,9 +67,10 @@ export function HodAttendanceReport({ authToken }: { authToken: string | null })
 
   const subjects = useMemo(() => {
     const map = new Map<string, string>();
+    for (const s of data.subjects || []) map.set(String(s.id), [s.code, s.name].filter(Boolean).join(" - "));
     for (const r of data.records) map.set(String(r.subjectId), [r.subjectCode, r.subjectName].filter(Boolean).join(" - "));
     return [...map];
-  }, [data.records]);
+  }, [data]);
   const subject = subjects.find(([id]) => id === subjectId) || subjects[0];
 
   const { dates, rows } = useMemo(() => {

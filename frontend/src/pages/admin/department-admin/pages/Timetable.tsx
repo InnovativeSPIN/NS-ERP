@@ -1,3 +1,4 @@
+import { scheduleFor } from '@/utils/periodTimes';
 import { TimetableDownload } from "@/components/TimetableDownload";
 import { WeekGrid, activityName } from '@/components/WeekGrid';
 import { useClassBranch } from '@/components/BranchSelect';
@@ -47,7 +48,7 @@ const getDynamicPeriods = (slots: any[], basePeriods: PeriodDisplay[] = [], brea
       .filter(([start, end]) => start && end)
       .map(([start, end]) => `${start.substring(0, 5)} - ${end.substring(0, 5)}`))];
     // classes that meet at different times in the same hour: show no time rather than a wrong one
-    const time = times.length === 1 ? times[0] : times.length || merged ? "" : basePeriods.find((p) => p.id === id)?.time || "";
+    const time = times.length === 1 ? times[0] : times.length || merged ? "" : (semester && scheduleFor(semester)[id]?.join(" - ")) || basePeriods.find((p) => p.id === id)?.time || "";
     const [startTime, endTime] = time.split(" - ");
     return { id, startTime, endTime };
   });

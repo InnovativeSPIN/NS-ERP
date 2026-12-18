@@ -1,3 +1,4 @@
+import { scheduleFor } from '@/utils/periodTimes';
 import { WeekGrid, activityName } from '@/components/WeekGrid';
 import { downloadTablePdf } from '@/utils/pdfReport';
 import React, { useState, useEffect, useRef } from 'react';
@@ -203,7 +204,7 @@ const StudentClassTimetable: React.FC = () => {
   const ids = new Set<number>([...periodMap.keys(), ...breakPeriodIds]);
   if (!breakPeriodIds.length) [1, 2, 3, 4, 5, 6, 7].forEach(id => ids.add(id));
   const periods = [...ids].sort((a, b) => a - b)
-    .map(id => periodMap.get(id) || { id, label: '', startTime: '', endTime: '' });
+    .map(id => periodMap.get(id) || { id, label: '', startTime: scheduleFor(timetable.timetableMaster.semester)[id]?.[0] ?? '', endTime: scheduleFor(timetable.timetableMaster.semester)[id]?.[1] ?? '' });
   const breakNames: Record<number, string> = {};
   timetable.slots.filter(s => s.sessionType === 'break' && s.period).forEach(s => { breakNames[s.period.id] = s.notes; });
 

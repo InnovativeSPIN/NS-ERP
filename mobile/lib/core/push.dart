@@ -76,7 +76,9 @@ class PushService {
     // Opened means read, so a reminder is not sent again
     final id = RegExp(r'^push-(\d+)$').firstMatch(tag ?? '')?.group(1);
     if (id != null) Api.instance.patch('/notifications/push/$id/read').ignore();
-    if (path != null && path.isNotEmpty) onOpen?.call(path);
+    // circulars carry no page address, only their tag
+    final page = (tag ?? '').startsWith('announcement-') ? '/announcements' : path;
+    if (page != null && page.isNotEmpty) onOpen?.call(page);
   }
 
   /// After sign-in: give the server this phone's token.

@@ -1,3 +1,4 @@
+import { notify, pageFor } from '../../utils/webPush.js';
 import ErrorResponse from '../../utils/errorResponse.js';
 import asyncHandler from '../../middleware/async.js';
 import { models, sequelize } from '../../models/index.js';
@@ -469,6 +470,26 @@ export const activateTimetableMaster = asyncHandler(async (req, res, next) => {
     );
 
     console.log('[activateTimetableMaster] Activated timetable:', activateCount);
+
+    // the staff who teach in it and the class hear that it is live
+    try {
+      const [slots, students] = await Promise.all([
+        models.TimetableMasterSlots.findAll({ where: { master_id: id }, attributes: ['faculty_id'], raw: true }),
+        models.Student.findAll({ where: { classId: timetable.class_id }, attributes: ['id'], raw: true }),
+      ]);
+      const klass = await ClassModel.findByPk(timetable.class_id, { attributes: ['name'] });
+      const people = [
+        ...[...new Set(slots.map((s) => s.faculty_id).filter(Boolean))].map((recipient_id) => ({ recipient_type: 'faculty', recipient_id })),
+        ...students.map((s) => ({ recipient_type: 'student', recipient_id: s.id })),
+      ];
+      people.forEach((who) => notify({
+        ...who, category: 'general', title: 'Timetable updated',
+        message: `The timetable of ${klass?.name || 'your class'} is now active.`, action_url: pageFor('timetable', who.recipient_type),
+      }));
+    } catch (error) {
+      console.warn('[activateTimetableMaster] notification failed:', error.message);
+    }
+
 
     // Sync coordinator flags for activated timetable
     if (timetable.timetable_incharge_id) {

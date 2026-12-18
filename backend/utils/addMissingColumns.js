@@ -3,7 +3,12 @@ import { models } from '../models/index.js';
 
 // Columns added to tables that already exist (sync() only creates whole tables).
 const ADDED = [
+  ['hour_alterations', 'form_id', { type: DataTypes.INTEGER, allowNull: true }],
+  // default 'approved': leaves filed before the mentor step do not wait for one
+  ['student_leaves', 'mentor_approval_status', { type: DataTypes.STRING(10), allowNull: false, defaultValue: 'approved' }],
+  ['student_leaves', 'mentor_id', { type: DataTypes.INTEGER, allowNull: true }],
   ['subjects', 'short_name', { type: DataTypes.STRING(20), allowNull: true }], // shown on timetables; empty: made from the name
+  ['subjects', 'syllabus_type', { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'syllabus' }],
   ['timetable_master', 'name', { type: DataTypes.STRING(100), allowNull: true }], // empty: shown as class - academic year
   ['users', 'designation', { type: DataTypes.STRING(100), allowNull: true }],
   ['faculty_events', 'end_date', { type: DataTypes.DATE, allowNull: true }], // event_date is the From date

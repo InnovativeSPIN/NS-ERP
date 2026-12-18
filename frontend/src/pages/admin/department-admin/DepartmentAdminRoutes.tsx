@@ -1,4 +1,5 @@
-import { StaffLeaveForm, StaffLeaveApprovals, StaffLeaveOverview } from '@/components/staffLeave/StaffLeave';
+import { StaffLeaveForm, LeaveApplication, StaffLeaveOverview } from '@/components/staffLeave/StaffLeave';
+import HourAlterationPage from '@/components/attendance/HourAlterationPage';
 import { Routes, Route, Navigate } from "react-router-dom";
 import { Toaster } from "@/pages/admin/department-admin/components/ui/sonner";
 // Pages that call useToast need this one; without it their messages never appear.
@@ -11,7 +12,6 @@ import ChangePassword from "./pages/ChangePassword";
 import ClassInchargeManagement from "./pages/ClassInchargeManagement";
 import Attendance from "./pages/Attendance";
 import Academics from "./pages/Academics";
-import Leave from "./pages/Leave";
 import Assessments from "./pages/Assessments";
 import Communication from "./pages/Communication";
 
@@ -28,7 +28,6 @@ import FacultyCoursePlans from './pages/FacultyCoursePlans';
 import TransferCertificates from '@/components/common/TransferCertificates';
 import TimetableMasterManagement from './pages/TimetableMasterManagement';
 import TimetableSlotsManagement from './pages/TimetableSlotsManagement';
-import LeaveWithAlteration from './pages/LeaveWithAlteration';
 import MentorshipAllocation from './pages/MentorshipAllocation';
 import Timetable from './pages/Timetable';
 import CourseLessonPlanApprovalsPage from './pages/CourseLessonPlanApprovalsPage';
@@ -66,11 +65,12 @@ const DepartmentAdminRoutes = () => (
               <Route path="attendance" element={<Attendance />} />
               <Route path="academics" element={<Academics />} />
               <Route path="past-access" element={<PastAccess />} />
-              <Route path="leave" element={<Leave />} />
+              <Route path="leave" element={<HodPage><LeaveApplication role="hod" /><StaffLeaveOverview /></HodPage>} />
+              <Route path="hour-alteration" element={<HodPage><HourAlterationPage /></HodPage>} />
               <Route path="leave-forms/cl" element={<HodPage><StaffLeaveForm key="cl" kind="cl" /></HodPage>} />
               <Route path="leave-forms/od" element={<HodPage><StaffLeaveForm key="od" kind="od" /></HodPage>} />
               <Route path="leave-forms/permission" element={<HodPage><StaffLeaveForm key="permission" kind="permission" /></HodPage>} />
-              <Route path="leave-forms/approvals" element={<HodPage><StaffLeaveApprovals /><StaffLeaveOverview /></HodPage>} />
+              <Route path="leave-forms/approvals" element={<Navigate to="/admin/department-admin/leave" replace />} />
            
               <Route path="course-plan-approvals" element={<CourseLessonPlanApprovalsPage />} />
               <Route path="assessments" element={<Assessments />} />
@@ -83,7 +83,6 @@ const DepartmentAdminRoutes = () => (
               <Route path="mentorship-allocation" element={<MentorshipAllocation />} />
               <Route path="timetable-master" element={<TimetableMasterManagement />} />
               <Route path="timetable-master/:masterId/slots" element={<TimetableSlotsManagement />} />
-              <Route path="leave-with-alteration" element={<LeaveWithAlteration />} />
               <Route path="timetable" element={<Timetable />} />
               {/* the Principal's modules, limited by the server to this department */}
               <Route path="overview" element={<HodPage><PrincipalDashboard /></HodPage>} />

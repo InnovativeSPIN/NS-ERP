@@ -8,6 +8,8 @@ router.route('/signature').get(c.getSignature).put(c.saveSignature).delete(c.del
 router.get('/me', c.getMine);
 router.get('/overview', c.getOverview);
 router.get('/approvals', c.getApprovals);
+router.get('/periods', c.getPeriods);
+router.put('/hours/:id', c.reassign);
 router.post('/forms', c.createForm);
 router.get('/forms/:id', c.getForm);
 router.delete('/forms/:id', c.deleteForm);

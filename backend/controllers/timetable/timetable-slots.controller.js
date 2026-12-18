@@ -1,3 +1,4 @@
+import { periodStart, periodEnd } from '../../utils/periodTimes.js';
 import ErrorResponse from '../../utils/errorResponse.js';
 import asyncHandler from '../../middleware/async.js';
 import { models, sequelize } from '../../models/index.js';
@@ -715,7 +716,7 @@ export const getPeriodSlots = asyncHandler(async (req, res, next) => {
   const { masterId } = req.params;
 
   const master = await TimetableMaster.findByPk(masterId, {
-    attributes: ['id', 'department_id', 'break_period_ids'],
+    attributes: ['id', 'department_id', 'break_period_ids', 'semester'],
   });
   if (!master) {
     return next(new ErrorResponse(`Timetable master not found with id ${masterId}`, 404));
@@ -755,26 +756,6 @@ export const getPeriodSlots = asyncHandler(async (req, res, next) => {
     order: [['slot_order', 'ASC']],
   });
 
-  // Fetch all slots for Monday to check for custom timing overrides
-  const mondaySlots = await TimetableMasterSlots.findAll({
-    where: {
-      master_id: masterId,
-      day: 'Monday',
-    },
-    attributes: ['period_slot_id', 'start_time', 'end_time'],
-  });
-
-  // Map Monday slots by period_slot_id for quick lookup
-  const mondaySlotMap = new Map();
-  mondaySlots.forEach((slot) => {
-    if (slot.start_time && slot.end_time) {
-      mondaySlotMap.set(slot.period_slot_id, {
-        start_time: slot.start_time,
-        end_time: slot.end_time,
-      });
-    }
-  });
-
   const formatTime = (time) => {
     if (!time) return "";
     if (typeof time === 'string') {
@@ -788,15 +769,8 @@ export const getPeriodSlots = asyncHandler(async (req, res, next) => {
 
   // Convert to period format with times and labels
   const periods = allPeriodSlots.map((ps) => {
-    let start = ps.start_time;
-    let end = ps.end_time;
-
-    // Check if there is an override on Monday slots
-    const override = mondaySlotMap.get(ps.id);
-    if (override) {
-      start = override.start_time;
-      end = override.end_time;
-    }
+    const start = periodStart(master.semester, ps.id, ps.start_time);
+    const end = periodEnd(master.semester, ps.id, ps.end_time);
 
     const timeRange = start && end ? `${formatTime(start)} - ${formatTime(end)}` : "";
     const isBreak = Array.isArray(breakPeriodIds) && breakPeriodIds.includes(ps.id);

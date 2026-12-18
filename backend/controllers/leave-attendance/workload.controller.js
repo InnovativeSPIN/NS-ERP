@@ -9,11 +9,11 @@ import { todayLocal, parseDateOnly } from '../../utils/dates.js';
 
 const select = (sql, replacements) => sequelize.query(sql, { replacements, type: sequelize.QueryTypes.SELECT });
 
-/** Leave, On Duty or Other: from the approved leave covering the day, else from how the reason was entered. */
+/** Leave, On Duty or Work: from the approved leave covering the day, else from how the reason was entered. */
 const reasonType = (row) => {
   const type = row.leaveType || /^Leave:\s*([A-Za-z-]+)/.exec(row.reason || '')?.[1];
   if (type === 'On-Duty' || /^On Duty:/i.test(row.reason || '')) return 'On Duty';
-  return type || /^Leave:/i.test(row.reason || '') ? 'Leave' : 'Other';
+  return type || /^Leave:/i.test(row.reason || '') ? 'Leave' : 'Work';
 };
 
 const transfersBetween = (from, to, staffIds) => select(

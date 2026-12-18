@@ -1,3 +1,4 @@
+import { sqlTime, periodStart, periodEnd, scheduleFor } from '../../utils/periodTimes.js';
 import { Holiday } from '../../utils/attendanceHours.js';
 import { hourName } from '../../utils/hourLabels.js';
 import ErrorResponse from '../../utils/errorResponse.js';
@@ -35,8 +36,8 @@ export const getClassTimetable = asyncHandler(async (req, res, next) => {
         s.period_slot_id as hour,
         p.id as period_id,
         p.period_label,
-        COALESCE(s.start_time, p.start_time) as start_time,
-        COALESCE(s.end_time, p.end_time) as end_time,
+        ${sqlTime('tm.semester', 's.period_slot_id', 'start')} as start_time,
+        ${sqlTime('tm.semester', 's.period_slot_id', 'end')} as end_time,
         sub.id as subject_id,
         COALESCE(sub.subject_name, 'Subject') as subject_name,
         COALESCE(sub.subject_code, '') as subject_code,
@@ -166,8 +167,8 @@ export const getFacultyTimetable = asyncHandler(async (req, res, next) => {
         s.period_slot_id as hour,
         p.id as period_id,
         p.period_label,
-        COALESCE(s.start_time, p.start_time) as start_time,
-        COALESCE(s.end_time, p.end_time) as end_time,
+        ${sqlTime('tm.semester', 's.period_slot_id', 'start')} as start_time,
+        ${sqlTime('tm.semester', 's.period_slot_id', 'end')} as end_time,
         sub.id as subject_id,
         COALESCE(sub.subject_name, 'Subject') as subject_name,
         COALESCE(sub.subject_code, '') as subject_code,
@@ -372,16 +373,16 @@ export const getMyTimetable = asyncHandler(async (req, res, next) => {
             classCoordinator: tt.class_coordinator ? { name: tt.class_coordinator.Name, email: tt.class_coordinator.email } : null,
             breakPeriodIds: typeof tt.break_period_ids === 'string' ? JSON.parse(tt.break_period_ids || '[]') : (tt.break_period_ids || []),
             // The class's own period times, also for hours this teacher does not take.
-            periodTimes: Object.fromEntries((tt.slots || []).filter(s => s.start_time && s.end_time)
-              .map(s => [s.period_slot_id, { startTime: s.start_time, endTime: s.end_time }])),
+            periodTimes: Object.fromEntries(Object.entries(scheduleFor(tt.semester))
+              .map(([id, [start, end]]) => [id, { startTime: `${start}:00`, endTime: `${end}:00` }])),
             slots: (tt.slots || []).filter(s => s.faculty_id === faculty.faculty_id || s.session_type === 'break').map(slot => ({
               id: slot.id,
               day: slot.day,
               period: slot.period ? {
                 id: slot.period.id,
                 label: hourName(tt.break_period_ids, slot.period.id),
-                startTime: slot.start_time || slot.period.start_time,
-                endTime: slot.end_time || slot.period.end_time,
+                startTime: periodStart(tt.semester, slot.period.id, slot.period.start_time),
+                endTime: periodEnd(tt.semester, slot.period.id, slot.period.end_time),
               } : null,
               subject: slot.subject ? {
                 id: slot.subject.id,
@@ -566,8 +567,8 @@ export const getEffectiveClassTimetable = asyncHandler(async (req, res, next) =>
          ps.id as period_slot_id,
          ps.slot_order,
          ps.period_label,
-         COALESCE(tms.start_time, ps.start_time) as start_time,
-         COALESCE(tms.end_time, ps.end_time) as end_time,
+         ${sqlTime('(SELECT semester FROM timetable_master WHERE id = tms.master_id)', 'tms.period_slot_id', 'start')} as start_time,
+         ${sqlTime('(SELECT semester FROM timetable_master WHERE id = tms.master_id)', 'tms.period_slot_id', 'end')} as end_time,
          ps.slot_type,
          ps.break_name,
          tms.session_type,
@@ -739,8 +740,8 @@ export const getAllMasterPeriodSlots = asyncHandler(async (req, res, next) => {
 
     const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
     const formatted = periodSlots.map(ps => {
-      const startStr = ps.start_time ? String(ps.start_time).substring(0, 5) : '';
-      const endStr = ps.end_time ? String(ps.end_time).substring(0, 5) : '';
+      const startStr = String(periodStart(req.query.semester || 5, ps.id, ps.start_time) || '').substring(0, 5);
+      const endStr = String(periodEnd(req.query.semester || 5, ps.id, ps.end_time) || '').substring(0, 5);
       const pNum = ps.period_number || ps.id;
       const label = ROMAN[pNum] || `Period ${pNum}`;
 
@@ -787,13 +788,13 @@ export const getLiveClasses = asyncHandler(async (req, res) => {
     : '(c.department_id = :department OR s.faculty_id = :faculty)';
   const classes = holiday ? [] : await sequelize.query(
     `SELECT c.id classId, c.name className, sub.subject_name subject, sub.subject_code code, f.Name faculty, s.room,
-            TIME_FORMAT(s.start_time, '%H:%i') start, TIME_FORMAT(s.end_time, '%H:%i') end
+            TIME_FORMAT(${sqlTime('m.semester', 's.period_slot_id', 'start')}, '%H:%i') start, TIME_FORMAT(${sqlTime('m.semester', 's.period_slot_id', 'end')}, '%H:%i') end
      FROM timetable_master_slots s
      JOIN timetable_master m ON m.id = s.master_id AND m.status = 'active'
      JOIN classes c ON c.id = m.class_id AND c.status = 'active'
      LEFT JOIN subjects sub ON sub.id = s.subject_id
      LEFT JOIN faculty_profiles f ON f.faculty_id = s.faculty_id
-     WHERE s.day = :day AND :time >= s.start_time AND :time < s.end_time AND s.subject_id IS NOT NULL AND ${scope}
+     WHERE s.day = :day AND :time >= ${sqlTime('m.semester', 's.period_slot_id', 'start')} AND :time < ${sqlTime('m.semester', 's.period_slot_id', 'end')} AND s.subject_id IS NOT NULL AND ${scope}
      ORDER BY c.name`,
     {
       type: sequelize.QueryTypes.SELECT,

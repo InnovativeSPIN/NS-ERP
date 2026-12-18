@@ -31,6 +31,7 @@ import { toast } from "@/pages/admin/department-admin/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
 import { useParams } from "react-router-dom";
 import { csvCells, parseTimetableCsv } from '@/utils/timetableCsv';
+import { scheduleFor } from '@/utils/periodTimes';
 
 interface TimetableSlot {
   id: number;
@@ -146,6 +147,8 @@ export default function TimetableSlotsManagement() {
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [faculties, setFaculties] = useState<Faculty[]>([]);
   const [timetableName, setTimetableName] = useState<string>("");
+  const [semester, setSemester] = useState<number>();
+  const [uploadErrors, setUploadErrors] = useState<{ row: number; reason: string }[]>([]);
   const [loading, setLoading] = useState(false);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingSlot, setEditingSlot] = useState<TimetableSlot | null>(null);
@@ -230,6 +233,7 @@ export default function TimetableSlotsManagement() {
           const masterData = await masterRes.json();
           masterName = masterData.data?.name || masterData.data?.class?.name || "";
           setTimetableName(masterName);
+          setSemester(Number(masterData.data?.semester) || undefined);
         }
 
         // Subjects and faculty of this class (the same lists the timetable in-charge gets)
@@ -896,7 +900,7 @@ export default function TimetableSlotsManagement() {
         const cell = slots.filter((s) => s.day === day && s.period_slot_id === period.id);
 
         if (cell.length) {
-          dataToExport.push(csvCells(cell));
+          dataToExport.push(csvCells(cell, scheduleFor(semester)[period.id]));
         } else {
           // Empty slot - pre-fill with day/period, leave subject/faculty blank
           // Auto-detect breaks based on breakPeriodIds
@@ -909,8 +913,8 @@ export default function TimetableSlotsManagement() {
             "", // Subject Code - leave blank for user to fill
             "", // Faculty Code - leave blank for user to fill
             sessionType, // "break" for breaks/lunch, "theory" for regular periods
-            "", // Start Time - leave blank for user to fill
-            "", // End Time - leave blank for user to fill
+            scheduleFor(semester)[period.id]?.[0] ?? "",
+            scheduleFor(semester)[period.id]?.[1] ?? "",
             "false", // Is Lab Session
             "", // Lab Pair Slot ID
             "", // Lab Group
@@ -941,8 +945,8 @@ export default function TimetableSlotsManagement() {
       "# 4. Faculty Code: Use faculty code from list below - leave blank for unassigned",
       "# 5. Session Type: theory, lab, tutorial, activity, project, break, or free",
       "#    - 'break' is auto-filled for break/lunch periods (do not change these)",
-      "# 6. Start Time: HH:MM or HH:MM:SS format (e.g., 09:30 or 09:30:00)",
-      "# 7. End Time: HH:MM or HH:MM:SS format",
+      "# 6. Start Time: already filled with the college time of the period (do not change)",
+      "# 7. End Time: already filled with the college time of the period (do not change)",
       "# 8. Is Lab Session: true or false (leave blank for false)",
       "# 9. Lab Pair Slot ID: Period ID of paired theoretical slot (lab sessions only)",
       "# 10. Lab Group: Lab group identifier (e.g., A, B, 1, 2)",
@@ -1050,17 +1054,15 @@ export default function TimetableSlotsManagement() {
         subjects,
         faculties,
         isBreak: isPeriodBreak,
+        semester,
       });
 
-      if (slotsToCreate.length === 0) {
-        throw new Error(failedRows.length ? `Row ${failedRows[0].row}: ${failedRows[0].reason}` : "No slots found in CSV");
-      }
-      // the upload replaces the whole timetable, so say what would be left out first
+      // the upload replaces the whole timetable, so a file with any mistake is not uploaded at all
+      setUploadErrors(failedRows);
       if (failedRows.length > 0) {
-        const list = failedRows.slice(0, 8).map((f) => `  • Row ${f.row}: ${f.reason}`).join("\n");
-        const more = failedRows.length > 8 ? `\n  ... and ${failedRows.length - 8} more` : "";
-        if (!window.confirm(`${failedRows.length} row(s) cannot be read:\n${list}${more}\n\nUpload the rest and leave these hours empty?`)) return;
+        throw new Error(`Nothing was uploaded: ${failedRows.length} row(s) have mistakes, listed on this page`);
       }
+      if (slotsToCreate.length === 0) throw new Error("No slots found in CSV");
 
       console.log("[BULK UPLOAD] Sending to API...");
       const response = await fetch(
@@ -1085,7 +1087,6 @@ export default function TimetableSlotsManagement() {
         toast({
           title: "✅ Upload Successful",
           description: `${uploadedCount} slot(s) uploaded from ${file.name}` +
-            (failedRows.length ? ` (${failedRows.length} row(s) skipped)` : "") +
             (unlinked.length ? `. Saved by name only, not allocated to this class: ${unlinked.join(", ")}` : ""),
         });
       } else {
@@ -1104,8 +1105,6 @@ export default function TimetableSlotsManagement() {
         variant: "destructive",
       });
 
-      // Fallback: Show browser alert
-      window.alert(`❌ Upload Failed!\n${errorMessage}`);
     } finally {
       setLoading(false);
       ((event.target as HTMLInputElement).value = "");
@@ -1115,6 +1114,18 @@ export default function TimetableSlotsManagement() {
 
   return (
     <MainLayout>
+      {uploadErrors.length > 0 && (
+        <div role="alert" className="mb-4 rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-800">
+          <div className="flex items-center justify-between gap-2">
+            <p className="font-semibold">The file was not uploaded. Correct these and upload again:</p>
+            <button type="button" className="underline" onClick={() => setUploadErrors([])}>Close</button>
+          </div>
+          <ul className="mt-2 max-h-60 overflow-auto list-disc pl-5">
+            {uploadErrors.map((e) => <li key={e.row}>Row {e.row} — {e.reason}</li>)}
+          </ul>
+        </div>
+      )}
+
       <motion.div
         initial={{ opacity: 0, y: -10 }}
         animate={{ opacity: 1, y: 0 }}

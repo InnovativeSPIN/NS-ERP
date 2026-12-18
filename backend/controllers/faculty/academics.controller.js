@@ -1,3 +1,4 @@
+import { periodStart, periodEnd } from '../../utils/periodTimes.js';
 import asyncHandler from '../../middleware/async.js';
 import ErrorResponse from '../../utils/errorResponse.js';
 import { models } from '../../models/index.js';
@@ -1421,8 +1422,8 @@ export const getTodaySchedule = asyncHandler(async (req, res, next) => {
         room: slot.room || 'TBD',
         day: slot.day,
         timeSlot: {
-          start: period.start_time ? (typeof period.start_time === 'string' ? period.start_time.substring(0, 5) : new Date(period.start_time).toTimeString().substring(0, 5)) : '00:00',
-          end: period.end_time ? (typeof period.end_time === 'string' ? period.end_time.substring(0, 5) : new Date(period.end_time).toTimeString().substring(0, 5)) : '00:00'
+          start: periodStart(master.semester, slot.period_slot_id, '00:00').substring(0, 5),
+          end: periodEnd(master.semester, slot.period_slot_id, '00:00').substring(0, 5)
         },
         type: slot.session_type || 'lecture',
         studentsCount: classId ? (studentCountsByClass[classId] || 0) : 0,

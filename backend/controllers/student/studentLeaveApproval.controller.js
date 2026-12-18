@@ -81,8 +81,6 @@ export const submitLeaveApplication = asyncHandler(async (req, res, next) => {
 
         if (recipient === 'Faculty Advisor') {
             assignedClassInchargeId = approvers.asst_coordinator_id || approvers.class_coordinator_id;
-        } else if (recipient === 'HOD') {
-            assignedClassInchargeId = null; // Direct to HOD - skips CI
         } else {
             assignedClassInchargeId = approvers.class_coordinator_id;
         }
@@ -113,9 +111,9 @@ export const submitLeaveApplication = asyncHandler(async (req, res, next) => {
             totalDays: parseFloat(totalDays) || 1,
             reason,
             attachment: imageFilename,
-            submitted_to: recipient || 'Class Incharge',
+            submitted_to: recipient === 'Faculty Advisor' ? recipient : 'Class Incharge',
             overall_status: 'pending',
-            class_incharge_approval_status: (recipient === 'HOD') ? 'approved' : 'pending',
+            class_incharge_approval_status: 'pending',
             department_admin_approval_status: 'pending',
             class_incharge_id: assignedClassInchargeId,
             department_admin_id: assignedDeptAdminId
@@ -133,7 +131,7 @@ export const submitLeaveApplication = asyncHandler(async (req, res, next) => {
 
         // Notify the primary recipient (CI or HOD)
         try {
-            const primaryId = (recipient === 'HOD') ? assignedDeptAdminId : assignedClassInchargeId;
+            const primaryId = leave.mentor_approval_status === 'pending' ? leave.mentor_id : assignedClassInchargeId;
             if (primaryId) {
                 await notifyFacultyApprovalPending({
                     facultyId: primaryId,
@@ -369,6 +367,8 @@ export const getPendingLeavesForClassIncharge = asyncHandler(async (req, res, ne
     // Build OR condition: leaves directly assigned to this faculty OR leaves for any of their managed classes
     const whereCondition = {
         class_incharge_approval_status: 'pending',
+        mentor_approval_status: 'approved',
+        overall_status: 'pending',
         [Op.or]: [
             { class_incharge_id: facultyId },
             ...(managedClassIds.length > 0 ? [{ classId: managedClassIds }] : [])
@@ -526,3 +526,39 @@ export const getDepartmentAdminId = async (departmentId) => {
     });
     return admin?.faculty_id || null;
 };
+
+// @desc   Leaves waiting for the signed-in mentor
+export const getPendingLeavesForMentor = asyncHandler(async (req, res) => {
+    const { StudentLeave, Student } = models;
+    const leaves = await StudentLeave.findAll({
+        where: { mentor_id: req.user.faculty_id || 0, mentor_approval_status: 'pending', overall_status: 'pending' },
+        include: [{ model: Student, as: 'student' }],
+        order: [['createdAt', 'DESC']]
+    });
+    res.status(200).json({ success: true, count: leaves.length, data: leaves });
+});
+
+export const mentorDecideLeave = asyncHandler(async (req, res, next) => {
+    const { id, action } = req.params;
+    if (!['approved', 'rejected'].includes(action)) return next(new ErrorResponse('Invalid action', 400));
+    const leave = await models.StudentLeave.findByPk(id);
+    if (!leave || leave.mentor_id !== req.user.faculty_id) return next(new ErrorResponse('Leave request not found', 404));
+    if (leave.mentor_approval_status !== 'pending' || leave.overall_status !== 'pending') return next(new ErrorResponse('This leave has already been decided', 400));
+
+    await leave.update({ mentor_approval_status: action, ...(action === 'rejected' ? { overall_status: 'rejected' } : {}) });
+    try {
+        if (action === 'rejected') {
+            await notifyStudentLeaveEvent('leave_rejected', {
+                userId: leave.studentId, entityId: leave.id,
+                relatedData: { leaveType: leave.leaveType, remarks: req.body?.remarks || 'Not specified' }
+            });
+        } else if (leave.class_incharge_id) {
+            const student = await models.Student.findByPk(leave.studentId);
+            await notifyFacultyApprovalPending({
+                facultyId: leave.class_incharge_id, studentName: `${student.firstName} ${student.lastName}`,
+                leaveType: leave.leaveType, totalDays: leave.totalDays, entityId: leave.id
+            });
+        }
+    } catch (nErr) { console.error('[MENTOR-LEAVE] Notification Error:', nErr.message); }
+    res.status(200).json({ success: true, message: `Leave ${action} by mentor`, data: leave });
+});

@@ -3,6 +3,7 @@ import { recordDownload } from '@/utils/recordDownload';
 import { CSV_HEADER } from '@/utils/collegeHeader';
 import jsPDF from 'jspdf';
 import { useState, useEffect, useMemo, useRef } from "react";
+import { useSearchParams } from "react-router-dom";
 import headerImage from "@/assets/NSCET New College header 2026.png";
 import { MainLayout } from "@/pages/admin/department-admin/components/layout/MainLayout";
 import { motion } from "framer-motion";
@@ -39,7 +40,6 @@ import { normalizeImageUrl } from "@/utils/imageUrl";
 import { HodDailyAttendanceMonitor } from "@/components/attendance/HodDailyAttendanceMonitor";
 import { LabBatchManager } from "@/components/attendance/LabBatchManager";
 import { HodAttendanceReport } from "@/components/attendance/HodAttendanceReport";
-import { HourAlterationPanel } from "@/components/attendance/HourAlterationPanel";
 import { Clock, Users, ArrowLeftRight } from "lucide-react";
 
 const apiFetch = async (url: string, options?: RequestInit) => {
@@ -100,7 +100,10 @@ export default function Attendance() {  const { authToken, user } = useAuth();
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyClassFilter, setHistoryClassFilter] = useState<string>("all");
   const [historySubjectFilter, setHistorySubjectFilter] = useState<string>("all");
-  const [activeTab, setActiveTab] = useState<'mark' | 'history' | 'monitor' | 'lab-batches' | 'alterations'>('mark');
+  // the sidebar lists these sections too, so the section lives in the address
+  const [params, setParams] = useSearchParams();
+  const activeTab = params.get('tab') || 'mark';
+  const setActiveTab = (tab: string) => setParams((p) => { p.set('tab', tab); return p; }, { replace: true });
   const [attendanceReportLoading, setAttendanceReportLoading] = useState(false);
 
   const today = new Date().toLocaleDateString('en-CA');
@@ -1066,10 +1069,6 @@ export default function Attendance() {  const { authToken, user } = useAuth();
             <BarChartIcon className="w-4 h-4" />
             Workload
           </TabsTrigger>
-          <TabsTrigger value="alterations" className="flex items-center gap-2">
-            <ArrowLeftRight className="w-4 h-4" />
-            Hour Alterations
-          </TabsTrigger>
           <TabsTrigger value="history" className="flex items-center gap-2">
             <History className="w-4 h-4" />
             Attendance History
@@ -1777,12 +1776,6 @@ export default function Attendance() {  const { authToken, user } = useAuth();
           <WorkloadReport authToken={authToken} />
         </TabsContent>
 
-        <TabsContent value="alterations">
-          <HourAlterationPanel
-            authToken={authToken}
-            currentFacultyId={(user as any)?.faculty_id || Number(user?.id)}
-          />
-        </TabsContent>
       </Tabs>
 
       {/* Attendance Summary Popup */}

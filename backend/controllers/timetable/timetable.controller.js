@@ -1,3 +1,4 @@
+import { sqlTime } from '../../utils/periodTimes.js';
 import { hourName, hourOf } from '../../utils/hourLabels.js';
 import ErrorResponse from '../../utils/errorResponse.js';
 import asyncHandler from '../../middleware/async.js';
@@ -124,8 +125,8 @@ export const getTimetableByClass = asyncHandler(async (req, res, next) => {
         COALESCE(f.Name, '') as faculty_name,
         s.session_type as sessionType,
         s.room,
-        COALESCE(s.start_time, p.start_time) as start_time,
-        COALESCE(s.end_time, p.end_time) as end_time
+        ${sqlTime('tm.semester', 's.period_slot_id', 'start')} as start_time,
+        ${sqlTime('tm.semester', 's.period_slot_id', 'end')} as end_time
       FROM timetable_master_slots s
       INNER JOIN timetable_master tm ON s.master_id = tm.id
       INNER JOIN classes c ON tm.class_id = c.id
@@ -449,7 +450,7 @@ export const getTodaySchedule = asyncHandler(async (req, res, next) => {
   // Today's periods from the live timetable, with approved substitutions applied
   const data = ownerId ? await sequelize.query(
     `SELECT tms.id, tms.day, ps.id AS periodSlotId, ps.period_number AS period, ps.period_label AS periodLabel,
-            ps.start_time AS startTime, ps.end_time AS endTime, c.id AS classId, c.name AS className, c.section,
+            ${sqlTime('c.semester', 'tms.period_slot_id', 'start')} AS startTime, ${sqlTime('c.semester', 'tms.period_slot_id', 'end')} AS endTime, c.id AS classId, c.name AS className, c.section,
             sub.subject_code AS subjectCode, sub.subject_name AS subjectName,
             f.faculty_id AS facultyId, f.Name AS facultyName, (tov.id IS NOT NULL) AS isAltered,
             tm.break_period_ids AS breakIds
@@ -532,8 +533,8 @@ export const getFacultyTimetable = asyncHandler(async (req, res, next) => {
         COALESCE(f.Name, '') as faculty_name,
         s.session_type as sessionType,
         s.room,
-        COALESCE(s.start_time, p.start_time) as start_time,
-        COALESCE(s.end_time, p.end_time) as end_time
+        ${sqlTime('tm.semester', 's.period_slot_id', 'start')} as start_time,
+        ${sqlTime('tm.semester', 's.period_slot_id', 'end')} as end_time
       FROM timetable_master_slots s
       INNER JOIN timetable_master tm ON s.master_id = tm.id
       INNER JOIN classes c ON tm.class_id = c.id
@@ -602,7 +603,8 @@ export const getTimetableByDepartmentAndYear = asyncHandler(async (req, res, nex
   const timetable = await sequelize.query(
     `SELECT s.*, s.period_slot_id AS hour, tm.academic_year AS academicYear, c.section, c.semester,
             CEIL(c.semester / 2) AS year, fp.Name AS facultyName, sub.subject_name AS subject,
-            p.start_time AS p_start_time, p.end_time AS p_end_time
+            ${sqlTime('tm.semester', 's.period_slot_id', 'start')} AS start_time, ${sqlTime('tm.semester', 's.period_slot_id', 'end')} AS end_time,
+            ${sqlTime('tm.semester', 's.period_slot_id', 'start')} AS p_start_time, ${sqlTime('tm.semester', 's.period_slot_id', 'end')} AS p_end_time
      FROM timetable_master_slots s
      INNER JOIN timetable_master tm ON s.master_id = tm.id
      INNER JOIN classes c ON tm.class_id = c.id

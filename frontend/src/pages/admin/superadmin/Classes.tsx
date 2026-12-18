@@ -196,7 +196,7 @@ export default function SuperAdminClasses() {
           </div>
         ) : (
           <DataTable<any>
-            data={classes.filter((c: any) => (showPast || c.status === 'active') && (branch === 'all' || String(c.branch_department_id) === branch))}
+            data={classes.filter((c: any) => (showPast || c.status === 'active') && (branch === 'all' || [c.department_id, c.branch_department_id].map(String).includes(branch)))}
             columns={columns}
             title="All Classes"
             searchPlaceholder="Search classes..."

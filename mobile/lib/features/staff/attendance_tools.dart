@@ -14,7 +14,7 @@ import '../../core/widgets.dart';
 typedef Json = Map<String, dynamic>;
 List<Json> _rows(dynamic v) => [for (final e in (v as List? ?? [])) Map<String, dynamic>.from(e as Map)];
 
-const _reasons = ['Leave', 'On Duty', 'Other'];
+const _reasons = ['Leave', 'On Duty', 'Work'];
 
 Future<bool> _try(BuildContext context, Future<dynamic> Function() call, String done) async {
   try {

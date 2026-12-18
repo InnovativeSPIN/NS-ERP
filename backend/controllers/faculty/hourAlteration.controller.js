@@ -1,3 +1,4 @@
+import { periodStart, periodEnd } from '../../utils/periodTimes.js';
 import { hourName, hourNames } from '../../utils/hourLabels.js';
 import ErrorResponse from '../../utils/errorResponse.js';
 import asyncHandler from '../../middleware/async.js';
@@ -5,6 +6,7 @@ import { models } from '../../models/index.js';
 import { Op } from 'sequelize';
 import { limit, alterationSql } from '../../utils/pastRecords.js';
 import { parseDateOnly, todayLocal, weekdayOf } from '../../utils/dates.js';
+import { substituteAnswered } from './staffLeaveForm.controller.js';
 
 const {
   HourAlteration,
@@ -73,8 +75,8 @@ export const getMyAlterationSlots = asyncHandler(async (req, res, next) => {
           subjectName: s.subject.subject_name,
           periodSlotId: s.period_slot_id,
           periodLabel: hourName(s.master.break_period_ids, s.period_slot_id),
-          startTime: s.start_time || s.period.start_time,
-          endTime: s.end_time || s.period.end_time,
+          startTime: periodStart(s.master.semester, s.period_slot_id, s.period.start_time),
+          endTime: periodEnd(s.master.semester, s.period_slot_id, s.period.end_time),
         })),
       substitutes,
     },
@@ -132,7 +134,7 @@ export const createHourAlteration = asyncHandler(async (req, res, next) => {
     substitute_faculty_id: parseInt(substituteFacultyId, 10),
     substitute_subject_id: substituteSubjectId ? parseInt(substituteSubjectId, 10) : parseInt(subjectId, 10),
     // kept at the start of the reason, so the workload report can show Leave, On Duty or Other
-    reason: ['Leave', 'On Duty', 'Other'].includes(reasonType) ? `${reasonType}: ${reason.trim()}` : reason.trim(),
+    reason: ['Leave', 'On Duty', 'Work'].includes(reasonType) ? `${reasonType}: ${reason.trim()}` : reason.trim(),
     substitute_status: 'pending',
     hod_status: 'pending',
   });
@@ -170,7 +172,7 @@ export const listHourAlterations = asyncHandler(async (req, res, next) => {
   const rows = await HourAlteration.findAll({
     where: limit(req.user, where, alterationSql(`\`${HourAlteration.name}\``)),
     include: [
-      { model: ClassModel, as: 'class', attributes: ['id', 'name', 'section'] },
+      { model: ClassModel, as: 'class', attributes: ['id', 'name', 'section', 'semester'] },
       { model: Subject, as: 'subject', attributes: ['id', 'subject_code', 'subject_name'] },
       { model: Faculty, as: 'requestingFaculty', attributes: ['faculty_id', 'Name', 'faculty_college_code'] },
       { model: Faculty, as: 'substituteFaculty', attributes: ['faculty_id', 'Name', 'faculty_college_code'] },
@@ -180,14 +182,18 @@ export const listHourAlterations = asyncHandler(async (req, res, next) => {
   });
 
   const hours = await hourNames();
-  rows.forEach((row) => row.period?.setDataValue('period_label', hours.ofMaster(row.master_id, row.period_slot_id)));
+  rows.forEach((row) => {
+    row.period?.setDataValue('period_label', hours.ofMaster(row.master_id, row.period_slot_id));
+    row.period?.setDataValue('start_time', periodStart(row.class?.semester, row.period_slot_id, row.period.start_time));
+    row.period?.setDataValue('end_time', periodEnd(row.class?.semester, row.period_slot_id, row.period.end_time));
+  });
   res.status(200).json({ success: true, count: rows.length, data: rows });
 });
 
 const staffName = async (id) => (await Faculty.findByPk(id, { attributes: ['Name'], raw: true }))?.Name || 'A staff member';
 
 // Puts the agreed substitute into the timetable for that one day
-const applyToTimetable = async (alt, createdBy, transaction) => {
+export const applyToTimetable = async (alt, createdBy, transaction) => {
   const change = {
     original_faculty_id: alt.requesting_faculty_id,
     substitute_faculty_id: alt.substitute_faculty_id,
@@ -229,6 +235,13 @@ export const respondToAlteration = asyncHandler(async (req, res, next) => {
     return next(new ErrorResponse('The date of this hour has passed', 400));
   }
 
+  // a class handed over by a leave form reaches the timetable only when the form is approved
+  if (alt.form_id) {
+    await alt.update({ substitute_status: action === 'accept' ? 'accepted' : 'rejected' });
+    await substituteAnswered(alt, action === 'accept', req.user.Name || 'A colleague');
+    return res.status(200).json({ success: true, message: `Alteration ${action}ed`, data: alt });
+  }
+
   await HourAlteration.sequelize.transaction(async (transaction) => {
     if (action === 'reject') {
       await alt.update({ substitute_status: 'rejected' }, { transaction });
@@ -248,7 +261,7 @@ export const respondToAlteration = asyncHandler(async (req, res, next) => {
     message: action === 'accept'
       ? `${by} accepted your hour on ${when}. The timetable is updated.`
       : `${by} rejected your hour on ${when}. Ask another colleague.`,
-    action_url: '/faculty/attendance',
+    action_url: '/faculty/hour-alteration',
   });
   // The HOD is only told, for information
   if (action === 'accept') {

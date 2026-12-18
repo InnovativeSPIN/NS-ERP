@@ -4,7 +4,7 @@ import asyncHandler from '../middleware/async.js';
 import ErrorResponse from '../utils/errorResponse.js';
 import { models, sequelize } from '../models/index.js';
 import { Op } from 'sequelize';
-import { PushSubscription, DeviceToken, endpointHash, isPushEndpoint, publicKey } from '../utils/webPush.js';
+import { PushSubscription, DeviceToken, endpointHash, isPushEndpoint, publicKey, sameStaff } from '../utils/webPush.js';
 import { sessionOfRequest } from '../utils/sessions.js';
 const { StudentNotification } = models;
 
@@ -185,13 +185,13 @@ export const notifyFacultyApprovalPending = async (data) => {
 
         const { LeaveNotification } = models;
         await LeaveNotification.create({
-            leave_request_id: entityId,
-            recipient_type: 'faculty',
-            recipient_id: facultyId,
-            notification_type: 'submitted',
+            leaveId: entityId,
+            recipientType: 'faculty',
+            recipientId: facultyId,
+            type: 'submitted',
             title,
             message,
-            is_read: false
+            isRead: false
         });
     } catch (error) {
         console.error('Error creating faculty notification:', error);
@@ -208,13 +208,13 @@ export const notifyDeptAdminApprovalPending = async (data) => {
 
         const { LeaveNotification } = models;
         await LeaveNotification.create({
-            leave_request_id: entityId,
-            recipient_type: 'department-admin',
-            recipient_id: facultyId,
-            notification_type: 'submitted',
+            leaveId: entityId,
+            recipientType: 'department-admin',
+            recipientId: facultyId,
+            type: 'submitted',
             title,
             message,
-            is_read: false
+            isRead: false
         });
     } catch (error) {
         console.error('Error creating department admin notification:', error);
@@ -237,7 +237,7 @@ const visibleTo = (req) => {
     const { normalizedRole, userId, deptId } = pushIdentity(req);
     const orConditions = [
         { recipient_type: 'all' },
-        { recipient_type: normalizedRole, recipient_id: userId },
+        { recipient_type: sameStaff(normalizedRole), recipient_id: userId },
         { recipient_type: normalizedRole, recipient_id: null, ...(deptId ? { department_id: deptId } : {}) },
     ];
 

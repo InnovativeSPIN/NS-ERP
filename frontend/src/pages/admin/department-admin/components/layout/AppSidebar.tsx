@@ -56,16 +56,17 @@ const menuItems = [
   { title: "Transfer Certificates", url: "/admin/department-admin/transfer-certificates", icon: GraduationCap },
   { title: "Timetable", url: "/admin/department-admin/timetable", icon: Calendar },
   { title: "Timetable Master", url: "/admin/department-admin/timetable-master", icon: CalendarDays },
-  { title: "Attendance", url: "/admin/department-admin/attendance", icon: ClipboardCheck },
+  ...([['mark', 'Mark Attendance'], ['first-hour', 'Hour Permissions'], ['monitor', 'Daily Monitor'], ['report', 'Attendance Report'],
+    ['lab-batches', 'Lab Batches'], ['exams', 'Internal Exams'], ['workload', 'Workload'], ['history', 'Attendance History']]
+    .map(([tab, title]) => ({ title, url: `/admin/department-admin/attendance?tab=${tab}`, icon: ClipboardCheck, group: 'Attendance' }))),
+  { title: "Hour Alteration", url: "/admin/department-admin/hour-alteration", icon: Clock },
   { title: "Academics", url: "/admin/department-admin/academics", icon: BookOpen },
   { title: "Past Records Access", url: "/admin/department-admin/past-access", icon: Lock },
   { title: "Course Plan Approvals", url: "/admin/department-admin/course-plan-approvals", icon: CheckSquare },
   { title: "Casual Leave Form", url: "/admin/department-admin/leave-forms/cl", icon: FileText },
   { title: "On-Duty Form", url: "/admin/department-admin/leave-forms/od", icon: Contact },
   { title: "Permission Form", url: "/admin/department-admin/leave-forms/permission", icon: Clock },
-  { title: "Form Approvals", url: "/admin/department-admin/leave-forms/approvals", icon: CheckSquare },
   { title: "Leave Application", url: "/admin/department-admin/leave", icon: CalendarDays },
-  { title: "Leave & Alteration", url: "/admin/department-admin/leave-with-alteration", icon: Clock },
   { title: "Assessments", url: "/admin/department-admin/assessments", icon: FileText },
   { title: "Class In-charge", url: "/admin/department-admin/class-incharge", icon: Users },
   { title: "Mentorship", url: "/admin/department-admin/mentor", icon: GraduationCap },
@@ -166,7 +167,7 @@ export function AppSidebar({
       {/* Navigation */}
       <nav className="flex-1 py-4 overflow-y-auto">
         <GroupedNav
-          items={menuItems.map((item) => ({ label: item.title, path: item.url, icon: <item.icon /> }))}
+          items={menuItems.map((item: { title: string; url: string; icon: typeof ClipboardCheck; group?: string }) => ({ label: item.title, path: item.url, icon: <item.icon />, group: item.group }))}
           collapsed={effectiveCollapsed}
           // a whole path segment, so "timetable" does not also light up "timetable-master"
           isActive={(path) => location.pathname === path || location.pathname.startsWith(`${path}/`)}
