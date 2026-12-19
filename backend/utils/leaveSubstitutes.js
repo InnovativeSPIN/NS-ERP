@@ -5,7 +5,7 @@ import { models, sequelize } from '../models/index.js';
 import { StaffLeaveForm } from '../models/StaffLeaveForm.model.js';
 import { hourOf, hourName } from './hourLabels.js';
 import { weekdayOf } from './dates.js';
-import { workingDates, inWindow } from './staffLeaveRules.js';
+import { workingDates, inWindow, DEAD } from './staffLeaveRules.js';
 
 const select = (sql, replacements) => sequelize.query(sql, { replacements, type: sequelize.QueryTypes.SELECT });
 const iso = (v) => String(v instanceof Date ? v.toISOString() : v).slice(0, 10);
@@ -69,7 +69,7 @@ export async function staffFor(facultyId, periods) {
     raw: true,
   });
   const away = await StaffLeaveForm.findAll({
-    where: { faculty_id: ids, kind: ['cl', 'od'], status: { [Op.ne]: 'rejected' }, from_date: { [Op.lte]: dates.at(-1) }, to_date: { [Op.gte]: dates[0] } },
+    where: { faculty_id: ids, kind: ['cl', 'od'], status: { [Op.notIn]: DEAD }, from_date: { [Op.lte]: dates.at(-1) }, to_date: { [Op.gte]: dates[0] } },
     raw: true,
   });
   const has = new Set([

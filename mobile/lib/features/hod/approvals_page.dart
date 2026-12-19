@@ -9,6 +9,7 @@ import '../../core/widgets.dart';
 import '../faculty/approvals_page.dart';
 import '../faculty/data.dart' show hodStudentLeavesProvider;
 import 'data.dart';
+import '../staff/leave_forms.dart';
 
 String _d(dynamic v) {
   final t = DateTime.tryParse('$v');
@@ -58,12 +59,18 @@ class LeaveApprovals extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     const muted = TextStyle(color: AppColors.muted, fontSize: 13);
+    // the leave forms come first; requests an older app sent stay below until they are decided
+    final forms = ref.watch(leaveFormQueueProvider).value ?? const [];
     return AsyncBody(
             value: ref.watch(pendingLeavesProvider),
-            onRefresh: () => ref.reload(pendingLeavesProvider),
-            builder: (list) => list.isEmpty
+            onRefresh: () {
+              ref.invalidate(leaveFormQueueProvider);
+              return ref.refresh(pendingLeavesProvider.future);
+            },
+            builder: (list) => list.isEmpty && forms.isEmpty
                 ? const EmptyState(icon: Icons.task_alt, title: 'No leave waiting for you')
                 : ListView(padding: const EdgeInsets.all(16), children: [
+                    for (final f in forms) LeaveFormDecision(f),
                     for (final l in list)
                       SectionCard(
                         title: '${l['applicant']?['name']}',

@@ -9,11 +9,22 @@ export const StaffLeaveForm = sequelize.define('StaffLeaveForm', {
   from_date: { type: DataTypes.DATEONLY, allowNull: false },
   to_date: { type: DataTypes.DATEONLY, allowNull: false },
   details: { type: DataTypes.JSON, allowNull: false },
-  status: { type: DataTypes.STRING(16), allowNull: false, defaultValue: 'pending' }, // pending | hod_approved | approved | rejected
+  status: { type: DataTypes.STRING(16), allowNull: false, defaultValue: 'pending' }, // pending | hod_approved | approved | rejected | cancelled | cancel_requested | reversed
   hod_id: { type: DataTypes.INTEGER, allowNull: true },
   decided_by: { type: DataTypes.STRING(150), allowNull: true },
   remarks: { type: DataTypes.STRING(500), allowNull: true },
 }, { tableName: 'staff_leave_forms', underscored: true, indexes: [{ fields: ['faculty_id'] }, { fields: ['status'] }] });
+
+// A manual credit or deduction by the Super Admin. Rows are never changed or removed: they are the audit trail.
+export const StaffLeaveAdjustment = sequelize.define('StaffLeaveAdjustment', {
+  id: { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true },
+  faculty_id: { type: DataTypes.INTEGER, allowNull: false },
+  field: { type: DataTypes.STRING(12), allowNull: false }, // cl | overall_cl | lop | od | permission
+  days: { type: DataTypes.DECIMAL(5, 1), allowNull: false },
+  month: { type: DataTypes.STRING(7), allowNull: false }, // YYYY-MM
+  note: { type: DataTypes.STRING(500), allowNull: false },
+  by: { type: DataTypes.STRING(150), allowNull: false },
+}, { tableName: 'staff_leave_adjustments', underscored: true, indexes: [{ fields: ['faculty_id'] }] });
 
 // One e-signature per login: a student, a staff record, or an office user.
 export const Signature = sequelize.define('Signature', {

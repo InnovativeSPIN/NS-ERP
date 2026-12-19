@@ -139,6 +139,8 @@ export const getLeave = asyncHandler(async (req, res, next) => {
 export const createLeave = asyncHandler(async (req, res, next) => {
   req.body.applicantId = req.user.id;
   req.body.applicantType = ['faculty', 'department-admin'].includes(req.user.role) ? 'faculty' : 'student';
+  // staff leave goes through the Casual Leave, On-Duty and Permission forms: requests sent here are never seen by them
+  if (req.body.applicantType === 'faculty') return next(new ErrorResponse('Please update the app, then apply from the Casual Leave, On-Duty or Permission form', 400));
 
   // Set department ID if user has department (faculty or student with department)
   if (req.user.departmentId) {

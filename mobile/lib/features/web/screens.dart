@@ -6,6 +6,7 @@ import '../staff/course_plan.dart' show CollegeCoursePlansPage;
 import '../faculty/leave_page.dart' show ApprovedLeavesPage;
 import '../hod/approvals_page.dart';
 import '../staff/first_hour.dart';
+import '../staff/leave_forms.dart';
 import '../staff/attendance_tools.dart' hide Json;
 import 'package:flutter/material.dart';
 
@@ -563,6 +564,11 @@ Widget planner({bool edit = false}) => ResourcePage(Res(
 Entry _e(IconData icon, String label, Widget page) => (icon, label, () => page);
 
 /// Everything in the super admin's sidebar.
+/// The Super Admin alone: the other logins that share the home page do not get it.
+final leaveOfficeMenu = <(String, List<Entry>)>[
+  ('Leave', [_e(Icons.event_busy_outlined, 'Leave Management', const LeaveOfficePage())]),
+];
+
 final superMenu = <(String, List<Entry>)>[
   ('Overview', [
     _e(Icons.dashboard_outlined, 'Overview', userStats),

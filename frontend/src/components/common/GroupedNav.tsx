@@ -23,7 +23,7 @@ const HEADINGS: [string, LucideIcon, string[]][] = [
   ['Academics', BookOpen, ['Departments', 'Classes', 'Subjects', 'Subject Allocation', 'Academics', 'Time Table', 'Timetable', 'Timetable Master', 'Timetable Mgmt', 'Activity Planner', 'Holidays', 'Promotion', 'Assessments']],
   ['Course Plans', BookMarked, ['My Course Plan', 'My Course Plans', 'Course Plans', 'Course Plan Report', 'Faculty Course Plans', 'Course Plan Approvals']],
   ['Attendance', CalendarCheck, ['Daily Attendance', 'Department Attendance', 'Attendance', 'Hour Alteration']],
-  ['Leave Management', CalendarDays, ['Casual Leave Form', 'On-Duty Form', 'Permission Form', 'Form Approvals', 'Leave', 'Leave Application', 'Leave & Alteration', 'Leave Requests', 'Approve Alterations']],
+  ['Leave Management', CalendarDays, ['Casual Leave Form', 'On-Duty Form', 'Permission Form', 'Form Approvals', 'Leave', 'Leave Application', 'Leave Management', 'Leave & Alteration', 'Leave Requests', 'Approve Alterations']],
   ['Results', Award, ['IA1 / IA2 Results', 'Semester Results', 'Academic Performance', 'Performance', 'Results', 'Submissions']],
   ['Reports & Records', FolderOpen, ['Department Overview', 'Reports', 'Past Records', 'Past Records Access', 'Transfer Certificates', 'Audit & Reports', 'Fees Pending']],
   ['Messages', Megaphone, ['Circulars', 'Student Queries', 'My Queries', 'Notifications']],

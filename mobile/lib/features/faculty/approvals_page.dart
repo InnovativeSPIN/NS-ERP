@@ -91,7 +91,8 @@ class _Request extends StatelessWidget {
                 onPressed: () => _act(context, false),
                 child: const Text('Reject', style: TextStyle(color: AppColors.danger))),
             const SizedBox(width: 8),
-            FilledButton(onPressed: () => _act(context, true), child: Text(approve)),
+            // the theme's buttons are as wide as they can be, which a Row cannot lay out
+            FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(96, 40)), onPressed: () => _act(context, true), child: Text(approve)),
           ]),
         ]),
       );
@@ -222,12 +223,16 @@ class SubstitutionsPage extends StatelessWidget {
           _Queue(leaveFormRequestsProvider, (ref, r) {
             const kinds = {'cl': 'Casual Leave', 'od': 'On-Duty', 'permission': 'One Hour Permission'};
             if (r['work'] != null) {
-              return SectionCard(
-                title: '${r['work']}',
-                child: Text(['Department work from ${r['name']}', '${kinds[r['kind']]}  •  ${_day(r['from'])} to ${_day(r['to'])}', '${r['description'] ?? ''}']
-                    .where((l) => l.isNotEmpty)
-                    .join('\n')),
-              );
+              final lines = ['Department work from ${r['name']}', '${kinds[r['kind']]}  •  ${_day(r['from'])} to ${_day(r['to'])}', '${r['description'] ?? ''}'];
+              if (r['canAnswer'] != true) {
+                return SectionCard(title: '${r['work']}', child: Text([...lines, if (r['answer'] == 'accepted') 'Accepted'].where((l) => l.isNotEmpty).join('\n')));
+              }
+              Future<void> answer(bool accept) async {
+                await Api.instance.put('/staff-leave/forms/${r['formId']}/work/${r['index']}', data: {'accept': accept});
+                ref.invalidate(leaveFormRequestsProvider);
+              }
+
+              return _Request(title: '${r['work']}', lines: lines, approve: 'Accept', onApprove: (_) => answer(true), onReject: (_) => answer(false));
             }
             Future<void> decide(String action) async {
               await Api.instance.patch('/hour-alterations/${r['id']}/substitute-response', data: {'action': action});

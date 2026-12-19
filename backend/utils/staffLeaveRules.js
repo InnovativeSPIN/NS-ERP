@@ -35,7 +35,10 @@ export function inWindow(hour, { half, slot }) {
  * `entries`: approved { kind: 'cl'|'lop'|'od'|'permission', from, to, half? } of one person. `today`: YYYY-MM-DD.
  * A staff member earns one CL a month (12 a year); a half day uses 0.5.
  */
-export function summarise(entries, today) {
+export function summarise(entries, today, adjustments = []) {
+  // the Super Admin's manual credits (+) and deductions (-), each against one month
+  const changed = (field, prefix = '') => adjustments.filter((a) => a.field === field && a.month.startsWith(prefix)).reduce((n, a) => n + Number(a.days), 0);
+  const allowance = (m) => 1 + changed('cl', m);
   const month = today.slice(0, 7);
   const year = today.slice(0, 4);
   const cl = new Map(); // month -> CL days taken
@@ -55,23 +58,35 @@ export function summarise(entries, today) {
   const taken = (m) => cl.get(m) || 0;
   const chosen = (prefix) => lop.filter(([d]) => d.startsWith(prefix)).reduce((n, [, days]) => n + days, 0);
   let overallCl = 0;
-  for (let m = START_MONTH; m < month; m = nextMonth(m)) overallCl += Math.max(0, 1 - taken(m));
+  for (let m = START_MONTH; m < month; m = nextMonth(m)) overallCl += Math.max(0, allowance(m) - taken(m));
   let lopYear = chosen(year);
   let clYear = 0;
   for (const [m, days] of cl) {
     if (!m.startsWith(year)) continue;
-    clYear += Math.min(1, days);
-    lopYear += Math.max(0, days - 1);
+    clYear += Math.max(0, Math.min(allowance(m), days));
+    lopYear += Math.max(0, days - Math.max(0, allowance(m)));
   }
   return {
     month,
-    clThisMonth: Math.max(0, 1 - taken(month)),
-    overallCl,
-    lopThisMonth: Math.max(0, taken(month) - 1) + chosen(month),
-    lopYear,
+    clThisMonth: Math.max(0, allowance(month) - taken(month)),
+    overallCl: Math.max(0, overallCl + changed('overall_cl')),
+    lopThisMonth: Math.max(0, taken(month) - Math.max(0, allowance(month))) + chosen(month) + changed('lop', month),
+    lopYear: lopYear + changed('lop', year),
     clYear,
-    odThisMonth: [...od].filter((d) => d.startsWith(month)).length,
-    odYear: [...od].filter((d) => d.startsWith(year)).length,
-    permissionThisMonth: permission.has(month) ? 0 : 1,
+    odThisMonth: [...od].filter((d) => d.startsWith(month)).length + changed('od', month),
+    odYear: [...od].filter((d) => d.startsWith(year)).length + changed('od', year),
+    permissionThisMonth: Math.max(0, (permission.has(month) ? 0 : 1) + changed('permission', month)),
   };
+}
+
+/** Forms that no longer count for anything. */
+export const DEAD = ['rejected', 'cancelled', 'reversed'];
+/** Approved leave stays in force until the Super Admin agrees to reverse it. */
+export const IN_FORCE = ['approved', 'cancel_requested'];
+
+/** Casual leave still free in one month (YYYY-MM), for that month's `entries` of every live request. */
+export function clLeft(entries, month, adjustments = []) {
+  const taken = entries.filter((e) => e.kind === 'cl').reduce((n, e) => n + workingDates(e.from, e.to).filter((d) => d.startsWith(month)).length * (e.half ? 0.5 : 1), 0);
+  const credit = adjustments.filter((a) => a.field === 'cl' && a.month === month).reduce((n, a) => n + Number(a.days), 0);
+  return Math.max(0, 1 + credit - taken);
 }

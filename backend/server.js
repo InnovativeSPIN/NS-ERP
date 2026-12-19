@@ -92,7 +92,7 @@ import { PushSubscription, DeviceToken } from './utils/webPush.js';
 import { PasswordResetCode } from './utils/passwordReset.js';
 import { FirstHourPermission, Holiday, PendingHour } from './utils/attendanceHours.js';
 import { CoursePlanVerification } from './models/CoursePlanVerification.model.js';
-import { StaffLeaveForm, Signature } from './models/StaffLeaveForm.model.js';
+import { StaffLeaveForm, Signature, StaffLeaveAdjustment } from './models/StaffLeaveForm.model.js';
 import staffLeaveRoutes from './routes/staffLeave.routes.js';
 import { StudentTransferHistory } from './models/StudentTransferHistory.model.js';
 import transferCertificateRoutes from './routes/transfer-certificate.routes.js';
@@ -132,6 +132,7 @@ connectDB().then(async () => {
   await PendingHour.sync();
   await CoursePlanVerification.sync();
   await StaffLeaveForm.sync();
+  await StaffLeaveAdjustment.sync();
   await Signature.sync();
   await StudentTransferHistory.sync();
   await InternalExamCycle.sync();

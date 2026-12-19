@@ -12,7 +12,7 @@ import '../features/faculty/marks_page.dart';
 import '../features/faculty/attendance_page.dart';
 import '../features/faculty/dashboard_page.dart';
 import '../features/faculty/faculty_shell.dart';
-import '../features/faculty/leave_page.dart';
+import '../features/staff/leave_forms.dart';
 import '../features/faculty/mark_attendance_page.dart';
 import '../features/faculty/mentees_page.dart';
 import '../features/faculty/more_page.dart';
@@ -249,7 +249,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/faculty/marks', builder: (_, __) => const FacultyMarksPage()),
       GoRoute(path: '/faculty/profile', builder: (_, __) => const FacultyProfilePage()),
       GoRoute(path: '/faculty/notifications', builder: (_, __) => const NotificationHistoryPage()),
-      GoRoute(path: '/faculty/leave', builder: (_, __) => const FacultyLeavePage()),
+      GoRoute(path: '/faculty/leave', builder: (_, __) => const LeaveFormsPage()),
       GoRoute(path: '/faculty/change-password', builder: (_, __) => const ChangePasswordPage()),
       GoRoute(path: '/student/announcements', builder: (_, __) => const AnnouncementsPage()),
       GoRoute(path: '/student/family', builder: (_, __) => const FamilyPage()),
