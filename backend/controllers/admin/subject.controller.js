@@ -25,6 +25,13 @@ async function placeSubject(departmentId, branch) {
   return { department_id: departmentId, branch_department_id: departmentId === sh && Number(branch) ? Number(branch) : null, programme: 'UG' };
 }
 
+const codeHolder = (code, where, isLab, exceptId = 0) => models.Subject.findOne({
+  where: {
+    subject_code: code, department_id: where.department_id ?? null, branch_department_id: where.branch_department_id ?? null,
+    is_laboratory: Boolean(isLab && isLab !== 'false'), status: { [Op.ne]: 'archived' }, id: { [Op.ne]: exceptId },
+  },
+});
+
 // @desc      Get all subjects with filters
 // @route     GET /api/v1/admin/subjects
 // @access    Private/SuperAdmin
@@ -258,6 +265,9 @@ export const createSubject = asyncHandler(async (req, res, next) => {
       return next(new ErrorResponse('Semester type must be either "odd" or "even"', 400));
     }
 
+    const holder = await codeHolder(code, placed, is_laboratory);
+    if (holder) return next(new ErrorResponse(`Code ${code} is already used by "${holder.subject_name}" in this department`, 400));
+
     const subject = await Subject.create({
       short_name: String(req.body.short_name || '').trim() || null,
       syllabus_type: syllabusType(req.body.syllabus_type),
@@ -365,6 +375,11 @@ export const updateSubject = asyncHandler(async (req, res, next) => {
   let placed = department_id ? await placeSubject(parseInt(department_id), req.body.branch_department_id) : null;
   // an edit that sends an M.E. subject's stored (parent) department and no branch leaves it where it is
   if (placed && !('branch_department_id' in req.body) && subject.programme === 'PG' && placed.department_id === subject.department_id) placed = null;
+
+  if (code && code !== subject.subject_code) {
+    const holder = await codeHolder(code, subject, subject.is_laboratory, subject.id);
+    if (holder) return next(new ErrorResponse(`Code ${code} is already used by "${holder.subject_name}" in this department`, 400));
+  }
 
   // If code or name is being changed, check for duplicates (same department + code + name)
   if ((code && code !== subject.subject_code) || (name && name !== subject.subject_name)) {
@@ -603,6 +618,9 @@ export const bulkUploadSubjects = asyncHandler(async (req, res, next) => {
         if (sem_type && !['odd', 'even'].includes(String(sem_type).toLowerCase())) {
           throw new Error('Semester type must be either "odd" or "even"');
         }
+
+        const holder = await codeHolder(code, { department_id: parseInt(department_id) }, is_laboratory);
+        if (holder) throw new Error(`Code ${code} is already used by "${holder.subject_name}" in this department`);
 
         // Create subject
         const semesterNum = semester ? parseInt(semester) : null;

@@ -4,6 +4,7 @@ import asyncHandler from '../../middleware/async.js';
 import { models, sequelize } from '../../models/index.js';
 import { Op } from 'sequelize';
 import { oldSubjectSql } from '../../utils/pastRecords.js';
+import { facultyBusy } from './admin-entry.controller.js';
 
 const {
   TimetableMaster,
@@ -183,6 +184,9 @@ export const createSlot = asyncHandler(async (req, res, next) => {
     return next(new ErrorResponse('A slot already exists for this day, period, and lab group', 409));
   }
 
+  const clash = await clashFor(master, { faculty_id, day, period_slot_id });
+  if (clash) return next(clash);
+
   try {
     console.log('[SLOT CREATE] Payload:', { masterId, day, period_slot_id, subject_id, faculty_id, session_type, start_time, end_time });
 
@@ -296,6 +300,12 @@ export const updateSlot = asyncHandler(async (req, res, next) => {
   const updateFields = {};
   const allowed = ['subject_id', 'faculty_id', 'session_type', 'is_lab_session', 'lab_pair_slot_id', 'lab_group', 'room', 'notes', 'start_time', 'end_time'];
 
+  // an hour that keeps its teacher stays editable, even if it was double booked before this rule
+  if (req.body.faculty_id && Number(req.body.faculty_id) !== Number(slot.faculty_id)) {
+    const clash = await clashFor(master, { faculty_id: req.body.faculty_id, day: slot.day, period_slot_id: slot.period_slot_id });
+    if (clash) return next(clash);
+  }
+
   try {
     allowed.forEach((field) => {
       if (req.body[field] !== undefined) {
@@ -328,6 +338,12 @@ export const updateSlot = asyncHandler(async (req, res, next) => {
     throw error;
   }
 });
+
+// A teacher cannot be in two classes in the same hour
+const clashFor = async (master, { faculty_id, day, period_slot_id }) => {
+  const other = faculty_id && await facultyBusy(faculty_id, day, period_slot_id, master.class_id);
+  return other ? new ErrorResponse(`This teacher already has ${other} on ${day} in that hour. Choose another teacher or hour.`, 409) : null;
+};
 
 /**
  * @desc    Delete a timetable slot
@@ -395,6 +411,14 @@ export const bulkCreateSlots = asyncHandler(async (req, res, next) => {
 
       return normalized;
     });
+
+    // only hours that are new to this timetable are checked, so saving an existing one again still works
+    const key = (s) => `${s.faculty_id}|${s.day}|${s.period_slot_id}`;
+    const had = new Set((await TimetableMasterSlots.findAll({ where: { master_id: masterId }, raw: true })).map(key));
+    for (const slot of normalizedSlots.filter((s) => !had.has(key(s)))) {
+      const clash = await clashFor(master, slot);
+      if (clash) return next(clash);
+    }
 
     // all or nothing: a bad row must not leave the class with its old timetable already deleted
     const createdSlots = await sequelize.transaction(async (transaction) => {

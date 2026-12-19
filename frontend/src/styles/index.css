@@ -278,3 +278,6 @@
   z-index: 2;
   background-color: #f9fafb;
 }
+
+/* one back button per page: a page with its own arrow hides the general one */
+main:has(.lucide-arrow-left:not([data-section-back] *)) > [data-section-back] { display: none; }

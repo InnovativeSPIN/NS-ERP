@@ -203,13 +203,14 @@ export const applyToTimetable = async (alt, createdBy, transaction) => {
     status: 'active',
   };
   const where = { master_id: alt.master_id, overlay_date: alt.alteration_date, period_slot_id: alt.period_slot_id };
-  const [overlay, created] = await TimetableOverlay.findOrCreate({
-    where,
-    defaults: { ...where, ...change, class_id: alt.class_id, department_id: alt.department_id, created_by: createdBy },
+  // overlay_date is a DATETIME: compare by day, or the hour's existing change is missed and the insert collides
+  const { fn, col, where: onDay } = TimetableOverlay.sequelize;
+  const found = await TimetableOverlay.findOne({
+    where: { master_id: alt.master_id, period_slot_id: alt.period_slot_id, [Op.and]: onDay(fn('DATE', col('overlay_date')), String(alt.alteration_date)) },
     transaction,
   });
-  if (!created) await overlay.update(change, { transaction });
-  return overlay.id;
+  if (found) await found.update(change, { transaction });
+  return (found || await TimetableOverlay.create({ ...where, ...change, class_id: alt.class_id, department_id: alt.department_id, created_by: createdBy }, { transaction })).id;
 };
 
 // The other staff member accepts or rejects. Their agreement is all that is needed: no HOD approval.

@@ -16,6 +16,7 @@ class AppUser {
   final int? year;
   final int? semester;
   final bool mustChangePassword;
+  final bool placement;
 
   const AppUser({
     required this.id,
@@ -28,6 +29,7 @@ class AppUser {
     this.year,
     this.semester,
     this.mustChangePassword = false,
+    this.placement = false,
   });
 
   bool get isStudent => role == 'student';
@@ -58,6 +60,7 @@ class AppUser {
       year: int.tryParse('${j['year']}'),
       semester: int.tryParse('${j['semester']}'),
       mustChangePassword: j['mustChangePassword'] == true,
+      placement: j['is_placement_coordinator'] == true || j['is_placement_coordinator'] == 1,
     );
   }
 
@@ -72,6 +75,7 @@ class AppUser {
         'year': year,
         'semester': semester,
         'mustChangePassword': mustChangePassword,
+        'is_placement_coordinator': placement,
       };
 
   AppUser copyWith({String? avatar, bool clearAvatar = false, bool? mustChangePassword}) => AppUser(
@@ -85,6 +89,7 @@ class AppUser {
         year: year,
         semester: semester,
         mustChangePassword: mustChangePassword ?? this.mustChangePassword,
+        placement: placement,
       );
 }
 

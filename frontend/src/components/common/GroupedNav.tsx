@@ -51,10 +51,12 @@ export default function GroupedNav({ items, collapsed, isActive, onNavigate }: {
   const [choice, setChoice] = useState<{ at: string; open: string | null }>({ at: pathname, open: activeHeading });
   const open = choice.at === pathname ? choice.open : activeHeading;
 
-  // A page inside a heading of several sections gets a Back button at the top, to leave it and pick another.
+  // Only a page opened from inside another page gets a Back button: the menu cannot take the user back there.
+  // Menu pages, dashboards and the tabs of the profile and portfolio need none. A page that draws its own
+  // back arrow hides this one (index.css).
   const navigate = useNavigate();
-  const labels = HEADINGS.find(([name]) => name === activeHeading)?.[2];
-  const inSection = !!labels && items.filter((i) => labels.includes(i.group ?? i.label)).length > 1;
+  const inSection = pathname.split('/').filter(Boolean).length > 1 && !items.some((i) => i.path.split('?')[0] === pathname)
+    && !/\/dashboard$|\/(profile|portfolio)\//.test(pathname);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   useEffect(() => {
     const main = inSection ? document.querySelector('main') : null;

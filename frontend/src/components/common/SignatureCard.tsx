@@ -23,12 +23,13 @@ const toDataUrl = (file: File) => new Promise<string>((resolve, reject) => {
 /** The signed-in person's e-signature, on every profile page. */
 export function SignatureCard() {
   const [image, setImage] = useState<string | null>(null);
+  const [allowed, setAllowed] = useState(false);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    fetch(URL_).then((r) => r.json()).then((r) => setImage(r?.data?.image || null)).catch(() => {});
+    fetch(URL_).then((r) => r.json()).then((r) => { setImage(r?.data?.image || null); setAllowed(!!r?.data?.allowed); }).catch(() => {});
   }, []);
 
   const send = async (method: 'PUT' | 'DELETE', file?: File) => {
@@ -47,6 +48,8 @@ export function SignatureCard() {
       setBusy(false);
     }
   };
+
+  if (!allowed) return null;
 
   return (
     <section className="mt-6 rounded-2xl border bg-white p-5 shadow-sm text-gray-900">

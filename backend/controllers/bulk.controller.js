@@ -166,9 +166,13 @@ export const ENTITIES = {
       const taken = await Promise.all([User, Faculty, Student].map((m) => m.findOne({ where: { email: row.email } })));
       if (taken.some(Boolean)) throw new Error(`An account with email "${row.email}" already exists`);
       if (role === 'hod' && await Faculty.findOne({ where: { faculty_college_code: row.staffCode } })) throw new Error(`Staff code "${row.staffCode}" is already used`);
+      if (role === 'hod') {
+        const head = await Faculty.findOne({ where: { department_id: department.id, role_id: 7, status: 'active' } });
+        if (head) throw new Error(`${department.short_name} already has a head (${head.Name}). Change the HOD from the Admins screen`);
+      }
       return {
         key: ['email', row.email],
-        also: role === 'hod' ? [['staff code', row.staffCode]] : [],
+        also: role === 'hod' ? [['staff code', row.staffCode], ['head of', department.id]] : [],
         body: {
           name: row.name,
           email: row.email,

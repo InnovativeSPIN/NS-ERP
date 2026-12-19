@@ -149,7 +149,7 @@ async function build({ form, applicant, summary, signatures: s, byPrincipal }: S
         columnStyles: { 0: { cellWidth: 93 } },
       });
     }
-    const rows = [...alternates, ...Array(Math.max(0, 5 - alternates.length)).fill({})];
+    const rows = [...alternates, ...Array(Math.max(0, (d.departmentWork?.length ? 2 : 5) - alternates.length)).fill({})];
     autoTable(doc, {
       ...base, startY: lastY(doc),
       head: [[{ content: 'Alternate Arrangement for Classes', colSpan: 5, styles: { halign: 'center' } }], ['Date', 'Period', 'Class', 'Alternate Faculty Name', 'Signature of Alternate Faculty']],
@@ -162,7 +162,7 @@ async function build({ form, applicant, summary, signatures: s, byPrincipal }: S
     signatureRows(doc, lastY(doc), byPrincipal ? [principalRow] : [
       [['Signature of the Applicant', s.applicant], ['HOD', s.hod], ['Vice Principal', s.vice]],
       [['Principal', s.principal], ['Joint Secretary', null], ['Secretary', null]],
-    ], 23);
+    ], d.departmentWork?.length ? 18 : 23);
   }
   return doc;
 }

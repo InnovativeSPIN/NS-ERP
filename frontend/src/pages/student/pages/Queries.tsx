@@ -44,7 +44,7 @@ export default function Queries() {
           <h2 className="font-semibold">Ask a query</h2>
           <label className="block text-xs font-medium space-y-1">Send to
             <select className={field} required value={form.facultyId} onChange={(e) => setForm({ ...form, facultyId: e.target.value })}>
-              <option value="">Choose your HOD, class in-charge or a teacher</option>
+              <option value="">Choose your HOD, mentor, class in-charge or a teacher</option>
               {staff.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.role})</option>)}
             </select>
           </label>

@@ -30,13 +30,17 @@ const owner = (req) => {
 };
 
 // ---------- e-signature (every login, students included) ----------
+// admin accounts sign nothing; the Vice Principal's office account is the one account that does
+const signs = (req) => req.user.constructor !== models.User || role(req) === 'viceprincipal';
+
 export const getSignature = asyncHandler(async (req, res) => {
-  const row = await Signature.findOne({ where: owner(req) });
+  const row = signs(req) ? await Signature.findOne({ where: owner(req) }) : null;
   res.set('Cache-Control', 'no-store');
-  res.json({ success: true, data: { image: row?.image || null } });
+  res.json({ success: true, data: { image: row?.image || null, allowed: signs(req) } });
 });
 
 export const saveSignature = asyncHandler(async (req, res, next) => {
+  if (!signs(req)) return next(new ErrorResponse('Admin accounts do not have a signature', 403));
   const image = String(req.body?.image || '');
   if (!/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+=*$/.test(image)) return next(new ErrorResponse('Choose a PNG or JPG picture of your signature', 400));
   if (image.length > 700_000) return next(new ErrorResponse('That picture is too large. Choose a smaller one.', 400));
@@ -169,6 +173,29 @@ async function firstStage(facultyId) {
   return me?.role_id === 7 ? 'hod_approved' : 'pending';
 }
 
+const KIND = { cl: 'Leave', od: 'On duty', permission: 'Permission' };
+
+/** Alerts whoever the form now waits for, or the applicant once it is decided. */
+async function announce(form) {
+  const [who] = await select('SELECT Name name, role_id, department_id FROM faculty_profiles WHERE faculty_id = :id', { id: form.faculty_id });
+  const base = { category: 'leave', reference_id: form.id, department_id: who?.department_id ?? null };
+  const waiting = `${who?.name || 'A staff member'}'s ${KIND[form.kind].toLowerCase()} form is waiting for your approval.`;
+  const office = { ...base, department_id: null, recipient_id: null, title: 'Leave form to approve', message: waiting, action_url: '/admin/executive/leave-forms/approvals' };
+  if (form.status === 'pending') {
+    const [hod] = await select("SELECT faculty_id id FROM faculty_profiles WHERE role_id = 7 AND status = 'active' AND department_id = :d LIMIT 1", { d: who?.department_id });
+    if (hod) await tell({ ...base, recipient_type: 'department-admin', recipient_id: hod.id, title: 'Leave form to approve', message: waiting, action_url: '/admin/department-admin/leave' });
+  } else if (form.status === 'hod_approved') await tell({ ...office, recipient_type: 'vice-principal' });
+  else if (form.status === 'vp_approved') await tell({ ...office, recipient_type: 'executiveadmin' });
+  else if (['approved', 'rejected'].includes(form.status)) {
+    const hod = who?.role_id === 7;
+    await tell({
+      ...base, recipient_type: hod ? 'department-admin' : 'faculty', recipient_id: form.faculty_id,
+      title: `${KIND[form.kind]} ${form.status}`, message: `Your ${KIND[form.kind].toLowerCase()} form was ${form.status}.`,
+      action_url: hod ? '/admin/department-admin/leave' : '/faculty/leave-management',
+    });
+  }
+}
+
 /** Once every colleague has agreed, the form goes up. */
 export async function substituteAnswered(alt, accepted, byName) {
   const form = await StaffLeaveForm.findByPk(alt.form_id);
@@ -189,6 +216,7 @@ export async function substituteAnswered(alt, accepted, byName) {
     await form.update({ status }, { transaction });
     if (status === 'approved') await applyHours(await models.HourAlteration.findAll({ where: { form_id: form.id }, transaction }), form.faculty_id, transaction);
   });
+  await announce(form);
 }
 
 export const reassign = asyncHandler(async (req, res, next) => {
@@ -297,6 +325,7 @@ export const createForm = asyncHandler(async (req, res, next) => {
       action_url: '/faculty/leave-management?tab=approvals',
     });
   }
+  if (row.status !== 'substitutes') await announce(row);
   res.status(201).json({ success: true, data: row });
 });
 
@@ -407,5 +436,6 @@ export const decide = asyncHandler(async (req, res, next) => {
     if (!approve) for (const alt of hours) await alt.update({ hod_status: 'rejected' }, { transaction });
     else if (row.status === 'approved') await applyHours(hours, row.faculty_id, transaction);
   });
+  await announce(row);
   res.json({ success: true, data: row });
 });

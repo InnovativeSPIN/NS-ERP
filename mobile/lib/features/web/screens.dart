@@ -1065,7 +1065,7 @@ const placement = [
 ];
 
 /// The server keeps some of these to one of the two roles.
-List<(String, List<Entry>)> teachingExtras({required bool hod}) => [
+List<(String, List<Entry>)> teachingExtras({required bool hod, bool placementCoordinator = false}) => [
   ('Leave and alterations', [
     _e(Icons.list_alt, 'My Leave Records', myLeaves),
     _e(Icons.assignment_outlined, 'My Leave Applications', leaveApplications),
@@ -1092,7 +1092,7 @@ List<(String, List<Entry>)> teachingExtras({required bool hod}) => [
     _e(Icons.rule, 'Attendance Corrections', correctionRequests),
     _e(Icons.calendar_view_week_outlined, 'Class Timetables', const TimetableMastersPage()),
   ]),
-  if (!hod) ('Placement coordinator', [
+  if (placementCoordinator) ('Placement coordinator', [
     _e(Icons.business_center_outlined, 'Placement Drives', placement[0]),
     _e(Icons.pie_chart_outline, 'Placement Overview', placement[1]),
     _e(Icons.query_stats, 'Placement Statistics', placement[2]),

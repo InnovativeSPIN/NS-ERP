@@ -37,9 +37,9 @@ const findClass = async (id) => {
 };
 
 // A faculty member cannot take two classes in the same period of an active or draft timetable
-export const facultyBusy = async (facultyId, day, period) => {
+export const facultyBusy = async (facultyId, day, period, exceptClass = 0) => {
   const [row] = await run(`SELECT c.name FROM timetable_master_slots s JOIN timetable_master tm ON tm.id = s.master_id JOIN classes c ON c.id = tm.class_id
-    WHERE s.faculty_id = :f AND s.day = :d AND s.period_slot_id = :p AND tm.status <> 'inactive' AND c.status = 'active' LIMIT 1`, { f: facultyId, d: day, p: period });
+    WHERE s.faculty_id = :f AND s.day = :d AND s.period_slot_id = :p AND tm.status <> 'inactive' AND c.status = 'active' AND c.id <> :x LIMIT 1`, { f: facultyId, d: day, p: period, x: exceptClass });
   return row?.name || null;
 };
 

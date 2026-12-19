@@ -182,6 +182,10 @@ export const createFaculty = asyncHandler(async (req, res, next) => {
     facultyData.department_id = parseInt(facultyData.department_id, 10) || null;
   }
 
+  if (facultyData.faculty_college_code && await Faculty.findOne({ where: { faculty_college_code: facultyData.faculty_college_code } })) {
+    return next(new ErrorResponse(`Staff code "${facultyData.faculty_college_code}" is already used`, 400));
+  }
+
   try {
     const faculty = await Faculty.create(facultyData);
     await faculty.reload({
@@ -561,6 +565,11 @@ export const uploadFaculty = asyncHandler(async (req, res, next) => {
       if (!payload.role_id) {
         payload.role_id = 5;
       }
+
+      if (await Faculty.findOne({ where: { faculty_college_code: payload.faculty_college_code } })) {
+        throw new Error(`Staff code "${payload.faculty_college_code}" is already used`);
+      }
+      if (await Faculty.findOne({ where: { email: payload.email } })) throw new Error(`Email "${payload.email}" is already used`);
 
       const faculty = await Faculty.create(payload);
       created.push(faculty);

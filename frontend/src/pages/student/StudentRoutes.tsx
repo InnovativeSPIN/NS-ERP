@@ -64,7 +64,7 @@ const StudentRoutes = () => {
 
           {/* Profile */}
           <Route path="profile" element={<Navigate to="personal" replace />} />
-          <Route path="profile/basic" element={<Navigate to="personal" replace />} />
+          <Route path="profile/basic" element={<Navigate to="/student/profile/personal" replace />} />
           <Route path="profile/personal" element={<PersonalInfo />} />
           <Route path="profile/parent" element={<ParentInfo />} />
           <Route path="profile/reference" element={<ReferenceInfo />} />
@@ -72,7 +72,7 @@ const StudentRoutes = () => {
           <Route path="profile/change-password" element={<ChangePassword />} />
 
           {/* Academics */}
-          <Route path="academics" element={<Navigate to="academics-main" replace />} />
+          <Route path="academics" element={<Navigate to="/student/academics-main" replace />} />
           <Route path="academics-main" element={<Academics />} />
           <Route path="academics/attendance" element={<Attendance />} />
           <Route path="academics/marks" element={<Marks />} />

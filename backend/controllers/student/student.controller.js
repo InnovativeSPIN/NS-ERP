@@ -1,4 +1,5 @@
 import ErrorResponse from '../../utils/errorResponse.js';
+import { parseCsv } from '../../utils/csv.js';
 import asyncHandler from '../../middleware/async.js';
 import { models } from '../../models/index.js';
 import path from 'path';
@@ -17,7 +18,8 @@ async function cleanUnique(body, selfId = 0) {
   for (const k of ['email', 'emisNo', 'admissionNo']) {
     if (typeof body[k] === 'string') body[k] = body[k].trim() || null;
   }
-  for (const [k, label] of [['studentId', 'register number'], ['email', 'email'], ['emisNo', 'EMIS number']]) {
+  // roll number is checked for new students only, so two who already share one can still be edited
+  for (const [k, label] of [['studentId', 'register number'], ['email', 'email'], ['emisNo', 'EMIS number'], ...(selfId ? [] : [['rollNumber', 'roll number']])]) {
     if (!body[k]) continue;
     const other = await AllStudents().findOne({ where: { [k]: body[k], id: { [Op.ne]: selfId } } });
     if (!other) continue;
@@ -1068,7 +1070,8 @@ export const downloadBulkTemplate = asyncHandler(async (req, res, next) => {
 
   // Create CSV content
   let csvContent = headers.join(',') + '\n';
-  csvContent += exampleRow.join(',') + '\n';
+  // a comment line, so an untouched template never saves a made-up student
+  csvContent += '# Example row: ' + exampleRow.join(' , ') + '\n';
 
   // Add reference section as comments
   csvContent += '\n# Field Descriptions:\n';
@@ -1102,16 +1105,19 @@ export const bulkUploadStudents = asyncHandler(async (req, res, next) => {
   }
 
   try {
-    // Parse CSV content
-    const fileContent = req.file.buffer.toString('utf8');
-    const lines = fileContent.split('\n').filter(line => line.trim() && !line.startsWith('#'));
+    // Parse CSV content (quoted cells may hold commas, as Excel writes them)
+    const table = parseCsv(req.file.buffer.toString('utf8'))
+      .map((cells, index) => ({ cells: cells.map((c) => c.trim()), line: index + 1 }))
+      .filter(({ cells }) => cells.some(Boolean) && !cells[0].startsWith('#'));
 
-    if (lines.length < 2) {
+    if (table.length < 2) {
       return next(new ErrorResponse('CSV must contain headers and at least one data row', 400));
     }
+    // more than this takes longer than a web request is allowed to
+    if (table.length > 501) return next(new ErrorResponse('Upload at most 500 students at a time', 400));
 
     // Extract headers
-    const headers = lines[0].split(',').map(h => h.trim());
+    const headers = table[0].cells;
     const requiredFields = ['studentId', 'rollNumber', 'firstName', 'lastName', 'phone', 'gender', 'departmentId', 'batch', 'semester', 'year'];
 
     // Validate headers
@@ -1120,34 +1126,59 @@ export const bulkUploadStudents = asyncHandler(async (req, res, next) => {
       return next(new ErrorResponse(`Missing required headers: ${missingHeaders.join(', ')}`, 400));
     }
 
-    // Parse data rows
+    // Parse data rows; if any row is wrong, nothing is saved
     const students = [];
     const errors = [];
+    const rows = table.slice(1).map(({ cells, line }) => ({ line, row: Object.fromEntries(headers.map((h, i) => [h, cells[i] || null])) }));
 
-    for (let i = 1; i < lines.length; i++) {
-      const values = lines[i].split(',').map(v => v.trim());
-      const row = {};
+    // ids that must belong to one person only: already saved, or repeated in this file
+    const lower = (v) => String(v).toLowerCase();
+    const unique = ['studentId', 'rollNumber', 'email', 'emisNo'];
+    const taken = {};
+    for (const key of unique) {
+      const values = rows.map((r) => r.row[key]).filter(Boolean);
+      const found = values.length ? await Student.findAll({ where: { [key]: values }, attributes: [key], raw: true }) : [];
+      taken[key] = new Set(found.map((f) => lower(f[key])));
+    }
+    const emails = rows.map((r) => r.row.email).filter(Boolean);
+    if (emails.length) {
+      for (const Model of [models.Faculty, models.User]) {
+        (await Model.findAll({ where: { email: emails }, attributes: ['email'], raw: true })).forEach((f) => taken.email.add(lower(f.email)));
+      }
+    }
+    const departmentIds = new Set((await Department.findAll({ attributes: ['id'], raw: true })).map((d) => d.id));
+    const seen = new Map();
 
-      headers.forEach((header, idx) => {
-        row[header] = values[idx] || null;
-      });
+    for (const { line, row } of rows) {
+      const before = errors.length;
+      row.gender = row.gender?.toLowerCase();
+      row.status = row.status?.toLowerCase();
 
       // Basic validation
-      if (!row.studentId) errors.push(`Row ${i}: studentId is required`);
-      if (!row.firstName) errors.push(`Row ${i}: firstName is required`);
-      if (!row.lastName) errors.push(`Row ${i}: lastName is required`);
+      if (!row.studentId) errors.push(`Row ${line}: studentId is required`);
+      if (!row.rollNumber) errors.push(`Row ${line}: rollNumber is required`);
+      if (!row.firstName) errors.push(`Row ${line}: firstName is required`);
+      if (!row.lastName) errors.push(`Row ${line}: lastName is required`);
       row.email = row.email || null; // optional: the student adds it in their profile
-      if (!row.phone || !/^\d{10}$/.test(row.phone)) errors.push(`Row ${i}: phone must be 10 digits`);
-      if (!['male', 'female', 'other'].includes(row.gender)) errors.push(`Row ${i}: gender must be male, female, or other`);
-      if (!row.departmentId) errors.push(`Row ${i}: departmentId is required`);
-      if (!row.batch) errors.push(`Row ${i}: batch is required`);
-      if (!row.semester || isNaN(row.semester)) errors.push(`Row ${i}: semester must be a number`);
-      if (!row.year || isNaN(row.year)) errors.push(`Row ${i}: year must be a number`);
+      if (!row.phone || !/^\d{10}$/.test(row.phone)) errors.push(`Row ${line}: phone must be 10 digits`);
+      if (!['male', 'female', 'other'].includes(row.gender)) errors.push(`Row ${line}: gender must be male, female, or other`);
+      if (!departmentIds.has(Number(row.departmentId))) errors.push(`Row ${line}: departmentId ${row.departmentId || ''} is not a department. Use an id listed in the template`);
+      if (!row.batch) errors.push(`Row ${line}: batch is required`);
+      if (!row.semester || isNaN(row.semester)) errors.push(`Row ${line}: semester must be a number`);
+      if (!row.year || isNaN(row.year)) errors.push(`Row ${line}: year must be a number`);
 
       const problem = row.password ? passwordProblem(row.password) : null;
-      if (problem) errors.push(`Row ${i}: ${problem.replace('The new password', 'password')}`);
+      if (problem) errors.push(`Row ${line}: ${problem.replace('The new password', 'password')}`);
 
-      if (errors.length === 0) {
+      for (const key of unique) {
+        if (!row[key]) continue;
+        const id = `${key}|${lower(row[key])}`;
+        if (taken[key].has(lower(row[key]))) errors.push(`Row ${line}: ${key} ${row[key]} is already used`);
+        else if (seen.has(id)) errors.push(`Row ${line}: ${key} ${row[key]} is also on row ${seen.get(id)}`);
+        else seen.set(id, line);
+      }
+
+      if (errors.length === before) {
         // Set defaults
         row.role_id = 3; // student role
         row.generated = !row.password;

@@ -36,6 +36,7 @@ export const teachingView = asyncHandler(async (req, res, next) => {
     user: {
       id: staff.faculty_id, name: staff.Name, email: staff.email, role: 'faculty',
       designation: staff.designation || null, department: staff.department,
+      is_placement_coordinator: Boolean(staff.is_placement_coordinator),
       avatar: staff.profile_image_url || null,
     },
   });

@@ -7,6 +7,7 @@ import { protect, authorize } from '../middleware/auth.js';
 import asyncHandler from '../middleware/async.js';
 import ErrorResponse from '../utils/errorResponse.js';
 import { todayLocal } from '../utils/dates.js';
+import { notify } from '../utils/webPush.js';
 import { models, sequelize } from '../models/index.js';
 import { seesPast, currentSql, resultsSql, limit, paperSql, dutySql } from '../utils/pastRecords.js';
 import { medicalStudents, minimumFor } from '../utils/attendanceRules.js';
@@ -157,16 +158,18 @@ router.put('/queries/:id/reply', authorize('faculty', 'department-admin'), async
   res.json({ success: true, data: queryView(query) });
 }));
 
-// A student asks their HOD, class in-charge, assistant in-charge or one of their subject teachers
+// A student asks their HOD, mentor, class in-charge, assistant in-charge or one of their subject teachers
 const staffFor = async (student) => {
   const rows = await run(`
     SELECT f.faculty_id id, f.Name name, x.role FROM (
       SELECT faculty_id id, 'HOD' role, 1 ord FROM faculty_profiles WHERE role_id = 7 AND department_id = :d
+      UNION ALL SELECT faculty_id, 'Mentor', 2 FROM mentor_allocations WHERE student_id = :s AND status = 'active'
       UNION ALL SELECT faculty_id, 'Class in-charge', 2 FROM class_incharges WHERE class_id = :c AND status = 'active'
       UNION ALL SELECT class_coordinator_id, 'Class in-charge', 2 FROM timetable_master WHERE class_id = :c AND status = 'active'
       UNION ALL SELECT asst_coordinator_id, 'Assistant in-charge', 3 FROM timetable_master WHERE class_id = :c AND status = 'active'
       UNION ALL SELECT faculty_id, 'Subject teacher', 4 FROM faculty_subject_assignments WHERE class_id = :c AND status = 'active'
-    ) x JOIN faculty_profiles f ON f.faculty_id = x.id AND f.status <> 'retired' ORDER BY x.ord, f.Name`, { d: student.departmentId || 0, c: student.classId || 0 });
+      UNION ALL SELECT s.faculty_id, 'Subject teacher', 4 FROM timetable_master_slots s JOIN timetable_master m ON m.id = s.master_id WHERE m.class_id = :c AND m.status = 'active'
+    ) x JOIN faculty_profiles f ON f.faculty_id = x.id AND f.status <> 'retired' ORDER BY x.ord, f.Name`, { d: student.departmentId || 0, c: student.classId || 0, s: student.id });
   return rows.filter((r, i) => rows.findIndex((o) => o.id === r.id) === i);
 };
 
@@ -186,8 +189,13 @@ router.post('/my-queries', authorize('student'), asyncHandler(async (req, res) =
   if (!subject || subject.length > 200) throw new ErrorResponse('A subject of 1 to 200 characters is required', 400);
   if (!message || message.length > 2000) throw new ErrorResponse('A message of 1 to 2000 characters is required', 400);
   const to = (await staffFor(req.user)).find((p) => p.id === Number(req.body.facultyId));
-  if (!to) throw new ErrorResponse('Choose your HOD, class in-charge or one of your teachers', 400);
+  if (!to) throw new ErrorResponse('Choose your HOD, mentor, class in-charge or one of your teachers', 400);
   const query = await models.StudentQuery.create({ studentId: req.user.id, facultyId: to.id, subject, message });
+  const hod = (await models.Faculty.findByPk(to.id, { attributes: ['role_id'] }))?.role_id === 7;
+  await notify({
+    recipient_type: hod ? 'department-admin' : 'faculty', recipient_id: to.id, category: 'general', reference_id: query.id,
+    title: 'New student query', message: subject, action_url: hod ? '/admin/department-admin/communication' : '/faculty/communication',
+  });
   res.status(201).json({ success: true, data: queryView(query) });
 }));
 

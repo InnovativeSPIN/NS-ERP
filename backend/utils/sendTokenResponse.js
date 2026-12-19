@@ -71,6 +71,7 @@ const sendTokenResponse = async (user, statusCode, res) => {
       name: user.Name || user.name,
       email: user.email,
       role: roleStr,
+      is_placement_coordinator: Boolean(user.is_placement_coordinator),
       designation: user.designation || null,
       department: user.department,
       avatar: normalizeUrl(user.profile_image_url) || null

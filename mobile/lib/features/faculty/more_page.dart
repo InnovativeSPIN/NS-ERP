@@ -125,7 +125,7 @@ class FacultyMorePage extends ConsumerWidget {
         if (user.isAcademic) MenuList(academicMenu),
         if (user.isFaculty || user.isHod) MenuList(myRecords),
         if (user.isHod) MenuList(hodExtras),
-        if (user.isFaculty) MenuList(teachingExtras(hod: false)),
+        if (user.isFaculty) MenuList(teachingExtras(hod: false, placementCoordinator: user.placement)),
         const SizedBox(height: 12),
         OutlinedButton.icon(
           onPressed: () async {

@@ -245,6 +245,10 @@ export const markAttendance = asyncHandler(async (req, res, next) => {
   if (attendanceDateStr > todayLocal()) {
     return next(new ErrorResponse('Attendance cannot be marked for a future date', 400));
   }
+  const startsAt = periodStart(classRow.semester, periodSlotId, null);
+  if (attendanceDateStr === todayLocal() && startsAt && new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata' }) < startsAt) {
+    return next(new ErrorResponse(`This period starts at ${startsAt.slice(0, 5)}. Mark attendance after it begins.`, 400));
+  }
   const dayName = weekdayOf(attendanceDateStr);
 
   if (students.some((st) => !st || !normalizeAttendanceStatus(st.status))) {

@@ -20,6 +20,7 @@ String? notificationRoute(String path, AppUser user) {
   }
   if (office) return has('leave') || has('approv') ? '/principal/approvals' : null;
   if (!user.isFaculty && !user.isHod) return null;
+  if (has('communication')) return '/staff/queries';
   if (has('course-plan-approvals')) return '/staff/plan-approvals';
   if (has('course-plan') || has('course plan')) return '/staff/course-plans';
   if (has('alteration') || has('leave-management?tab=approvals')) return '/faculty/substitutions';
