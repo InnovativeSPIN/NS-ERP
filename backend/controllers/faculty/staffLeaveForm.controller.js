@@ -465,6 +465,24 @@ async function askReversal(req, row, reason) {
   }
 }
 
+/** Undoes what the older screen's approval did: class transfers, the leave schedule, the "On-Leave" staff entry and its old balance. Returns the substitutes. */
+async function undoOlderLeave(leaveId, transaction) {
+  const run = (sql, replacements) => sequelize.query(sql, { replacements, transaction });
+  const covers = await select('SELECT DISTINCT substitute_faculty_id id FROM timetable_overlay WHERE leave_request_id = :leaveId AND status = \'active\' AND substitute_faculty_id IS NOT NULL', { leaveId });
+  await run("UPDATE timetable_overlay SET status = 'cancelled' WHERE leave_request_id = :leaveId", { leaveId });
+  const [scheduled] = await run('SELECT id FROM faculty_leave_schedules WHERE leave_id = :leaveId AND is_active = 1', { leaveId });
+  // only an approval that went through the timetable step wrote the rest
+  if (scheduled.length) {
+    await run('UPDATE faculty_leave_schedules SET is_active = 0 WHERE leave_id = :leaveId', { leaveId });
+    await run(`DELETE a FROM staff_attendance_entry a JOIN leaves l ON l.id = :leaveId AND a.staff_id = l.applicantId AND DATE(a.work_date) BETWEEN DATE(l.startDate) AND DATE(l.endDate)
+                WHERE a.attendance_status = 'On-Leave' AND a.period_session_number IS NULL`, { leaveId });
+    await run(`UPDATE leave_balance_v2 b JOIN leaves l ON l.id = :leaveId AND b.faculty_id = l.applicantId AND b.academic_year = YEAR(l.updatedAt)
+                 JOIN leave_types t ON t.id = b.leave_type_id AND t.name = CONCAT(l.leaveType, ' Leave')
+                  SET b.total_used = GREATEST(0, b.total_used - l.totalDays), b.total_remaining = b.total_remaining + l.totalDays`, { leaveId });
+  }
+  return covers.map((c) => c.id);
+}
+
 /** Super Admin's answer. Approving undoes the timetable changes; balances follow from the status. */
 export const decideReversal = asyncHandler(async (req, res, next) => {
   const row = await StaffLeaveForm.findByPk(Number(req.params.id) || 0);
@@ -474,10 +492,12 @@ export const decideReversal = asyncHandler(async (req, res, next) => {
   const remarks = text(req.body?.remarks, 500) || null;
   if (!approve && !remarks) return next(new ErrorResponse('Write why the cancellation is refused', 400));
   const hours = await models.HourAlteration.findAll({ where: { form_id: row.id } });
+  let olderCovers = [];
   await sequelize.transaction(async (transaction) => {
     const reversal = { approved: approve, by: nameOf(req), at: new Date().toISOString(), remarks };
     await row.update({ status: approve ? 'reversed' : 'approved', details: { ...detailsOf(row), reversal } }, { transaction });
     if (!approve) return;
+    if (detailsOf(row).olderLeaveId) olderCovers = await undoOlderLeave(detailsOf(row).olderLeaveId, transaction);
     for (const alt of hours) {
       // only the change this leave made: the substitute must still be the same person
       if (alt.overlay_id) await models.TimetableOverlay.destroy({ where: { id: alt.overlay_id, substitute_faculty_id: alt.substitute_faculty_id }, transaction });
@@ -492,7 +512,7 @@ export const decideReversal = asyncHandler(async (req, res, next) => {
     action_url: await requestsPage(row.faculty_id),
   });
   if (approve) {
-    for (const id of new Set(hours.map((h) => h.substitute_faculty_id))) {
+    for (const id of new Set([...hours.map((h) => h.substitute_faculty_id), ...olderCovers])) {
       await tell({
         category: 'leave', recipient_type: 'faculty', recipient_id: id, reference_id: row.id,
         title: 'Class cover not needed', message: `The ${kind} of ${row.from_date} was cancelled, so you no longer take that class.`, action_url: await requestsPage(id),
