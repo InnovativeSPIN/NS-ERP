@@ -23,6 +23,8 @@ const base = {
   theme: 'grid' as const,
   styles: { font: 'times', fontSize: 10, textColor: 20, lineColor: BLUE, lineWidth: 0.25, valign: 'middle' as const },
   margin: { left: 12, right: 12 },
+  // a split row has no index, so its signature box cannot be drawn
+  rowPageBreak: 'avoid' as const,
 };
 const b = (content: string, extra: object = {}) => ({ content, styles: { fontStyle: 'bold' as const, textColor: BLUE, ...extra } });
 
@@ -33,6 +35,19 @@ function drawSignature(doc: jsPDF, image: string | null, cell: { x: number; y: n
   const w = p.width * scale;
   const h = p.height * scale;
   doc.addImage(image, p.fileType, cell.x + (cell.width - w) / 2, cell.y + 1, w, h);
+}
+
+/** The optional department work handed over; nothing is drawn when the form has none. */
+function workTable(doc: jsPDF, works: { name: string; description: string; faculty: string }[] | undefined) {
+  if (!works?.length) return;
+  autoTable(doc, {
+    ...base, startY: lastY(doc),
+    head: [[{ content: 'Department Work Alteration', colSpan: 3, styles: { halign: 'center' } }], ['Work', 'Description', 'Allocated Staff']],
+    headStyles: { fillColor: [222, 232, 248], textColor: BLUE },
+    body: works.map((w) => [w.name, w.description, w.faculty]),
+    styles: { ...base.styles, fontSize: 9 },
+    columnStyles: { 0: { cellWidth: 50 }, 2: { cellWidth: 50 } },
+  });
 }
 
 /** Boxes with a label at the bottom and, where there is one, the signature above it. */
@@ -90,6 +105,7 @@ async function build({ form, applicant, summary, signatures: s, byPrincipal }: S
       // the covering staff sign beside their names
       didDrawCell: (c) => { const sign = c.section === 'body' && c.column.index === 3 && alternates[c.row.index]?.signature; if (sign) drawSignature(doc, sign, { x: c.cell.x + c.cell.width * 0.6, y: c.cell.y, width: c.cell.width * 0.4, height: c.cell.height + 6 }); },
     });
+    workTable(doc, d.departmentWork);
     signatureRows(doc, lastY(doc), [byPrincipal ? principalRow : [['Staff Signature', s.applicant], ['HOD', s.hod], ['Principal', s.principal]]], 28);
   } else {
     autoTable(doc, {
@@ -142,6 +158,7 @@ async function build({ form, applicant, summary, signatures: s, byPrincipal }: S
       styles: { ...base.styles, fontSize: 9, minCellHeight: 9 },
       didDrawCell: (c) => { const sign = c.section === 'body' && c.column.index === 4 && rows[c.row.index]?.signature; if (sign) drawSignature(doc, sign, { x: c.cell.x, y: c.cell.y, width: c.cell.width, height: c.cell.height + 6 }); },
     });
+    workTable(doc, d.departmentWork);
     signatureRows(doc, lastY(doc), byPrincipal ? [principalRow] : [
       [['Signature of the Applicant', s.applicant], ['HOD', s.hod], ['Vice Principal', s.vice]],
       [['Principal', s.principal], ['Joint Secretary', null], ['Secretary', null]],

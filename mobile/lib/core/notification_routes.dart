@@ -22,7 +22,7 @@ String? notificationRoute(String path, AppUser user) {
   if (!user.isFaculty && !user.isHod) return null;
   if (has('course-plan-approvals')) return '/staff/plan-approvals';
   if (has('course-plan') || has('course plan')) return '/staff/course-plans';
-  if (has('alteration')) return '/faculty/substitutions';
+  if (has('alteration') || has('leave-management?tab=approvals')) return '/faculty/substitutions';
   if (has('department-admin/leave')) return '/hod/approvals';
   if (has('leave')) return '/faculty/leave';
   if (has('timetable')) return user.isHod ? '/hod/timetable' : '/faculty/timetable';

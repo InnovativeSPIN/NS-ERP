@@ -218,6 +218,32 @@ class SubstitutionsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _tabbed('Substitution Requests', [
         (
+          'Leave forms',
+          _Queue(leaveFormRequestsProvider, (ref, r) {
+            const kinds = {'cl': 'Casual Leave', 'od': 'On-Duty', 'permission': 'One Hour Permission'};
+            if (r['work'] != null) {
+              return SectionCard(
+                title: '${r['work']}',
+                child: Text(['Department work from ${r['name']}', '${kinds[r['kind']]}  •  ${_day(r['from'])} to ${_day(r['to'])}', '${r['description'] ?? ''}']
+                    .where((l) => l.isNotEmpty)
+                    .join('\n')),
+              );
+            }
+            Future<void> decide(String action) async {
+              await Api.instance.patch('/hour-alterations/${r['id']}/substitute-response', data: {'action': action});
+              ref.invalidate(leaveFormRequestsProvider);
+            }
+
+            return _Request(
+              title: '${r['name']}',
+              lines: ['${kinds[r['kind']]}  •  ${_day(r['date'])}  •  Period ${r['periodLabel']}', '${r['className']}  •  ${r['subject']}'],
+              approve: 'Accept',
+              onApprove: (_) => decide('accept'),
+              onReject: (_) => decide('reject'),
+            );
+          })
+        ),
+        (
           'For a leave',
           _Queue(substitutionLeavesProvider, (ref, r) {
             Future<void> decide(String action, [Map<String, dynamic> body = const {}]) async {

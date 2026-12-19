@@ -2,7 +2,7 @@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Download, Printer, Trash2, Check, X } from 'lucide-react';
+import { Download, Printer, Trash2, Check, X, Plus } from 'lucide-react';
 import { downloadStaffForm } from '@/utils/staffLeaveFormPdf';
 
 type Kind = 'cl' | 'od' | 'permission';
@@ -11,6 +11,7 @@ type Hour = { id: number; date: string; periodLabel: string; className: string; 
 type Form = { id: number; kind: Kind; from_date: string; to_date: string; status: string; remarks: string | null; details: any; hours: Hour[]; name?: string; department?: string };
 type Period = { key: string; date: string; periodLabel: string; start: string; end: string; className: string; subject: string };
 type Staff = { id: number; name: string; busy: string[] };
+type Work = { name: string; description: string; facultyId: string };
 type Mine = { me: { code: string; name: string; designation: string; department: string; phone: string }; today: string; summary: Summary; forms: Form[]; byPrincipal?: boolean };
 
 const api = async (path: string, method = 'GET', body?: unknown) => {
@@ -144,6 +145,7 @@ export function StaffLeaveForm({ kind }: { kind: Kind }) {
   const [f, setF] = useState(empty);
   const [hours, setHours] = useState<{ periods: Period[]; staff: Staff[] } | null>(null);
   const [chosen, setChosen] = useState<Record<string, string>>({});
+  const [works, setWorks] = useState<Work[]>([]);
   const load = useCallback(() => api('/me').then(setData).catch((e) => setError(e.message)), []);
   useEffect(() => { load(); }, [load]);
 
@@ -163,15 +165,17 @@ export function StaffLeaveForm({ kind }: { kind: Kind }) {
   if (!data) return <p className="p-4 text-sm text-gray-600" role="status">{error || 'Loading...'}</p>;
 
   const set = (key: keyof typeof empty) => (e: { target: { value: string } }) => setF({ ...f, [key]: e.target.value });
-  const allGiven = !!hours && hours.periods.every((p) => chosen[p.key]);
+  const allGiven = !!hours && hours.periods.every((p) => chosen[p.key]) && works.every((w) => w.name.trim() && w.facultyId);
+  const setWork = (i: number, change: Partial<Work>) => setWorks(works.map((w, n) => (n === i ? { ...w, ...change } : w)));
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setError('');
     try {
-      await api('/forms', 'POST', { kind, ...f, to, half, substitutes: chosen });
+      await api('/forms', 'POST', { kind, ...f, to, half, substitutes: chosen, departmentWork: works });
       const asked = hours?.periods.length;
       setF(empty);
+      setWorks([]);
       await load();
       window.alert(data.byPrincipal
         ? (asked ? 'Sent to the staff you chose. You can print the form now.' : 'Form saved. You can print it now.')
@@ -240,6 +244,21 @@ export function StaffLeaveForm({ kind }: { kind: Kind }) {
             </li>
           ))}
         </ul>
+
+        <h3 className="mb-1 mt-5 text-sm font-bold">Department work alteration (optional)</h3>
+        {!hours && <p className="text-sm text-gray-500">Choose the date to add work.</p>}
+        {works.map((w, i) => (
+          <div key={i} className="mb-3 grid gap-3 rounded-lg border p-3 md:grid-cols-2">
+            {field('Work name', <input className={input} maxLength={200} required value={w.name} onChange={(e) => setWork(i, { name: e.target.value })} />)}
+            {field('Allocated staff', (
+              <Pick label={`Staff for work ${i + 1}`} placeholder="Choose a staff member of your department" value={w.facultyId} onChange={(facultyId) => setWork(i, { facultyId })}
+                options={(hours?.staff || []).map((s) => [String(s.id), s.name])} />
+            ))}
+            {field('Work description', <textarea rows={2} maxLength={1000} className={input} value={w.description} onChange={(e) => setWork(i, { description: e.target.value })} />, true)}
+            <button type="button" onClick={() => setWorks(works.filter((_, n) => n !== i))} className={`${no} w-fit`}><Trash2 className="h-4 w-4" /> Remove</button>
+          </div>
+        ))}
+        {hours && <div><button type="button" onClick={() => setWorks([...works, { name: '', description: '', facultyId: '' }])} className={small}><Plus className="h-4 w-4" /> Add work</button></div>}
         {error && <p className="mt-3 text-sm text-red-600" role="alert">{error}</p>}
         <button type="submit" disabled={busy || !allGiven} className="mt-4 rounded-lg bg-[#511414] px-5 py-2 text-sm font-semibold text-white disabled:opacity-50">Submit form</button>
       </form>
@@ -279,6 +298,13 @@ function FormRow({ x, reload, others, canPrint, children }: { x: Form; reload: (
         {(x.status === 'approved' || canPrint) && <button type="button" onClick={() => downloadStaffForm(x.id, true).catch(problem)} className={small}><Printer className="h-4 w-4" /> Print</button>}
         {children}
       </div>
+      {!!x.details.departmentWork?.length && (
+        <ul className="mt-2 space-y-1 border-l-2 pl-3">
+          {x.details.departmentWork.map((w: { name: string; description: string; faculty: string }, i: number) => (
+            <li key={i} className="text-xs text-gray-600">Department work: <span className="font-semibold">{w.name}</span>{w.description ? `, ${w.description}` : ''} → <span className="font-semibold">{w.faculty}</span></li>
+          ))}
+        </ul>
+      )}
       {!!x.hours?.length && (
         <ul className="mt-2 space-y-1 border-l-2 pl-3">
           {x.hours.map((h) => (
@@ -332,7 +358,8 @@ function StudentLeaves({ stage }: { stage: 'mentor' | 'dept-admin' }) {
   );
 }
 
-type Queue = { waiting: Form[]; approved: Form[]; classes: { id: number; date: string; periodLabel: string; className: string; subject: string; name: string; kind: Kind }[] };
+type GivenWork = { key: string; kind: Kind; name: string; from: string; to: string; work: string; description: string };
+type Queue = { works?: GivenWork[]; waiting: Form[]; approved: Form[]; classes: { id: number; date: string; periodLabel: string; className: string; subject: string; name: string; kind: Kind }[] };
 
 /** Leave Application: my requests, my approvals, what waits for me, and what I have approved. */
 export function LeaveApplication({ role }: { role: 'faculty' | 'hod' | 'office' }) {
@@ -401,6 +428,19 @@ export function LeaveApplication({ role }: { role: 'faculty' | 'hod' | 'office' 
                     </div>
                     <button type="button" onClick={() => answer(c.id, 'accept')} className={yes}><Check className="h-4 w-4" /> Accept</button>
                     <button type="button" onClick={() => answer(c.id, 'reject')} className={no}><X className="h-4 w-4" /> Cannot take it</button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {!!queue?.works?.length && (
+            <section className={card}>
+              <h3 className="font-serif text-lg font-bold">Department work given to you</h3>
+              <ul className="divide-y">
+                {queue.works.map((w) => (
+                  <li key={w.key} className="py-3">
+                    <p className="text-sm font-semibold">{w.work} <span className="font-normal text-gray-500">· from {w.name} · {NAMES[w.kind]}</span></p>
+                    <p className="text-xs text-gray-600">{day(w.from)}{w.to !== w.from ? ` to ${day(w.to)}` : ''}{w.description ? ` · ${w.description}` : ''}</p>
                   </li>
                 ))}
               </ul>

@@ -10,6 +10,7 @@ void main() {
     expect(notificationRoute('/admin/department-admin/course-plan-approvals', _as('department-admin')), '/staff/plan-approvals');
     expect(notificationRoute('/student/academics/leave', _as('student')), '/student/leave');
     expect(notificationRoute('/faculty/leave-management', _as('faculty')), '/faculty/leave');
+    expect(notificationRoute('/faculty/leave-management?tab=approvals', _as('faculty')), '/faculty/substitutions');
     expect(notificationRoute('/announcements', _as('student')), '/student/announcements');
     expect(notificationRoute('/', _as('faculty')), isNull);
   });

@@ -115,6 +115,12 @@ final substitutionLeavesProvider = FutureProvider.autoDispose<List<Map<String, d
 final periodRequestsProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>(
     (ref) => _rows('/faculty/alteration-plan/my-requests'));
 
+/// Class hours and department work colleagues gave this teacher on a leave, on-duty or permission form.
+final leaveFormRequestsProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
+  final d = await Api.instance.data('/staff-leave/approvals') as Map;
+  return [...d['classes'] as List? ?? const [], ...d['works'] as List? ?? const []].map((e) => Map<String, dynamic>.from(e as Map)).toList();
+});
+
 /// Subject-class pairs this teacher is assigned to.
 final assignmentsProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>(
     (ref) => _rows('/faculty/academics/my-subjects'));

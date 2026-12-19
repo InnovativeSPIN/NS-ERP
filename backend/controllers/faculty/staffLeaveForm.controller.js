@@ -203,7 +203,7 @@ export const reassign = asyncHandler(async (req, res, next) => {
   await row.update({ substitute_faculty_id: next_.id, substitute_status: 'pending' });
   await tell({
     recipient_type: 'faculty', recipient_id: next_.id, department_id: row.department_id, reference_id: row.id,
-    title: 'Class to cover', message: `${req.user.Name || 'A colleague'} asked you to take a class on ${date}.`, action_url: '/faculty/leave-management',
+    title: 'Class to cover', message: `${req.user.Name || 'A colleague'} asked you to take a class on ${date}.`, action_url: '/faculty/leave-management?tab=approvals',
   });
   res.json({ success: true, data: {} });
 });
@@ -258,6 +258,16 @@ export const createForm = asyncHandler(async (req, res, next) => {
   if (given.some((p) => !p.to)) return next(new ErrorResponse('Give every listed class to a free staff member of your department', 400));
   details.alternates = given.map((p) => ({ date: p.date, period: p.periodLabel, className: p.className, subject: p.subject, faculty: p.to.name }));
 
+  // optional: other department work handed to colleagues for the days away
+  const asked = Array.isArray(body.departmentWork) ? body.departmentWork : [];
+  if (asked.length > 50) return next(new ErrorResponse('That is too many works for one form', 400));
+  const work = asked.map((w) => {
+    const person = staff.find((s) => s.id === Number(w?.facultyId));
+    return { name: text(w?.name, 200), description: text(w?.description, 1000), facultyId: person?.id, faculty: person?.name };
+  });
+  if (work.some((w) => !w.name || !w.facultyId)) return next(new ErrorResponse('Give each department work a name and a staff member of your department', 400));
+  if (work.length) details.departmentWork = work;
+
   const [me] = await select('SELECT department_id FROM faculty_profiles WHERE faculty_id = :id', { id });
   const start = await firstStage(id);
   const row = await sequelize.transaction(async (transaction) => {
@@ -277,7 +287,14 @@ export const createForm = asyncHandler(async (req, res, next) => {
     await tell({
       recipient_type: 'faculty', recipient_id: p.to.id, department_id: me.department_id, reference_id: row.id,
       title: 'Class to cover', message: `${req.user.Name || 'A colleague'} asked you to take ${p.className} on ${p.date} (Period ${p.periodLabel}).`,
-      action_url: '/faculty/leave-management',
+      action_url: '/faculty/leave-management?tab=approvals',
+    });
+  }
+  for (const w of work) {
+    await tell({
+      recipient_type: 'faculty', recipient_id: w.facultyId, department_id: me.department_id, reference_id: row.id,
+      title: 'Department work', message: `${req.user.Name || 'A colleague'} gave you "${w.name}" (${from === to ? from : `${from} to ${to}`}).`,
+      action_url: '/faculty/leave-management?tab=approvals',
     });
   }
   res.status(201).json({ success: true, data: row });
@@ -356,9 +373,17 @@ export const getApprovals = asyncHandler(async (req, res, next) => {
        JOIN classes c ON c.id = h.class_id JOIN subjects sub ON sub.id = h.subject_id
       WHERE h.substitute_faculty_id = :me AND h.substitute_status = 'pending' AND h.hod_status = 'pending'
       ORDER BY h.alteration_date, h.period_slot_id`, { me }) : [];
+  // department work colleagues gave this login, until its last day has passed
+  const given = staffId(req) ? await select(
+    `SELECT s.id, s.kind, s.status, DATE_FORMAT(s.from_date, '%Y-%m-%d') \`from\`, DATE_FORMAT(s.to_date, '%Y-%m-%d') \`to\`, s.details, f.Name name
+       FROM staff_leave_forms s JOIN faculty_profiles f ON f.faculty_id = s.faculty_id
+      WHERE s.status <> 'rejected' AND s.to_date >= :today AND JSON_CONTAINS(s.details, JSON_OBJECT('facultyId', :me), '$.departmentWork')
+      ORDER BY s.from_date`, { me, today: today() }) : [];
+  const works = given.flatMap(({ details, ...form }) => (typeof details === 'string' ? JSON.parse(details) : details).departmentWork
+    .filter((w) => w.facultyId === me).map((w, i) => ({ ...form, key: `${form.id}-${i}`, work: w.name, description: w.description })));
   const names = await hourNames();
   res.set('Cache-Control', 'no-store');
-  res.json({ success: true, data: { waiting, approved, classes: classes.map((c) => ({ ...c, periodLabel: names.ofMaster(c.masterId, c.periodSlotId) })) } });
+  res.json({ success: true, data: { works, waiting, approved, classes: classes.map((c) => ({ ...c, periodLabel: names.ofMaster(c.masterId, c.periodSlotId) })) } });
 });
 
 export const decide = asyncHandler(async (req, res, next) => {
