@@ -128,3 +128,7 @@ final assignmentsProvider = FutureProvider.autoDispose<List<Map<String, dynamic>
 /// Approved leave cover still to come for the signed-in teacher.
 final timetableChangesProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>(
     (ref) async => _list(await _api.data('/timetable-display/changes/faculty/me')));
+
+/// The same for one class, for the HOD's class view.
+final classTimetableChangesProvider = FutureProvider.autoDispose.family<List<Map<String, dynamic>>, int>(
+    (ref, id) async => _list(await _api.data('/timetable-display/changes/class/$id')));

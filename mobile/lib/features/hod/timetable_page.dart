@@ -21,6 +21,7 @@ class _State extends ConsumerState<HodTimetablePage> {
     final classes = ref.watch(hodClassesProvider).value ?? [];
     return FacultyTimetablePage(
       source: _classId == 0 ? null : classTimetableProvider(_classId),
+      classId: _classId == 0 ? null : _classId,
       header: PreferredSize(
         preferredSize: const Size.fromHeight(104),
         child: Padding(

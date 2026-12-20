@@ -786,21 +786,22 @@ export const getLiveClasses = asyncHandler(async (req, res) => {
   const student = req.user.role === 'student' ? await models.Student.findByPk(req.user.id) : null;
   const scope = req.user.role === 'student'
     ? 'c.id = :classId'
-    : '(c.department_id = :department OR s.faculty_id = :faculty)';
+    : '(c.department_id = :department OR COALESCE(o.substitute_faculty_id, s.faculty_id) = :faculty)';
   const classes = holiday ? [] : await sequelize.query(
     `SELECT c.id classId, c.name className, sub.subject_name subject, sub.subject_code code, f.Name faculty, s.room,
             TIME_FORMAT(${sqlTime('m.semester', 's.period_slot_id', 'start')}, '%H:%i') start, TIME_FORMAT(${sqlTime('m.semester', 's.period_slot_id', 'end')}, '%H:%i') end
      FROM timetable_master_slots s
      JOIN timetable_master m ON m.id = s.master_id AND m.status = 'active'
      JOIN classes c ON c.id = m.class_id AND c.status = 'active'
-     LEFT JOIN subjects sub ON sub.id = s.subject_id
-     LEFT JOIN faculty_profiles f ON f.faculty_id = s.faculty_id
+     LEFT JOIN timetable_overlay o ON o.master_id = m.id AND o.period_slot_id = s.period_slot_id AND DATE(o.overlay_date) = :today AND o.status = 'active'
+     LEFT JOIN subjects sub ON sub.id = COALESCE(o.substitute_subject_id, s.subject_id)
+     LEFT JOIN faculty_profiles f ON f.faculty_id = COALESCE(o.substitute_faculty_id, s.faculty_id)
      WHERE s.day = :day AND :time >= ${sqlTime('m.semester', 's.period_slot_id', 'start')} AND :time < ${sqlTime('m.semester', 's.period_slot_id', 'end')} AND s.subject_id IS NOT NULL AND ${scope}
      ORDER BY c.name`,
     {
       type: sequelize.QueryTypes.SELECT,
       replacements: {
-        day, time, classId: student?.classId || 0,
+        day, time, today: todayLocal(), classId: student?.classId || 0,
         department: req.user.department_id || req.user.departmentId || 0,
         faculty: req.user.faculty_id || req.user.id || 0,
       },

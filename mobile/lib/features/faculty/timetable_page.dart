@@ -22,7 +22,8 @@ String _hm(dynamic t) {
 class FacultyTimetablePage extends ConsumerStatefulWidget {
   final FutureProvider<List<Map<String, dynamic>>>? source;
   final PreferredSizeWidget? header;
-  const FacultyTimetablePage({super.key, this.source, this.header});
+  final int? classId; // whose changes to mark when [source] is a class
+  const FacultyTimetablePage({super.key, this.source, this.header, this.classId});
   @override
   ConsumerState<FacultyTimetablePage> createState() => _State();
 }
@@ -41,6 +42,7 @@ class _State extends ConsumerState<FacultyTimetablePage> {
         value: tt,
         onRefresh: () {
           ref.invalidate(timetableChangesProvider);
+          ref.invalidate(classTimetableChangesProvider);
           return ref.refresh(source.future);
         },
         builder: (list) {
@@ -54,8 +56,7 @@ class _State extends ConsumerState<FacultyTimetablePage> {
             }
           }
           rows.sort((a, b) => '${a['period']['startTime']}'.compareTo('${b['period']['startTime']}'));
-          // own timetable only: the HOD's class view has its own [source]
-          final changes = widget.source == null ? ref.watch(timetableChangesProvider).value ?? const [] : const <Map<String, dynamic>>[];
+          final changes = ref.watch(widget.classId == null ? timetableChangesProvider : classTimetableChangesProvider(widget.classId!)).value ?? const [];
           final altered = changesOn(changes, _days[_day]);
           // hours this teacher covers that day are extra: they are not in their own rows
           final covers = [for (final c in altered) if (c['mine'] == true) c];

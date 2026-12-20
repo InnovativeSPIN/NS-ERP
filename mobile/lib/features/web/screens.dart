@@ -12,7 +12,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/form_page.dart';
 import '../../core/api.dart';
-import '../../core/widgets.dart' show showSnack;
+import '../../core/widgets.dart' show changeLine, changesOn, showSnack;
 import '../../core/resource.dart';
 import '../staff/timetable_edit.dart' hide Json;
 import 'promotion.dart';
@@ -841,8 +841,7 @@ class StaffTimetablePage extends StatelessWidget {
                   title: Text('${f['Name'] ?? f['name']}'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                      builder: (_) => DataPage('${f['Name'] ?? f['name']}',
-                          '/timetable/admin/faculty-timetable/${f['faculty_id'] ?? f['facultyId'] ?? f['id']}'))),
+                      builder: (_) => _ClassWeek('/timetable-display/faculty/${f['faculty_id'] ?? f['facultyId'] ?? f['id']}', '${f['Name'] ?? f['name']}'))),
                 ),
             ]);
           },
@@ -893,16 +892,21 @@ class _ClassWeek extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: Text(name)),
-        body: FutureBuilder<dynamic>(
-          future: Api.instance.get(path),
+        body: FutureBuilder<List<dynamic>>(
+          future: Future.wait([Api.instance.get(path), Api.instance.data(path.replaceFirst('/timetable-display/', '/timetable-display/changes/'))]),
           builder: (context, snap) {
             if (snap.hasError) return Center(child: Text('${snap.error}'));
             if (!snap.hasData) return const Center(child: CircularProgressIndicator());
-            final body = snap.data;
+            final body = snap.data![0];
+            final changes = asRows(snap.data![1]);
             final data = body is Map ? body['data'] ?? body : body;
             final slots = asRows(data is Map ? data['slots'] ?? data['timetable'] : data);
             if (slots.isEmpty) return const Center(child: Text('No timetable published'));
-            final days = {for (final s in slots) '${s['day']}'};
+            // a day with only a cover class has no row of its own
+            final days = <String>{
+              for (final d in const ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'])
+                if (slots.any((s) => s['day'] == d) || changesOn(changes, d).any((c) => c['mine'] == true)) d
+            };
             return ListView(padding: const EdgeInsets.all(12), children: [
               for (final day in days)
                 Card(
@@ -913,8 +917,20 @@ class _ClassWeek extends StatelessWidget {
                         dense: true,
                         leading: Text('${dig(s, 'period.id') ?? ''}'),
                         title: Text('${dig(s, 'subject.code') ?? ''}  ${dig(s, 'subject.name') ?? ''}'.trim()),
-                        subtitle: Text([dig(s, 'faculty.name'), dig(s, 'class.name'), s['room']].where((v) => '${v ?? ''}'.isNotEmpty).join('  •  ')),
+                        subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text([dig(s, 'faculty.name'), dig(s, 'class.name'), s['room']].where((v) => '${v ?? ''}'.isNotEmpty).join('  •  ')),
+                          for (final c in changesOn(changes, day))
+                            if (c['mine'] != true && c['periodSlotId'] == dig(s, 'period.id')) changeLine(c),
+                        ]),
                       ),
+                    for (final c in changesOn(changes, day))
+                      if (c['mine'] == true)
+                        ListTile(
+                          dense: true,
+                          leading: Text('${c['periodSlotId']}'),
+                          title: Text('${c['subject']}  •  ${c['className']}'),
+                          subtitle: changeLine(c),
+                        ),
                   ]),
                 ),
             ]);
