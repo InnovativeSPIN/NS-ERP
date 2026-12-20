@@ -1,6 +1,7 @@
 import { sqlTime, periodStart, periodEnd, scheduleFor } from '../../utils/periodTimes.js';
 import { Holiday } from '../../utils/attendanceHours.js';
 import { hourName } from '../../utils/hourLabels.js';
+import { todayLocal } from '../../utils/dates.js';
 import ErrorResponse from '../../utils/errorResponse.js';
 import asyncHandler from '../../middleware/async.js';
 import { models, sequelize } from '../../models/index.js';
@@ -806,4 +807,39 @@ export const getLiveClasses = asyncHandler(async (req, res) => {
     });
 
   res.json({ success: true, data: classes });
+});
+
+/**
+ * @desc    Dated changes (approved alterations) still to come, for a teacher ('me' allowed) or a class.
+ *          They vanish when the leave is cancelled, because its overlays are removed.
+ * @route   GET /api/v1/timetable-display/changes/:kind/:id
+ */
+export const getTimetableChanges = asyncHandler(async (req, res, next) => {
+  const { kind } = req.params;
+  if (!['class', 'faculty'].includes(kind)) return next(new ErrorResponse('Invalid timetable', 400));
+  // a student sees only their own class
+  const student = req.user.role === 'student';
+  if (student && kind !== 'class') return next(new ErrorResponse('Not authorized to access this route', 403));
+  const id = Number(student ? req.user.classId : req.params.id === 'me' ? req.user.faculty_id : req.params.id) || 0;
+  const rows = await sequelize.query(
+    `SELECT DATE_FORMAT(o.overlay_date, '%Y-%m-%d') date, o.period_slot_id periodSlotId, tm.break_period_ids breakIds,
+            CONCAT_WS(' ', c.name, c.section) className, sub.subject_name subject,
+            was.Name original, now.Name substitute, o.substitute_faculty_id substituteId
+       FROM timetable_overlay o
+       JOIN timetable_master tm ON tm.id = o.master_id AND tm.status = 'active'
+       JOIN classes c ON c.id = tm.class_id
+       JOIN timetable_master_slots tms ON tms.master_id = tm.id AND tms.period_slot_id = o.period_slot_id AND tms.day = DAYNAME(o.overlay_date)
+       LEFT JOIN subjects sub ON sub.id = COALESCE(o.substitute_subject_id, tms.subject_id)
+       LEFT JOIN faculty_profiles was ON was.faculty_id = tms.faculty_id
+       LEFT JOIN faculty_profiles now ON now.faculty_id = o.substitute_faculty_id
+      WHERE o.status = 'active' AND DATE(o.overlay_date) >= :today
+        AND ${kind === 'class' ? 'tm.class_id = :id' : '(tms.faculty_id = :id OR o.substitute_faculty_id = :id)'}
+      ORDER BY o.overlay_date, o.period_slot_id`,
+    { replacements: { id, today: todayLocal() }, type: QueryTypes.SELECT }
+  );
+  res.set('Cache-Control', 'no-store');
+  res.json({
+    success: true,
+    data: rows.map(({ breakIds, substituteId, ...r }) => ({ ...r, periodLabel: hourName(breakIds, r.periodSlotId), mine: kind === 'faculty' && substituteId === id })),
+  });
 });

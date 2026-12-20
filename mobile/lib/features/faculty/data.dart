@@ -124,3 +124,7 @@ final leaveFormRequestsProvider = FutureProvider.autoDispose<List<Map<String, dy
 /// Subject-class pairs this teacher is assigned to.
 final assignmentsProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>(
     (ref) => _rows('/faculty/academics/my-subjects'));
+
+/// Approved leave cover still to come for the signed-in teacher.
+final timetableChangesProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>(
+    (ref) async => _list(await _api.data('/timetable-display/changes/faculty/me')));

@@ -1,5 +1,6 @@
 import { scheduleFor } from '@/utils/periodTimes';
 import { TimetableDownload } from "@/components/TimetableDownload";
+import { TimetableChanges, type TimetableTarget } from '@/components/TimetableChanges';
 import { WeekGrid, activityName } from '@/components/WeekGrid';
 import { useClassBranch } from '@/components/BranchSelect';
 import { useState, useEffect } from "react";
@@ -135,7 +136,8 @@ const TimetableTable = ({
   loading,
   error,
   onRefresh,
-  showBreak = true
+  showBreak = true,
+  changesFor
 }: {
   data: TimetableData;
   rawSlots?: any[];
@@ -146,6 +148,7 @@ const TimetableTable = ({
   error: string | null;
   onRefresh: () => void;
   showBreak?: boolean;
+  changesFor?: TimetableTarget;
 }) => {
   let displayPeriods = getDynamicPeriods(rawSlots, basePeriods, breakIds, semester);
   
@@ -199,6 +202,7 @@ const TimetableTable = ({
 
   return (
     <WeekGrid
+      changesFor={changesFor}
       days={days}
       periods={displayPeriods.map((p) => {
         const [start, end] = (p.time || '').split(' - ');
@@ -685,6 +689,7 @@ export default function Timetable() {
             <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
               <h2 className="text-lg font-semibold">My Personal Timetable</h2>
               <TimetableDownload kind="faculty" id="me" />
+              <TimetableChanges kind="faculty" id="me" />
             </div>
             {Object.keys(myTimetable).length === 0 || !days.some((day) =>
               Object.keys(myTimetable[day] || {}).some((hour) => myTimetable[day]?.[parseInt(hour)]?.length > 0)
@@ -704,6 +709,7 @@ export default function Timetable() {
               </div>
             ) : (
               <TimetableTable
+                changesFor={{ kind: 'faculty', id: 'me' }}
                 data={myTimetable}
                 rawSlots={myRawSlots}
                 basePeriods={basePeriods}
@@ -745,10 +751,11 @@ export default function Timetable() {
               </select>
             </div>
 
-            {selectedFaculty && <div className="mb-4"><TimetableDownload kind="faculty" id={selectedFaculty} /></div>}
+            {selectedFaculty && <div className="mb-4 space-y-3"><TimetableDownload kind="faculty" id={selectedFaculty} /><TimetableChanges kind="faculty" id={selectedFaculty} /></div>}
 
             {selectedFaculty ? (
               <TimetableTable
+                changesFor={{ kind: 'faculty', id: selectedFaculty }}
                 data={facultyTimetable}
                 rawSlots={facultyRawSlots}
                 basePeriods={basePeriods}
@@ -793,10 +800,11 @@ export default function Timetable() {
               </select>
             </div>
 
-            {selectedClass && <div className="mb-4"><TimetableDownload kind="class" id={selectedClass} /></div>}
+            {selectedClass && <div className="mb-4 space-y-3"><TimetableDownload kind="class" id={selectedClass} /><TimetableChanges kind="class" id={selectedClass} /></div>}
 
             {selectedClass ? (
               <TimetableTable
+                changesFor={{ kind: 'class', id: selectedClass }}
                 data={classTimetable}
                 rawSlots={classRawSlots}
                 basePeriods={basePeriods}

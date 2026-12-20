@@ -4,8 +4,9 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { addCollegeHeader } from '@/utils/collegeHeader';
 
+type Part = { days: number; dates: string[] };
 type StaffFormData = {
-  form: { id: number; kind: 'cl' | 'od' | 'permission'; from_date: string; to_date: string; status: string; createdAt: string; details: any };
+  form: { id: number; kind: 'cl' | 'od' | 'permission'; from_date: string; to_date: string; status: string; createdAt: string; details: any; split?: { cl: Part; lop: Part } };
   applicant: { code: string | null; name: string; designation: string | null; department: string | null };
   summary: { clYear: number; overallCl: number; clThisMonth: number; lopYear: number; odYear: number };
   byPrincipal?: boolean;
@@ -64,7 +65,7 @@ function signatureRows(doc: jsPDF, startY: number, rows: [string, string | null]
 const lastY = (doc: jsPDF) => (doc as any).lastAutoTable.finalY as number;
 
 async function build({ form, applicant, summary, signatures: s, byPrincipal }: StaffFormData) {
-  const principalRow: [string, string | null][] = [['Principal', s.principal], ['', null], ['Secretary', null]];
+  const principalRow: [string, string | null][] = [['Signature of the Applicant', s.applicant], ['Principal', s.principal], ['Secretary', null]];
   const doc = new jsPDF();
   const meta = FORMS[form.kind];
   const d = form.details;
@@ -118,15 +119,17 @@ async function build({ form, applicant, summary, signatures: s, byPrincipal }: S
     });
     if (form.kind === 'cl') {
       const need = (type: string) => (d.leaveType === type ? `${d.days} day${d.days > 1 ? 's' : ''}: ${dates}` : '');
+      // casual leave runs out into loss of pay: each row lists its own dates
+      const part = (p?: Part) => (p?.days ? `${p.days} day${p.days > 1 ? 's' : ''}: ${p.dates.map(day).join(', ')}` : '');
       autoTable(doc, {
         ...base, startY: lastY(doc),
         head: [['', 'Leave availed this year (Days)', 'Leave in credit (Days)', 'Leave required (No. of days with date)']],
         headStyles: { fillColor: [255, 255, 255], textColor: BLUE, lineColor: BLUE, lineWidth: 0.25, halign: 'center' },
         body: [
-          [b('Casual Leave (CL)'), String(summary.clYear), String(summary.clThisMonth + summary.overallCl), need('CL')],
+          [b('Casual Leave (CL)'), String(summary.clYear), String(summary.clThisMonth + summary.overallCl), part(form.split?.cl)],
           [b('Special Leave / Vacation Leave'), '', '', need('Special')],
           [b('Medical Leave (ML)'), '', '', need('ML')],
-          [b('Loss of Pay (LOP)'), String(summary.lopYear), '', ''],
+          [b('Loss of Pay (LOP)'), String(summary.lopYear), '', part(form.split?.lop)],
         ],
         columnStyles: { 0: { cellWidth: 52 }, 1: { cellWidth: 36, halign: 'center' }, 2: { cellWidth: 32, halign: 'center' } },
       });

@@ -8,6 +8,7 @@ import {
   getEffectiveClassTimetable,
   getAllMasterPeriodSlots,
   getLiveClasses,
+  getTimetableChanges,
 } from '../../controllers/timetable/timetable-display.controller.js';
 import { getClassReport, getFacultyReport } from '../../controllers/timetable/timetable-report.controller.js';
 
@@ -31,6 +32,9 @@ router.get('/class/:classId', getClassTimetable);
 
 // Get effective class timetable with alteration overlay for a specific date
 router.get('/view/:classId', getEffectiveClassTimetable);
+
+// Approved cover still to come, for a class or a teacher
+router.get('/changes/:kind/:id', authorize('student', 'faculty', 'department-admin', 'superadmin', 'executiveadmin', 'academicadmin', 'secretary'), getTimetableChanges);
 
 // Get faculty timetable
 router.get('/faculty/:facultyId', getFacultyTimetable);

@@ -25,7 +25,10 @@ class _TimetablePageState extends ConsumerState<TimetablePage> {
       appBar: AppBar(title: const Text('Timetable')),
       body: AsyncBody(
         value: tt,
-        onRefresh: () => ref.reload(timetableProvider),
+        onRefresh: () {
+          ref.invalidate(classChangesProvider);
+          return ref.refresh(timetableProvider.future);
+        },
         builder: (d) {
           final slots = ((d['slots'] as List?) ?? const [])
               .map((e) => Map<String, dynamic>.from(e as Map))
@@ -40,6 +43,8 @@ class _TimetablePageState extends ConsumerState<TimetablePage> {
           final cls = master['class'] is Map ? (master['class'] as Map)['name'] : null;
           final today = slots.where((s) => s['day'] == _days[_day]).toList()
             ..sort((a, b) => (_p(a)['id'] as num).compareTo(_p(b)['id'] as num));
+
+          final altered = changesOn(ref.watch(classChangesProvider).value ?? const [], _days[_day]);
 
           return Column(children: [
             Align(
@@ -95,7 +100,11 @@ class _TimetablePageState extends ConsumerState<TimetablePage> {
                   const Padding(
                       padding: EdgeInsets.symmetric(vertical: 24),
                       child: Center(child: Text('No classes', style: TextStyle(color: AppColors.muted)))),
-                for (final s in today) Padding(padding: const EdgeInsets.only(bottom: 10), child: _SlotCard(slot: s)),
+                for (final s in today) ...[
+                  Padding(padding: const EdgeInsets.only(bottom: 10), child: _SlotCard(slot: s)),
+                  for (final c in altered)
+                    if (c['periodSlotId'] == _p(s)['id']) Padding(padding: const EdgeInsets.fromLTRB(8, 0, 8, 10), child: changeLine(c)),
+                ],
                 Card(
                   child: Column(children: [
                     const ListTile(title: Text('Class Administration', style: TextStyle(fontWeight: FontWeight.w700))),

@@ -15,7 +15,7 @@ import {
     checkIfClassIncharge,
     checkIfDepartmentAdmin,
     getDepartmentAdminId,
-    getPendingLeavesForMentor,
+    getPendingLeavesForMentor, getApprovedByMe,
     mentorDecideLeave
 } from '../../controllers/student/studentLeaveApproval.controller.js';
 import { 
@@ -44,6 +44,7 @@ router.get(
     getMyLeaveApplications
 );
 
+router.get('/done/:stage', protect, authorize('faculty', 'department-admin'), getApprovedByMe);
 router.get('/pending/mentor', protect, authorize('faculty', 'department-admin'), getPendingLeavesForMentor);
 router.patch('/:id/mentor/:action', protect, authorize('faculty', 'department-admin'), mentorDecideLeave);
 

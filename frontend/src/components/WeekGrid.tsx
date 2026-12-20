@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { formatPeriodTime } from '@/utils/periodTime';
 import { cellName, loadShortNames } from '@/utils/shortName';
+import { useTimetableChanges, type TimetableTarget } from '@/components/TimetableChanges';
 
 export interface GridPeriod { id: number; label: string; start?: string; end?: string; isBreak?: boolean }
 export interface GridEntry { name?: string; code?: string; lab?: boolean; details: [string, unknown][] }
@@ -19,11 +20,17 @@ const minutes = (time?: string) => {
   return Number.isFinite(m) ? (h < 7 ? h + 12 : h) * 60 + m : NaN;
 };
 
-export function WeekGrid({ days, periods, entries }: {
+export function WeekGrid({ days, periods, entries, changesFor }: {
   days: string[];
   periods: GridPeriod[];
   entries: (day: string, periodId: number) => GridEntry[];
+  /** whose approved leave cover to mark in the hours it falls in */
+  changesFor?: TimetableTarget;
 }) {
+  const changes = useTimetableChanges(changesFor);
+  const marks = (day: string, periodId: number) => changes
+    .filter((c) => c.periodSlotId === periodId && new Date(`${c.date}T00:00:00`).toLocaleDateString('en-US', { weekday: 'long' }) === day)
+    .map((c) => `${new Date(`${c.date}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}: ${c.mine ? `you take ${c.className}` : c.substitute}`);
   const [now, setNow] = useState(() => new Date());
   const [open, setOpen] = useState<{ title: string; entries: GridEntry[]; live: boolean } | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -59,6 +66,10 @@ export function WeekGrid({ days, periods, entries }: {
               {periods.map((p) => {
                 const found = p.isBreak ? [] : entries(day, p.id);
                 const live = day === today && time >= minutes(p.start) && time < minutes(p.end);
+                const altered = marks(day, p.id);
+                const note = altered.map((line) => (
+                  <div key={line} className="mt-0.5 rounded-md bg-amber-100 px-1 text-[10px] font-semibold leading-tight text-amber-900">{line}</div>
+                ));
                 if (!found.length) {
                   return (
                     <td key={p.id}>
@@ -66,6 +77,7 @@ export function WeekGrid({ days, periods, entries }: {
                         className={`h-9 rounded-xl text-xs leading-9 ${p.isBreak ? 'bg-amber-50 text-amber-600' : 'bg-gray-50 text-gray-300'} ${live ? 'ring-2 ring-green-500' : ''}`}>
                         {p.isBreak ? '☕' : '–'}
                       </div>
+                      {note}
                     </td>
                   );
                 }
@@ -77,6 +89,7 @@ export function WeekGrid({ days, periods, entries }: {
                       {found.map((e) => cellName(e, typed)).join(' / ')}
                       {live && <span aria-label="Live now" className="absolute right-1 top-1 h-2 w-2 animate-pulse rounded-full bg-green-500" />}
                     </button>
+                    {note}
                   </td>
                 );
               })}

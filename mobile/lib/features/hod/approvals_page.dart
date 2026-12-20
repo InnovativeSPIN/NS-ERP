@@ -103,11 +103,17 @@ class PrincipalApprovalsPage extends ConsumerWidget {
   const PrincipalApprovalsPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => Scaffold(
-        appBar: AppBar(title: const Text('Leave approvals')),
-        body: LeaveApprovals(
-          canDecide: !(ref.watch(sessionProvider).user?.isReadOnlyPrincipal ?? false),
-          approved: 'Leave approved',
+  Widget build(BuildContext context, WidgetRef ref) => DefaultTabController(
+        length: 2,
+        child: Scaffold(
+          appBar: AppBar(title: const Text('Leave approvals'), bottom: const TabBar(tabs: [Tab(text: 'Waiting'), Tab(text: 'Approved')])),
+          body: TabBarView(children: [
+            LeaveApprovals(
+              canDecide: !(ref.watch(sessionProvider).user?.isReadOnlyPrincipal ?? false),
+              approved: 'Leave approved',
+            ),
+            const ApprovedByMe(),
+          ]),
         ),
       );
 }
@@ -130,11 +136,11 @@ class HodApprovalsPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return DefaultTabController(
-      length: 3,
+      length: 4,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Approvals'),
-          bottom: const TabBar(tabs: [Tab(text: 'Staff leave'), Tab(text: 'Student leave'), Tab(text: 'Attendance')]),
+          bottom: const TabBar(tabs: [Tab(text: 'Staff leave'), Tab(text: 'Student leave'), Tab(text: 'Attendance'), Tab(text: 'Approved')]),
         ),
         body: TabBarView(children: [
           const LeaveApprovals(approved: 'Approved and sent on for final approval'),
@@ -169,6 +175,7 @@ class HodApprovalsPage extends ConsumerWidget {
               );
             },
           ),
+          const ApprovedByMe(studentStages: 'dept-admin,mentor'),
         ]),
       ),
     );

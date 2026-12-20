@@ -1,6 +1,7 @@
 import { scheduleFor } from '@/utils/periodTimes';
 import { WeekGrid, activityName } from '@/components/WeekGrid';
 import { TimetableDownload } from '@/components/TimetableDownload';
+import { TimetableChanges } from '@/components/TimetableChanges';
 import { useState, useEffect } from 'react';
 import { AdminLayout } from '@/pages/admin/executive/components/layout/AdminLayout';
 import { Button } from '@/pages/admin/superadmin/components/ui/button';
@@ -361,6 +362,10 @@ export default function ExecutiveTimeTable({ Layout = AdminLayout, title = 'Exec
           </div>
         </div>
 
+        {(target === 'class' ? selectedClassId : selectedFacultyId) && (
+          <TimetableChanges kind={target} id={target === 'class' ? selectedClassId : selectedFacultyId} />
+        )}
+
         {/* Compact Filter Controls Card */}
         <div className="bg-card border rounded-lg p-3 shadow-sm space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -494,6 +499,7 @@ export default function ExecutiveTimeTable({ Layout = AdminLayout, title = 'Exec
         ) : (
           <div className="bg-card border rounded-lg shadow-sm p-2">
             <WeekGrid
+              changesFor={{ kind: target, id: target === 'class' ? selectedClassId : selectedFacultyId }}
               days={DAYS}
               periods={displayPeriods.map((p) => {
                 const semester = target === 'class' ? (classes.find((c) => c.id.toString() === selectedClassId) as { semester?: number } | undefined)?.semester : undefined;

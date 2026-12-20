@@ -6,6 +6,7 @@ import '../../core/api.dart';
 import '../../core/files.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../staff/leave_forms.dart' show ApprovedByMe;
 import 'data.dart';
 
 String _day(dynamic v) {
@@ -294,5 +295,6 @@ class SubstitutionsPage extends StatelessWidget {
             );
           })
         ),
+        ('Approved', const ApprovedByMe(studentStages: 'mentor,class-incharge')),
       ]);
 }

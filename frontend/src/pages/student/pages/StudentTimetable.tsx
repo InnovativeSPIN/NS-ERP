@@ -344,6 +344,7 @@ const StudentClassTimetable: React.FC = () => {
         </CardHeader>
         <CardContent className="px-3 pb-3">
           <WeekGrid
+            changesFor={{ kind: 'class', id: 'me' }}
             days={DAYS}
             periods={displayCols.map((col, i) => col.type === 'break'
               ? { id: -(i + 1), label: col.label, start: col.startTime, end: col.endTime, isBreak: true }

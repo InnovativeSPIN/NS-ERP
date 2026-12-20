@@ -10,7 +10,8 @@ import { downloadStaffForm } from '@/utils/staffLeaveFormPdf';
 type Kind = 'cl' | 'od' | 'permission';
 type Summary = { clThisMonth: number; overallCl: number; lopThisMonth: number; lopYear: number; clYear: number; odThisMonth: number; odYear: number; permissionThisMonth: number };
 type Hour = { id: number; periodSlotId: number; masterId: number; date: string; periodLabel: string; className: string; subject: string; substitute: string; substituteId: number; status: 'pending' | 'accepted' | 'rejected' };
-type Form = { id: number; kind: Kind; from_date: string; to_date: string; status: string; remarks: string | null; details: any; hours: Hour[]; name?: string; department?: string };
+type Split = { cl: { days: number; dates: string[] }; lop: { days: number; dates: string[] } };
+type Form = { split?: Split; id: number; kind: Kind; from_date: string; to_date: string; status: string; remarks: string | null; details: any; hours: Hour[]; name?: string; department?: string };
 type Period = { key: string; date: string; periodLabel: string; start: string; end: string; className: string; subject: string };
 type Staff = { id: number; name: string; busy: string[] };
 type Work = { name: string; description: string; facultyId: string };
@@ -40,6 +41,8 @@ const STATUS: Record<string, [string, string]> = {
 const DEAD = ['rejected', 'cancelled', 'reversed'];
 const IN_FORCE = ['approved', 'cancel_requested'];
 const day = (iso: string) => iso.split('-').reverse().join('-');
+const splitText = ({ cl, lop }: Split) => [[cl, 'Casual Leave'] as const, [lop, 'Loss of Pay'] as const]
+  .filter(([p]) => p.days).map(([p, name]) => `${name}: ${p.days} day${p.days > 1 ? 's' : ''} (${p.dates.map(day).join(', ')})`).join(' · ');
 const dates = (f: Form) => (f.from_date === f.to_date ? day(f.from_date) : `${day(f.from_date)} to ${day(f.to_date)}`);
 const input = 'w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900';
 
@@ -174,7 +177,7 @@ export function StaffLeaveForm({ kind }: { kind: Kind }) {
   const [busy, setBusy] = useState(false);
   const empty = { from: '', to: '', purpose: '', place: '', address: '', leaveType: 'CL', half: '', slot: 'morning' };
   const [f, setF] = useState(empty);
-  const [hours, setHours] = useState<{ periods: Period[]; staff: Staff[]; clUsed?: string | null } | null>(null);
+  const [hours, setHours] = useState<{ periods: Period[]; staff: Staff[]; clUsed?: string | null; split?: Split | null } | null>(null);
   const [chosen, setChosen] = useState<Record<string, string>>({});
   const [works, setWorks] = useState<Work[]>([]);
   const load = useCallback(() => api('/me').then(setData).catch((e) => setError(e.message)), []);
@@ -295,6 +298,7 @@ export function StaffLeaveForm({ kind }: { kind: Kind }) {
         ))}
         {hours && <div><button type="button" onClick={() => setWorks([...works, { name: '', description: '', facultyId: '' }])} className={small}><Plus className="h-4 w-4" /> Add work</button></div>}
         {clTaken && <p className="mt-3 text-sm text-red-600" role="alert">You have already used your casual leave for {clTaken}. Choose another type of leave.</p>}
+        {leaveType === 'CL' && !!f.from && !!hours?.split?.lop.days && <p className="mt-3 text-sm font-medium text-amber-700" role="status">{splitText(hours.split)}</p>}
         {error && <p className="mt-3 text-sm text-red-600" role="alert">{error}</p>}
         <button type="submit" disabled={busy || !allGiven || (kind === 'cl' && !leaveType)} className="mt-4 rounded-lg bg-[#511414] px-5 py-2 text-sm font-semibold text-white disabled:opacity-50">Submit form</button>
       </form>
@@ -339,6 +343,7 @@ function FormRow({ x, reload, others, canPrint, children }: { x: Form; reload: (
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold">{others ? `${x.name} · ${x.department} · ` : ''}{NAMES[x.kind]} · {dates(x)}{x.details.half ? ` (half day, ${x.details.half})` : ''}</p>
           <p className="text-xs text-gray-500">{x.details.purpose}{x.remarks ? ` · ${x.remarks}` : ''}</p>
+          {!!x.split?.lop.days && <p className="text-xs font-medium text-amber-700">{splitText(x.split)}</p>}
         </div>
         <Badge status={x.status} />
         <button type="button" onClick={() => downloadStaffForm(x.id).catch(problem)} className={small}><Download className="h-4 w-4" /> Download</button>
@@ -373,7 +378,7 @@ function FormRow({ x, reload, others, canPrint, children }: { x: Form; reload: (
 type StudentRow = { id: number; startDate: string; endDate: string; reason: string; student?: { firstName: string; lastName: string; rollNumber?: string } };
 
 /** Student leaves waiting for this login: as the student's mentor, or as HOD. */
-function StudentLeaves({ stage }: { stage: 'mentor' | 'dept-admin' }) {
+function StudentLeaves({ stage, done }: { stage: 'mentor' | 'dept-admin'; done?: boolean }) {
   const [rows, setRows] = useState<StudentRow[]>([]);
   const call = async (path: string, method = 'GET', body?: unknown) => {
     const res = await fetch(`/api/v1/student-leaves/approvals${path}`, { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
@@ -381,7 +386,7 @@ function StudentLeaves({ stage }: { stage: 'mentor' | 'dept-admin' }) {
     if (!res.ok) throw new Error(json.error || json.message || 'Something went wrong. Try again.');
     return json.data;
   };
-  const load = useCallback(() => call(`/pending/${stage}`).then(setRows).catch(problem), [stage]); // eslint-disable-line react-hooks/exhaustive-deps
+  const load = useCallback(() => call(`/${done ? 'done' : 'pending'}/${stage}`).then(setRows).catch(problem), [stage, done]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load(); }, [load]);
   const decide = (row: StudentRow, action: 'approved' | 'rejected') => {
     const remarks = action === 'approved' ? '' : window.prompt('Why are you rejecting this leave?');
@@ -391,7 +396,7 @@ function StudentLeaves({ stage }: { stage: 'mentor' | 'dept-admin' }) {
   if (!rows.length) return null;
   return (
     <section className={card}>
-      <h3 className="font-serif text-lg font-bold">{stage === 'mentor' ? 'My mentees\' leave requests' : 'Student leave requests'}</h3>
+      <h3 className="font-serif text-lg font-bold">{stage === 'mentor' ? 'My mentees\' leave requests' : 'Student leave requests'}{done ? ' you approved' : ''}</h3>
       <ul className="divide-y">
         {rows.map((r) => (
           <li key={r.id} className="flex flex-wrap items-center gap-3 py-3">
@@ -399,8 +404,12 @@ function StudentLeaves({ stage }: { stage: 'mentor' | 'dept-admin' }) {
               <p className="text-sm font-semibold">{r.student?.firstName} {r.student?.lastName} <span className="font-normal text-gray-500">{r.student?.rollNumber}</span></p>
               <p className="text-xs text-gray-600">{day(r.startDate)}{r.endDate !== r.startDate ? ` to ${day(r.endDate)}` : ''} · {r.reason}</p>
             </div>
-            <button type="button" onClick={() => decide(r, 'approved')} className={yes}><Check className="h-4 w-4" /> Approve</button>
-            <button type="button" onClick={() => decide(r, 'rejected')} className={no}><X className="h-4 w-4" /> Reject</button>
+            {done ? <Badge status="approved" /> : (
+              <>
+                <button type="button" onClick={() => decide(r, 'approved')} className={yes}><Check className="h-4 w-4" /> Approve</button>
+                <button type="button" onClick={() => decide(r, 'rejected')} className={no}><X className="h-4 w-4" /> Reject</button>
+              </>
+            )}
           </li>
         ))}
       </ul>
@@ -579,7 +588,13 @@ export function LeaveApplication({ role }: { role: 'faculty' | 'hod' | 'office' 
           {role === 'hod' && <StudentLeaves stage="dept-admin" />}
         </div>
       )}
-      {tab === 'approved' && list(queue?.approved, 'No approved requests from others yet.', true)}
+      {tab === 'approved' && (
+        <div className="space-y-5">
+          {list(queue?.approved, 'You have not approved or accepted any staff request yet.', true)}
+          {staff && <StudentLeaves stage="mentor" done />}
+          {role === 'hod' && <StudentLeaves stage="dept-admin" done />}
+        </div>
+      )}
     </div>
   );
 }

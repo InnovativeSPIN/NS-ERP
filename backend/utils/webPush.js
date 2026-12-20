@@ -187,7 +187,7 @@ models.PushNotification.addHook('afterCreate', 'webPush', (note, options) => que
 models.PushNotification.addHook('afterBulkCreate', 'webPush', (notes, options) => queue(notes, options));
 // Where each kind of notice opens, per login
 const PAGES = {
-  leave: { faculty: '/faculty/leave-management', 'department-admin': '/admin/department-admin/leave', student: '/student/academics/leave', executiveadmin: '/admin/executive/leave-requests' },
+  leave: { faculty: '/faculty/leave-management', 'department-admin': '/admin/department-admin/leave', student: '/student/academics/leave', executiveadmin: '/admin/executive/leave-forms/approvals' },
   course_plan: { faculty: '/faculty/course-plan', 'department-admin': '/admin/department-admin/course-plan-approvals' },
   timetable: { faculty: '/faculty/timetable', student: '/student/academics/timetable' },
 };

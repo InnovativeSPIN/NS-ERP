@@ -69,3 +69,7 @@ final syllabusProvider = FutureProvider.autoDispose.family<List<Map<String, dyna
 /// Number of unread notifications, for the bell badge.
 final unreadCountProvider = Provider.autoDispose<int>(
     (ref) => ref.watch(notificationsProvider).value?.unread ?? 0);
+
+/// Approved leave cover still to come for the student's class.
+final classChangesProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async =>
+    [for (final c in await Api.instance.data('/timetable-display/changes/class/me') as List) Map<String, dynamic>.from(c as Map)]);

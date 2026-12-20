@@ -224,3 +224,17 @@ void showSnack(BuildContext context, String msg, {bool error = false}) {
       behavior: SnackBarBehavior.floating,
     ));
 }
+
+/// Approved cover falling on [day] (e.g. "Monday"), from /timetable-display/changes.
+List<Map<String, dynamic>> changesOn(List<Map<String, dynamic>> changes, String day) => [
+      for (final c in changes)
+        if (const ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'][DateTime.parse('${c['date']}').weekday - 1] == day) c
+    ];
+
+/// "12 Jan: Kumar takes this hour"
+Widget changeLine(Map<String, dynamic> c) {
+  final d = DateTime.parse('${c['date']}');
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return Text('${d.day} ${months[d.month - 1]}: ${c['mine'] == true ? 'you take this hour' : '${c['substitute']} takes this hour'}',
+      style: const TextStyle(color: Color(0xFF92400E), fontWeight: FontWeight.w700, fontSize: 13));
+}

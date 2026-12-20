@@ -84,6 +84,23 @@ export const DEAD = ['rejected', 'cancelled', 'reversed'];
 /** Approved leave stays in force until the Super Admin agrees to reverse it. */
 export const IN_FORCE = ['approved', 'cancel_requested'];
 
+/** Which of the leave's days are casual leave and which are loss of pay, in date order. `left`: CL still free per month (YYYY-MM). */
+export function splitCl(dates, half, left) {
+  const free = { ...left };
+  const cl = { days: 0, dates: [] };
+  const lop = { days: 0, dates: [] };
+  const put = (row, date, days) => { if (days > 0) { row.days += days; row.dates.push(date); } };
+  for (const date of dates) {
+    const want = half ? 0.5 : 1;
+    const month = date.slice(0, 7);
+    const take = Math.min(want, free[month] || 0);
+    free[month] = (free[month] || 0) - take;
+    put(cl, date, take);
+    put(lop, date, want - take);
+  }
+  return { cl, lop };
+}
+
 /** Casual leave still free in one month (YYYY-MM), for that month's `entries` of every live request. */
 export function clLeft(entries, month, adjustments = []) {
   const taken = entries.filter((e) => e.kind === 'cl').reduce((n, e) => n + workingDates(e.from, e.to).filter((d) => d.startsWith(month)).length * (e.half ? 0.5 : 1), 0);

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
 import '../../core/short_name.dart';
 import '../../core/theme.dart';
@@ -38,7 +39,10 @@ class _State extends ConsumerState<FacultyTimetablePage> {
       appBar: AppBar(title: Text(widget.header == null ? 'My Timetable' : 'Timetable'), bottom: widget.header),
       body: AsyncBody(
         value: tt,
-        onRefresh: () => ref.reload(source),
+        onRefresh: () {
+          ref.invalidate(timetableChangesProvider);
+          return ref.refresh(source.future);
+        },
         builder: (list) {
           // Every class the faculty teaches, flattened for the chosen day
           final rows = <Map<String, dynamic>>[];
@@ -50,7 +54,29 @@ class _State extends ConsumerState<FacultyTimetablePage> {
             }
           }
           rows.sort((a, b) => '${a['period']['startTime']}'.compareTo('${b['period']['startTime']}'));
+          // own timetable only: the HOD's class view has its own [source]
+          final changes = widget.source == null ? ref.watch(timetableChangesProvider).value ?? const [] : const <Map<String, dynamic>>[];
+          final altered = changesOn(changes, _days[_day]);
+          // hours this teacher covers that day are extra: they are not in their own rows
+          final covers = [for (final c in altered) if (c['mine'] == true) c];
           return Column(children: [
+            if (changes.isNotEmpty)
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 160),
+                child: SingleChildScrollView(
+                  child: SectionCard(
+                    title: 'Changes for approved leave',
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      for (final c in changes)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: Text('${DateFormat('EEE d MMM').format(DateTime.parse('${c['date']}'))}, period ${c['periodLabel']}  •  ${c['className']}  •  ${c['subject']}: '
+                              '${c['mine'] == true ? 'you take it' : '${c['substitute']} takes it'} for ${c['original']}'),
+                        ),
+                    ]),
+                  ),
+                ),
+              ),
             SizedBox(
               height: 52,
               child: ListView(
@@ -78,13 +104,26 @@ class _State extends ConsumerState<FacultyTimetablePage> {
                       icon: Icons.calendar_month_outlined,
                       title: 'No timetable yet',
                       subtitle: 'Your classes will appear here once the timetable is published.')
-                  : rows.isEmpty
+                  : rows.isEmpty && covers.isEmpty
                       ? const EmptyState(icon: Icons.free_breakfast_outlined, title: 'No classes this day')
                       : ListView.separated(
                           padding: const EdgeInsets.all(16),
-                          itemCount: rows.length,
+                          itemCount: rows.length + covers.length,
                           separatorBuilder: (_, __) => const SizedBox(height: 10),
                           itemBuilder: (_, i) {
+                            if (i >= rows.length) {
+                              final c = covers[i - rows.length];
+                              return Card(
+                                child: ListTile(
+                                  leading: CircleAvatar(
+                                    backgroundColor: AppColors.beigeLight,
+                                    child: Text('${c['periodLabel']}', style: const TextStyle(color: AppColors.maroon, fontWeight: FontWeight.w800)),
+                                  ),
+                                  title: Text('${c['subject']}  •  ${c['className']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                                  subtitle: changeLine(c),
+                                ),
+                              );
+                            }
                             final r = rows[i];
                             return Card(
                               child: ListTile(
@@ -94,11 +133,15 @@ class _State extends ConsumerState<FacultyTimetablePage> {
                                       style: const TextStyle(color: AppColors.maroon, fontWeight: FontWeight.w800)),
                                 ),
                                 title: Text('${shortName(typed, r['subject']['code'], r['subject']['name'])}  •  ${r['subject']['name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                                subtitle: Text(
-                                    '${r['className']}  •  ${_hm(r['period']['startTime'])} - ${_hm(r['period']['endTime'])}'
-                                    '${widget.source != null && r['faculty'] is Map ? '  •  ${r['faculty']['name']}' : ''}'
-                                    '${r['sessionType'] == 'lab' ? '  •  Lab' : ''}'
-                                    '${r['room'] != null ? '  •  ${r['room']}' : ''}'),
+                                subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                  Text(
+                                      '${r['className']}  •  ${_hm(r['period']['startTime'])} - ${_hm(r['period']['endTime'])}'
+                                      '${widget.source != null && r['faculty'] is Map ? '  •  ${r['faculty']['name']}' : ''}'
+                                      '${r['sessionType'] == 'lab' ? '  •  Lab' : ''}'
+                                      '${r['room'] != null ? '  •  ${r['room']}' : ''}'),
+                                  for (final c in altered)
+                                    if (c['mine'] != true && c['periodSlotId'] == r['period']['id']) changeLine(c),
+                                ]),
                               ),
                             );
                           },

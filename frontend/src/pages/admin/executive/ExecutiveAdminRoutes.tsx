@@ -1,3 +1,4 @@
+import { useAuth } from '@/contexts/AuthContext';
 import { LeaveApplication, StaffLeaveOverview } from '@/components/staffLeave/StaffLeave';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import ExecutiveProtectedRoute from './components/common/ProtectedRoute';
@@ -24,6 +25,12 @@ import SupportStaff from '@/pages/admin/SupportStaff';
 import { AdminLayout } from './components/layout/AdminLayout';
 import NotFound from '@/pages/auth/NotFound';
 
+// only the secretary still reads the old list; everyone else decides under Form Approvals
+function LeaveRequestsPage() {
+  const { user } = useAuth();
+  return user?.role === 'secretary' ? <ExecutiveLeaveRequests /> : <Navigate to="/admin/executive/leave-forms/approvals" replace />;
+}
+
 const ExecutiveAdminRoutes = () => (
   <ExecutiveProtectedRoute>
     <Routes>
@@ -45,7 +52,7 @@ const ExecutiveAdminRoutes = () => (
       <Route path="support-staff" element={<AdminLayout><SupportStaff /></AdminLayout>} />
       <Route path="course-plans" element={<AdminLayout><CoursePlans /></AdminLayout>} />
       <Route path="transfer-certificates" element={<AdminLayout><TransferCertificates /></AdminLayout>} />
-      <Route path="leave-requests" element={<ExecutiveLeaveRequests />} />
+      <Route path="leave-requests" element={<LeaveRequestsPage />} />
       <Route path="leave-forms/approvals" element={<AdminLayout><LeaveApplication role="office" /><StaffLeaveOverview /></AdminLayout>} />
       <Route path="academic-performance" element={<AcademicPerformance />} />
       <Route path="announcements" element={<ExecutiveAnnouncements />} />

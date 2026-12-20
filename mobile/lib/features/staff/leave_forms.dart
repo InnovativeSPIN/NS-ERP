@@ -10,9 +10,10 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import '../../core/api.dart';
-import '../../core/resource.dart' show openPdf, saveFileAs;
+import '../../core/resource.dart' show saveFileAs;
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import 'leave_form_pdf.dart';
 
 typedef _Row = Map<String, dynamic>;
 
@@ -32,6 +33,52 @@ const _muted = TextStyle(color: AppColors.muted, fontSize: 13);
 
 final myLeaveFormsProvider = FutureProvider.autoDispose<_Row>((ref) async => Map<String, dynamic>.from(await Api.instance.data('/staff-leave/me') as Map));
 final leaveFormQueueProvider = FutureProvider.autoDispose<List<_Row>>((ref) async => _rows((await Api.instance.data('/staff-leave/approvals') as Map)['waiting']));
+
+/// What this login has approved or accepted: staff forms, then student leave at each of its [studentStages].
+final _approvedByMeProvider = FutureProvider.autoDispose.family<(List<_Row>, List<_Row>), String>((ref, studentStages) async {
+  final forms = _rows((await Api.instance.data('/staff-leave/approvals') as Map)['approved']);
+  final students = <_Row>[];
+  for (final stage in studentStages.split(',')) {
+    if (stage.isNotEmpty) students.addAll(_rows(await Api.instance.data('/student-leaves/approvals/done/$stage')));
+  }
+  return (forms, students);
+});
+
+class ApprovedByMe extends ConsumerWidget {
+  final String studentStages;
+  const ApprovedByMe({super.key, this.studentStages = ''});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => AsyncBody(
+        value: ref.watch(_approvedByMeProvider(studentStages)),
+        onRefresh: () => ref.refresh(_approvedByMeProvider(studentStages).future),
+        builder: (data) {
+          final (forms, students) = data;
+          return ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.all(16), children: [
+            if (forms.isEmpty && students.isEmpty)
+              const Padding(padding: EdgeInsets.only(top: 48), child: Center(child: Text('Nothing approved by you yet.'))),
+            for (final f in forms)
+              SectionCard(
+                title: '${f['name']}',
+                subtitle: '${_kinds[f['kind']]}  •  ${f['department']}',
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  StatusChip(_status[f['status']] ?? '${f['status']}'),
+                  const SizedBox(height: 6),
+                  ..._formLines(f),
+                  for (final h in f['hours'] as List? ?? const []) Text('${_day(h['date'])}, period ${h['periodLabel']}: ${h['substitute']}', style: _muted),
+                  TextButton.icon(icon: const Icon(Icons.download_outlined, size: 18), label: const Text('Download'), onPressed: () => _download(context, f)),
+                ]),
+              ),
+            for (final s in students)
+              SectionCard(
+                title: '${s['student']?['firstName'] ?? ''} ${s['student']?['lastName'] ?? ''}',
+                subtitle: 'Student leave  •  approved by you',
+                child: Text('${_day(s['startDate'])}${s['endDate'] != s['startDate'] ? ' to ${_day(s['endDate'])}' : ''}  •  ${s['reason'] ?? ''}', style: _muted),
+              ),
+          ]);
+        },
+      );
+}
 
 /// Runs one change and reports what the server said. True when it worked.
 Future<bool> _send(BuildContext context, Future<void> Function() change, [String? done]) async {
@@ -66,11 +113,24 @@ Widget _tiles(_Row s) => Wrap(spacing: 8, runSpacing: 8, children: [
         Chip(label: Text('$label: ${s[key]}')),
     ]);
 
+String _splitText(dynamic split) => [
+      for (final (key, name) in const [('cl', 'Casual Leave'), ('lop', 'Loss of Pay')])
+        if ((split[key]['days'] as num) > 0) '$name: ${split[key]['days']} day(s) (${(split[key]['dates'] as List).map(_day).join(', ')})',
+    ].join(' · ');
+
+/// The college form as the website prints it, saved where the person chooses.
+Future<void> _download(BuildContext context, _Row f) => _send(context, () async {
+      final data = await Api.instance.data('/staff-leave/forms/${f['id']}') as Map;
+      final bytes = await staffFormPdf(data);
+      if (context.mounted) await saveFileAs(context, '${f['kind']}-form-${f['from_date']}.pdf', bytes);
+    });
+
 List<Widget> _formLines(_Row f) {
   final details = f['details'] as Map? ?? const {};
   return [
     Text('${_dates(f)}${details['half'] != null ? ' (half day, ${details['half']})' : ''}', style: _muted),
     if ('${details['purpose'] ?? ''}'.isNotEmpty) Text('${details['purpose']}'),
+    if (f['split'] != null && (f['split']['lop']['days'] as num) > 0) Text(_splitText(f['split']), style: _muted),
     if ('${f['remarks'] ?? ''}' != '' && f['remarks'] != null) Text('Remarks: ${f['remarks']}', style: _muted),
     for (final w in details['departmentWork'] as List? ?? const [])
       Text('Department work: ${w['name']} → ${w['faculty']}${w['status'] == null ? '' : ' (${w['status']})'}', style: _muted),
@@ -172,14 +232,7 @@ class LeaveFormsPage extends ConsumerWidget {
                       TextButton.icon(
                           icon: const Icon(Icons.download_outlined, size: 18),
                           label: const Text('Download'),
-                          onPressed: () => openPdf(context, '${_kinds[f['kind']]} ${_day(f['from_date'])}', {
-                                'Staff': (mine['me'] as Map)['name'],
-                                'Department': (mine['me'] as Map)['department'],
-                                'Dates': _dates(f),
-                                'Status': _status[f['status']],
-                                'Purpose': (f['details'] as Map)['purpose'],
-                                'Classes': [for (final h in f['hours'] as List? ?? const []) {'Date': _day(h['date']), 'Period': h['periodLabel'], 'Class': h['className'], 'Staff': h['substitute']}],
-                              })),
+                          onPressed: () => _download(context, f)),
                       if (!_dead.contains(f['status']) && f['status'] != 'cancel_requested')
                         TextButton(onPressed: () => _cancel(context, ref, f), child: Text(f['status'] == 'approved' ? 'Request cancellation' : 'Cancel')),
                     ]),
@@ -216,6 +269,7 @@ class _ApplyState extends State<_ApplyPage> {
   final Map<String, dynamic> _chosen = {};
   final List<_Row> _works = [];
   String? _clUsed, _usedNow, _error;
+  dynamic _split;
   bool _loaded = false, _busy = false;
   int _asked = 0;
 
@@ -254,6 +308,7 @@ class _ApplyState extends State<_ApplyPage> {
       _chosen.clear();
       _error = null;
       _clUsed = null;
+      _split = null;
     });
     if (_from == null) return;
     final mine = ++_asked;
@@ -264,6 +319,7 @@ class _ApplyState extends State<_ApplyPage> {
         _periods = _rows(d['periods']);
         _staff = _rows(d['staff']);
         _clUsed = d['clUsed'] as String?;
+        _split = d['split'];
         _loaded = true;
       });
     } on ApiException catch (e) {
@@ -400,6 +456,7 @@ class _ApplyState extends State<_ApplyPage> {
             ),
           OutlinedButton.icon(onPressed: () => setState(() => _works.add({})), icon: const Icon(Icons.add), label: const Text('Add work')),
         ],
+        if (leaveType == 'CL' && _kind == 'cl' && _split != null && (_split['lop']['days'] as num) > 0) Text(_splitText(_split), style: const TextStyle(fontWeight: FontWeight.w700)),
         if (clTaken != null) Text('You have already used your casual leave for $clTaken. Choose another type of leave.', style: const TextStyle(color: AppColors.danger)),
         if (_error != null) Text(_error!, style: const TextStyle(color: AppColors.danger)),
         const SizedBox(height: 12),

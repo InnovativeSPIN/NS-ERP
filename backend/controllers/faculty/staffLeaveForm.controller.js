@@ -3,7 +3,7 @@ import asyncHandler from '../../middleware/async.js';
 import { models, sequelize } from '../../models/index.js';
 import { StaffLeaveForm, Signature, StaffLeaveAdjustment } from '../../models/StaffLeaveForm.model.js';
 import { STAFF_RECORD_OF } from '../../utils/teachingView.js';
-import { summarise, workingDates, clLeft, SLOTS, DEAD, IN_FORCE } from '../../utils/staffLeaveRules.js';
+import { summarise, workingDates, clLeft, splitCl, SLOTS, DEAD, IN_FORCE } from '../../utils/staffLeaveRules.js';
 import { todayLocal } from '../../utils/dates.js';
 import { periodsFor, staffFor } from '../../utils/leaveSubstitutes.js';
 import { hourNames } from '../../utils/hourLabels.js';
@@ -76,7 +76,7 @@ export async function entriesOf(ids, { pendingToo = false } = {}) {
   for (const f of forms) {
     const details = typeof f.details === 'string' ? JSON.parse(f.details) : f.details || {};
     const kind = f.kind === 'cl' ? { CL: 'cl', LOP: 'lop' }[details.leaveType] : f.kind;
-    if (kind) out.get(f.faculty_id)?.push({ kind, from: f.from_date, to: f.to_date, half: details.half });
+    if (kind) out.get(f.faculty_id)?.push({ kind, from: f.from_date, to: f.to_date, half: details.half, form: f.id });
   }
   // leave already approved through Leave Application counts too
   const leaves = await select(
@@ -102,7 +102,23 @@ async function clMonths(id, from, to) {
 }
 
 const monthName = (m) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' });
-const clUsed = (months) => months.filter((m) => m.left <= 0).map((m) => monthName(m.month)).join(', ');
+// used up only when no month the dates touch has any casual leave left; otherwise the days are split
+const clUsed = (months) => (months.every((m) => m.left <= 0) ? months.map((m) => monthName(m.month)).join(', ') : '');
+const leftByMonth = (entries, adjustments, dates) => Object.fromEntries(dates.map((d) => [d.slice(0, 7), clLeft(entries, d.slice(0, 7), adjustments)]));
+
+/** CL / loss of pay days of each casual leave form. A form gets the CL that the forms before it did not take. */
+async function splitsOf(forms) {
+  const mine = forms.filter((f) => f.kind === 'cl' && ['CL', 'LOP'].includes(f.details.leaveType));
+  const ids = [...new Set(mine.map((f) => f.faculty_id))];
+  const entries = await entriesOf(ids, { pendingToo: true });
+  const adjustments = await adjustmentsOf(ids);
+  return new Map(mine.map((f) => {
+    const dates = workingDates(f.from_date, f.to_date);
+    const before = (entries.get(f.faculty_id) || []).filter((e) => !(e.form >= f.id));
+    const left = f.details.leaveType === 'CL' ? leftByMonth(before, adjustments.get(f.faculty_id), dates) : {};
+    return [f.id, splitCl(dates, f.details.half, left)];
+  }));
+}
 
 export const getMine = asyncHandler(async (req, res, next) => {
   const id = staffId(req);
@@ -117,7 +133,9 @@ export const getMine = asyncHandler(async (req, res, next) => {
       WHERE applicantType = 'faculty' AND applicantId = :id AND leaveType IN ('Casual', 'Personal', 'On-Duty') AND status NOT IN ('rejected', 'cancelled')
       ORDER BY id DESC`, { id });
   // this month's casual leave, waiting requests included: the form turns the CL choice off
-  const clTaken = clUsed(await clMonths(id, today(), today())) || null;
+  // the month's first week, not today: a Sunday has no working date to find the month by
+  const month = today().slice(0, 7);
+  const clTaken = clUsed(await clMonths(id, `${month}-01`, `${month}-07`)) || null;
   res.json({ success: true, data: { byPrincipal: await isPrincipal(id), me, today: today(), clUsed: clTaken, summary: await balanceOf(id), forms, older } });
 });
 
@@ -147,9 +165,11 @@ async function withHours(forms) {
        JOIN classes c ON c.id = h.class_id JOIN subjects s ON s.id = h.subject_id
       WHERE h.form_id IN (:ids) ORDER BY h.alteration_date, h.period_slot_id`, { ids: forms.map((f) => f.id) }) : [];
   const names = await hourNames();
-  return forms.map((f) => ({
+  const parsed = forms.map((f) => ({ ...f, details: detailsOf(f) }));
+  const splits = await splitsOf(parsed);
+  return parsed.map((f) => ({
     ...f,
-    details: typeof f.details === 'string' ? JSON.parse(f.details) : f.details,
+    ...(splits.has(f.id) ? { split: splits.get(f.id) } : {}),
     hours: rows.filter((r) => r.form_id === f.id).map((r) => ({ ...r, periodLabel: names.ofMaster(r.masterId, r.periodSlotId) })),
   }));
 }
@@ -171,9 +191,10 @@ export const getPeriods = asyncHandler(async (req, res, next) => {
   const window = windowOf(req.query.kind, req.query);
   if (!isDate(window.from) || !isDate(window.to) || window.to < window.from) return next(new ErrorResponse('Choose valid dates', 400));
   if (workingDates(window.from, window.to).length > 120) return next(new ErrorResponse('That is too many days for one form', 400));
-  const used = req.query.kind === 'cl' ? clUsed(await clMonths(id, window.from, window.to)) : '';
+  const months = req.query.kind === 'cl' ? await clMonths(id, window.from, window.to) : [];
+  const split = months.length ? splitCl(workingDates(window.from, window.to), window.half, Object.fromEntries(months.map((m) => [m.month, m.left]))) : null;
   res.set('Cache-Control', 'no-store');
-  res.json({ success: true, data: { ...(await periodsFor(id, window)), clUsed: used || null } });
+  res.json({ success: true, data: { ...(await periodsFor(id, window)), clUsed: (months.length && clUsed(months)) || null, split } });
 });
 
 const tell = (values) => models.PushNotification.create({ category: 'hour_alteration', ...values }).catch((e) => console.warn('Notification failed:', e.message));
@@ -539,24 +560,29 @@ export const getForm = asyncHandler(async (req, res, next) => {
   const hodSigned = !own && ['hod_approved', 'vp_approved', ...IN_FORCE].includes(row.status);
   const officers = !own && ['vp_approved', ...IN_FORCE].includes(row.status) ? await officerSignatures() : {};
   // the covering staff sign their lines once they have accepted
-  const [{ hours }] = await withHours([row.get({ plain: true })]);
+  const [{ hours, split }] = await withHours([row.get({ plain: true })]);
   const alternates = await Promise.all(hours.map(async (h) => ({
     date: h.date, period: h.periodLabel, className: h.className, subject: h.subject, faculty: h.substitute,
     signature: h.status === 'accepted' ? await signatureOf('faculty', h.substituteId) : null,
   })));
   const form = row.get({ plain: true });
-  const details = typeof form.details === 'string' ? JSON.parse(form.details) : form.details;
+  const details = detailsOf(form);
+  const [who] = await select('SELECT role_id, email FROM faculty_profiles WHERE faculty_id = :id', { id: row.faculty_id });
+  const isVice = Object.values(STAFF_RECORD_OF).includes(String(who?.email).toLowerCase());
+  // the Vice Principal's signature may be saved under the office login
+  const applicantSign = await signatureOf('faculty', row.faculty_id) || (isVice ? (await officerSignatures()).vice : null);
+  const hodOwn = !own && !isVice && who?.role_id === 7;
   res.set('Cache-Control', 'no-store');
   res.json({
     success: true,
     data: {
-      form: { ...form, details: alternates.length ? { ...details, alternates } : details }, applicant, summary: summarise(all, today()),
+      form: { ...form, split, details: alternates.length ? { ...details, alternates } : details }, applicant, summary: summarise(all, today()),
       byPrincipal: own,
       signatures: {
-        applicant: await signatureOf('faculty', row.faculty_id),
-        hod: hodSigned ? await signatureOf('faculty', row.hod_id) : null,
-        vice: officers.vice || null,
-        principal: own ? await signatureOf('faculty', row.faculty_id) : IN_FORCE.includes(row.status) ? officers.principal || null : null,
+        applicant: applicantSign,
+        hod: hodOwn ? applicantSign : hodSigned ? await signatureOf('faculty', row.hod_id) : null,
+        vice: isVice ? applicantSign : officers.vice || null,
+        principal: own ? applicantSign : IN_FORCE.includes(row.status) ? officers.principal || null : null,
       },
     },
   });
@@ -575,9 +601,12 @@ export const getApprovals = asyncHandler(async (req, res, next) => {
   const scope = isHod(req) ? 'AND f.department_id = :dept AND s.faculty_id <> :me' : '';
   const values = { dept: req.user.department_id || 0, me };
   const waiting = stage ? await withHours(await formRows(`s.status = :open ${scope}`, { ...values, open: stage[0] })) : [];
-  const covered = staffId(req) ? (await select('SELECT DISTINCT form_id id FROM hour_alterations WHERE substitute_faculty_id = :me AND form_id IS NOT NULL', { me })).map((r) => r.id) : [];
-  const ors = [stage && `(1 = 1 ${scope})`, covered.length && 's.id IN (:covered)'].filter(Boolean);
-  const approved = ors.length ? await withHours(await formRows(`s.status IN ('approved', 'cancel_requested') AND (${ors.join(' OR ')})`, { ...values, covered })) : [];
+  const covered = staffId(req) ? (await select(`SELECT form_id id FROM hour_alterations WHERE substitute_faculty_id = :me AND form_id IS NOT NULL AND substitute_status = 'accepted'
+     UNION SELECT id FROM staff_leave_forms WHERE JSON_CONTAINS(details, JSON_OBJECT('facultyId', :me, 'status', 'accepted'), '$.departmentWork')`, { me })).map((r) => r.id) : [];
+  // Approved: what this login has already signed or accepted, wherever it has got to since
+  const signed = stage ? ['hod_approved', 'vp_approved', 'approved', 'cancel_requested'].slice(['hod_approved', 'vp_approved', 'approved'].indexOf(stage[1])) : [];
+  const ors = [stage && `(s.status IN (:signed) ${scope})`, covered.length && "(s.id IN (:covered) AND s.status NOT IN ('rejected', 'cancelled', 'reversed'))"].filter(Boolean);
+  const approved = ors.length ? await withHours(await formRows(`(${ors.join(' OR ')})`, { ...values, signed, covered })) : [];
   const classes = staffId(req) ? await select(
     `SELECT h.id, DATE_FORMAT(h.alteration_date, '%Y-%m-%d') date, h.period_slot_id periodSlotId, h.master_id masterId, f.Name name,
             CONCAT_WS(' ', c.name, c.section) className, sub.subject_name subject, s.kind

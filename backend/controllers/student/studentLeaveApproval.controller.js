@@ -562,3 +562,17 @@ export const mentorDecideLeave = asyncHandler(async (req, res, next) => {
     } catch (nErr) { console.error('[MENTOR-LEAVE] Notification Error:', nErr.message); }
     res.status(200).json({ success: true, message: `Leave ${action} by mentor`, data: leave });
 });
+
+// @desc   Student leave this login has approved at the given stage
+// @route  GET /api/v1/student-leaves/approvals/done/:stage
+export const getApprovedByMe = asyncHandler(async (req, res, next) => {
+    const columns = { mentor: ['mentor_id', 'mentor_approval_status'], 'class-incharge': ['class_incharge_id', 'class_incharge_approval_status'], 'dept-admin': ['department_admin_id', 'department_admin_approval_status'] }[req.params.stage];
+    if (!columns) return next(new ErrorResponse('Invalid stage', 400));
+    const data = await models.StudentLeave.findAll({
+        where: { [columns[0]]: req.user.faculty_id || 0, [columns[1]]: 'approved' },
+        include: [{ model: models.Student, as: 'student' }],
+        order: [['createdAt', 'DESC']],
+        limit: 100
+    });
+    res.status(200).json({ success: true, data });
+});

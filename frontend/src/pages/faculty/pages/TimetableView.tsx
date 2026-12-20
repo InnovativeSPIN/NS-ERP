@@ -1,5 +1,6 @@
 import { WeekGrid, activityName } from '@/components/WeekGrid';
 import { TimetableDownload } from '@/components/TimetableDownload';
+import { TimetableChanges } from '@/components/TimetableChanges';
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { MainLayout } from '@/pages/faculty/components/layout/MainLayout';
@@ -248,6 +249,7 @@ const FacultyIndividualTimetable: React.FC = () => {
 
     return (
       <WeekGrid
+        changesFor={{ kind: 'faculty', id: 'me' }}
         days={DAYS}
         periods={periodDetails.map((p, i) => ({
           id: p.id ?? -(i + 1), label: p.label, start: p.startTime, end: p.endTime,
@@ -273,6 +275,7 @@ const FacultyIndividualTimetable: React.FC = () => {
             Welcome back, {timetableData.faculty.name} • {timetableData.faculty.email}
           </p>
           <div className="flex flex-wrap gap-2">
+            <TimetableChanges kind="faculty" id="me" />
             <TimetableDownload kind="faculty" id="me" label="Download my timetable" />
             {timetableData.timetables[parseInt(selectedClassIndex)]?.class?.id && (
               <TimetableDownload kind="class" id={timetableData.timetables[parseInt(selectedClassIndex)].class.id} label="Download class timetable" />
