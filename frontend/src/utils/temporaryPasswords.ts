@@ -1,8 +1,11 @@
+
+import { askText } from '@/utils/dialog';
+
 type Account = { email: string; password: string };
 
 // Passwords the server made for new accounts. They cannot be read again later.
-export function showTemporaryPassword(account?: Account) {
-  if (account) window.prompt(`Temporary password for ${account.email}. Copy it now; it is not shown again.`, account.password);
+export async function showTemporaryPassword(account?: Account) {
+  if (account) await askText(`Temporary password for ${account.email}. Copy it now; it is not shown again.`, account.password);
 }
 
 export function downloadTemporaryPasswords(accounts: Account[] = []) {

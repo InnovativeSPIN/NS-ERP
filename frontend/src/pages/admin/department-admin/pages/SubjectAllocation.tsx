@@ -9,6 +9,7 @@ import {
   GraduationCap, FlaskConical, Building2, Pencil
 } from 'lucide-react';
 import { BulkUpload } from "@/components/common/BulkUpload";
+import { ask } from '@/utils/dialog';
 
 // ─────────────────────── Types ───────────────────────────────────────────────
 
@@ -464,7 +465,7 @@ export default function SubjectAllocation() {
   // ── Delete allocation ──────────────────────────────────────────────────────
 
   const handleDeleteAllocation = async (id: number) => {
-    if (!confirm('Remove this faculty assignment?')) return;
+    if (!await ask('Remove this faculty assignment?')) return;
     try {
       const data = await apiFetch(`/api/v1/department-admin/faculty-allocations/${id}`, { method: 'DELETE' });
       if (data.success) {
@@ -481,7 +482,7 @@ export default function SubjectAllocation() {
   // ── Unassign faculty from subject (one-to-one assignment) ───────────────────
 
   const handleUnassignSubject = async (subjectId: number, assignmentId: number) => {
-    if (!confirm('Remove the assigned faculty from this subject?')) return;
+    if (!await ask('Remove the assigned faculty from this subject?')) return;
 
     try {
       const data = await apiFetch(`/api/v1/department-admin/subjects/${subjectId}/assignments/${assignmentId}`, {
@@ -606,7 +607,7 @@ export default function SubjectAllocation() {
   // ── Delete curriculum mapping ───────────────────────────────────────────────
 
   const handleDeleteMapping = async (mappingId: number) => {
-    if (!confirm('Delete this curriculum mapping?')) return;
+    if (!await ask('Delete this curriculum mapping?')) return;
 
     try {
       const data = await apiFetch(`/api/v1/department-admin/subject-class-mappings/${mappingId}`, {

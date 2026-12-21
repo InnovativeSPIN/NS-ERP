@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Download, Printer, Trash2, Check, X, Plus, CalendarDays } from 'lucide-react';
 import { downloadStaffForm } from '@/utils/staffLeaveFormPdf';
+import { ask, askText } from '@/utils/dialog';
 
 type Kind = 'cl' | 'od' | 'permission';
 type Summary = { clThisMonth: number; overallCl: number; lopThisMonth: number; lopYear: number; clYear: number; odThisMonth: number; odYear: number; permissionThisMonth: number };
@@ -177,7 +178,7 @@ export function StaffLeaveForm({ kind }: { kind: Kind }) {
   const [busy, setBusy] = useState(false);
   const empty = { from: '', to: '', purpose: '', place: '', address: '', leaveType: 'CL', half: '', slot: 'morning' };
   const [f, setF] = useState(empty);
-  const [hours, setHours] = useState<{ periods: Period[]; staff: Staff[]; clUsed?: string | null; split?: Split | null } | null>(null);
+  const [hours, setHours] = useState<{ periods: Period[]; staff: Staff[]; clUsed?: string | null; split?: Split | null; slotsPassed?: string[] } | null>(null);
   const [chosen, setChosen] = useState<Record<string, string>>({});
   const [works, setWorks] = useState<Work[]>([]);
   const load = useCallback(() => api('/me').then(setData).catch((e) => setError(e.message)), []);
@@ -196,6 +197,9 @@ export function StaffLeaveForm({ kind }: { kind: Kind }) {
     return () => { current = false; };
   }, [kind, f.from, to, half, f.slot]);
 
+  // a permission time that is over today cannot be chosen
+  const passed = hours?.slotsPassed || [];
+  useEffect(() => { if (passed.includes(f.slot)) { const open = ['morning', 'evening'].find((s) => !passed.includes(s)); if (open) setF((v) => ({ ...v, slot: open })); } }, [passed.join(), f.slot]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!data) return <p className="p-4 text-sm text-gray-600" role="status">{error || 'Loading...'}</p>;
 
   const set = (key: keyof typeof empty) => (e: { target: { value: string } }) => setF({ ...f, [key]: e.target.value });
@@ -253,7 +257,7 @@ export function StaffLeaveForm({ kind }: { kind: Kind }) {
             <>
               {field('Permission date', <DateField label="Permission date" min={data.today} value={f.from} onChange={(from) => setF({ ...f, from })} />)}
               {field('Time', (
-                <Pick value={f.slot} onChange={(slot) => setF({ ...f, slot })} options={[['morning', 'Morning, 9.30 AM to 10.30 AM'], ['evening', 'Evening, 3.45 PM to 4.45 PM']]} />
+                <Pick value={f.slot} onChange={(slot) => setF({ ...f, slot })} options={[['morning', passed.includes('morning') ? 'Morning, 9.30 AM to 10.30 AM (already over)' : 'Morning, 9.30 AM to 10.30 AM', passed.includes('morning')], ['evening', passed.includes('evening') ? 'Evening, 3.45 PM to 4.45 PM (already over)' : 'Evening, 3.45 PM to 4.45 PM', passed.includes('evening')]]} />
               ))}
             </>
           ) : (
@@ -388,8 +392,8 @@ function StudentLeaves({ stage, done }: { stage: 'mentor' | 'dept-admin'; done?:
   };
   const load = useCallback(() => call(`/${done ? 'done' : 'pending'}/${stage}`).then(setRows).catch(problem), [stage, done]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load(); }, [load]);
-  const decide = (row: StudentRow, action: 'approved' | 'rejected') => {
-    const remarks = action === 'approved' ? '' : window.prompt('Why are you rejecting this leave?');
+  const decide = async (row: StudentRow, action: 'approved' | 'rejected') => {
+    const remarks = action === 'approved' ? '' : await askText('Why are you rejecting this leave?');
     if (remarks === null) return;
     call(`/${row.id}/${stage}/${action}`, 'PATCH', { remarks }).then(load).catch(problem);
   };
@@ -424,7 +428,7 @@ function OlderRequests() {
   const [rows, setRows] = useState<OldLeave[]>([]);
   const load = useCallback(() => fetch('/api/v1/leave/pending-approvals').then((r) => r.json()).then((j) => setRows(Array.isArray(j.data) ? j.data : [])).catch(() => {}), []);
   useEffect(() => { load(); }, [load]);
-  const decide = (id: number, status: 'approved' | 'rejected') => window.confirm(`${status === 'approved' ? 'Approve' : 'Reject'} this request?`) && fetch(`/api/v1/leave/${id}/status`, {
+  const decide = async (id: number, status: 'approved' | 'rejected') => await ask(`${status === 'approved' ? 'Approve' : 'Reject'} this request?`) && fetch(`/api/v1/leave/${id}/status`, {
     method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }),
   }).then(async (res) => { if (!res.ok) window.alert((await res.json().catch(() => ({}))).error || 'Something went wrong. Try again.'); load(); }).catch(problem);
   if (!rows.length) return null;
@@ -471,22 +475,22 @@ export function LeaveApplication({ role }: { role: 'faculty' | 'hod' | 'office' 
     method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action }),
   }).then(async (res) => { if (!res.ok) window.alert((await res.json().catch(() => ({}))).error || 'Something went wrong. Try again.'); load(); }).catch(problem);
   const answerWork = (w: GivenWork, accept: boolean) => api(`/forms/${w.formId}/work/${w.index}`, 'PUT', { accept }).then(load).catch(problem);
-  const decide = (row: Form, approve: boolean) => {
-    const remarks = approve ? '' : window.prompt('Why are you rejecting this form?');
+  const decide = async (row: Form, approve: boolean) => {
+    const remarks = approve ? '' : await askText('Why are you rejecting this form?');
     if (remarks === null) return;
-    if (approve && !window.confirm(`Approve the ${NAMES[row.kind]} form of ${row.name}?`)) return;
+    if (approve && !await ask(`Approve the ${NAMES[row.kind]} form of ${row.name}?`)) return;
     api(`/forms/${row.id}/decision`, 'PUT', { approve, remarks }).then(load).catch(problem);
   };
-  const cancel = (x: Form) => {
+  const cancel = async (x: Form) => {
     const approved = x.status === 'approved';
-    const reason = approved ? window.prompt('Why do you want to cancel this approved leave? The Super Admin decides.') : '';
-    if (reason === null || (!approved && !window.confirm('Cancel this request?'))) return;
+    const reason = approved ? await askText('Why do you want to cancel this approved leave? The Super Admin decides.') : '';
+    if (reason === null || (!approved && !await ask('Cancel this request?'))) return;
     api(`/forms/${x.id}/cancel`, 'PUT', { reason }).then(load).catch(problem);
   };
-  const cancelOlder = (o: Older) => {
+  const cancelOlder = async (o: Older) => {
     const approved = o.status === 'approved';
-    const reason = approved ? window.prompt('Why do you want to cancel this approved leave? The Super Admin decides.') : '';
-    if (reason === null || (!approved && !window.confirm('Cancel this request?'))) return;
+    const reason = approved ? await askText('Why do you want to cancel this approved leave? The Super Admin decides.') : '';
+    if (reason === null || (!approved && !await ask('Cancel this request?'))) return;
     api(`/older/${o.id}/cancel`, 'PUT', { reason }).then(load).catch(problem);
   };
   const list = (rows: Form[] | undefined, none: string, others: boolean, actions?: (x: Form) => ReactNode) => (

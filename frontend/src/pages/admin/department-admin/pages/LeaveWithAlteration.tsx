@@ -39,6 +39,7 @@ import {
 import { cn } from "@/pages/admin/department-admin/lib/utils";
 import { toast } from "@/pages/admin/department-admin/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
+import { ask } from '@/utils/dialog';
 
 interface Faculty {
   faculty_id: number;
@@ -337,7 +338,7 @@ export default function LeaveManagementWithAlteration() {
   };
 
   const handleWithdraw = async (leaveId: number) => {
-    if (!confirm("Are you sure you want to withdraw this request?")) return;
+    if (!await ask("Are you sure you want to withdraw this request?")) return;
 
     try {
       const response = await fetch(`/api/v1/faculty/leave-request/${leaveId}/withdraw`, {

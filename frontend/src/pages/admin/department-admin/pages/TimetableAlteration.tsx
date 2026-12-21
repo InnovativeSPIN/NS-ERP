@@ -11,6 +11,7 @@ import {
   CheckCircle,
   Clock,
 } from 'lucide-react';
+import { ask } from '@/utils/dialog';
 
 interface Alteration {
   id: number;
@@ -139,7 +140,7 @@ export default function TimetableAlteration() {
   };
 
   const deleteAlteration = async (id: number) => {
-    if (!confirm('Are you sure you want to delete this alteration?')) return;
+    if (!await ask('Are you sure you want to delete this alteration?')) return;
 
     try {
       const token = localStorage.getItem('authToken');

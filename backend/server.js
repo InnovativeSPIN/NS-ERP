@@ -82,6 +82,7 @@ import insightRoutes from './routes/insights.routes.js';
 import promotionRoutes from './routes/promotion.routes.js';
 import performanceRoutes from './routes/performance.routes.js';
 import hourAlterationRoutes from './routes/faculty/hour-alteration.routes.js';
+import hourAlterationReportRoutes from './routes/faculty/hour-alteration-report.routes.js';
 import { PROMOTION_MODELS } from './models/Promotion.model.js';
 import placementRoutes from './routes/faculty/placement-coordinator.routes.js';
 import auditTrail from './middleware/audit.js';
@@ -433,6 +434,7 @@ const startServer = () => {
   app.use('/api/v1/course-templates', courseTemplateRoutes);
   app.use('/api/v1/performance', performanceRoutes);
   app.use('/api/v1/hour-alterations', hourAlterationRoutes);
+  app.use('/api/v1/hour-alteration-report', hourAlterationReportRoutes);
 
   // Dashboard stats - real counts from DB
   app.get('/api/v1/dashboard/stats', async (req, res) => {

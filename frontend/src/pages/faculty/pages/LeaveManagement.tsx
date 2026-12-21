@@ -20,6 +20,7 @@ import {
   SelectTrigger as ShadSelectTrigger,
   SelectValue as ShadSelectValue,
 } from "@/components/ui/select";
+import { ask } from '@/utils/dialog';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -448,7 +449,7 @@ export default function FacultyLeaveManagement() {
   };
 
   const cancelRequest = async (record: PlanRecord) => {
-    if (!confirm("Are you sure you want to cancel this substitution request?")) return;
+    if (!await ask("Are you sure you want to cancel this substitution request?")) return;
     try {
       const r = await api(`/api/v1/faculty/alteration-plan/${record.id}/cancel`, { method: "DELETE" });
       if (r.success) {
@@ -463,7 +464,7 @@ export default function FacultyLeaveManagement() {
   };
 
   const abortDraft = async () => {
-    if (!confirm("This will clear all unsubmitted substitution requests and reset your current plan. Continue?")) return;
+    if (!await ask("This will clear all unsubmitted substitution requests and reset your current plan. Continue?")) return;
     try {
       const r = await api("/api/v1/faculty/alteration-plan/abort-draft", { method: "DELETE" });
       if (r.success) {
@@ -519,14 +520,14 @@ export default function FacultyLeaveManagement() {
   };
 
   const withdrawLeave = async (id: number) => {
-    if (!confirm("Withdraw this leave request?")) return;
+    if (!await ask("Withdraw this leave request?")) return;
     const r = await api(`/api/v1/faculty/leave-request/${id}/withdraw`, { method: "DELETE" });
     if (r.success) { toast.success("Leave withdrawn"); fetchMyLeaves(); }
     else toast.error(r.error || "Failed to withdraw");
   };
 
   const deleteLeave = async (id: number) => {
-    if (!confirm("Permanently delete this leave record? This cannot be undone.")) return;
+    if (!await ask("Permanently delete this leave record? This cannot be undone.")) return;
     const r = await api(`/api/v1/faculty/leave-request/${id}`, { method: "DELETE" });
     if (r.success) {
       toast.success("Leave record deleted");

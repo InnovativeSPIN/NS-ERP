@@ -10,7 +10,7 @@ import {
   getLiveClasses,
   getTimetableChanges,
 } from '../../controllers/timetable/timetable-display.controller.js';
-import { getClassReport, getFacultyReport } from '../../controllers/timetable/timetable-report.controller.js';
+import { getSheet, getSheetFile } from '../../controllers/timetable/timetable-report.controller.js';
 
 const router = express.Router();
 
@@ -46,7 +46,7 @@ router.get('/my-timetable', authorize('faculty', 'department-admin', 'timetable-
 router.get('/my-class-timetable', authorize('student'), getMyClassTimetable);
 
 // Downloadable class and faculty timetable sheets
-router.get('/report/class/:id', getClassReport);
-router.get('/report/faculty/:id', getFacultyReport);
+router.get('/report/:kind/:id/sheet', getSheet);
+router.get('/report/:kind/:id/file', getSheetFile);
 
 export default router;

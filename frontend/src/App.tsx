@@ -22,6 +22,7 @@ const SuperAdminHolidays = lazy(() => import('./pages/admin/superadmin/Holidays'
 const SuperAdminSettings = lazy(() => import('./pages/admin/superadmin/Settings'));
 const SuperAdminPastRecords = lazy(() => import('./pages/admin/superadmin/PastRecords'));
 const SuperAdminReports = lazy(() => import('./pages/admin/superadmin/Reports'));
+const SuperAdminHourAlterations = lazy(() => import('./pages/admin/superadmin/HourAlterations'));
 const SuperAdminBackup = lazy(() => import('./pages/admin/superadmin/Backup'));
 const SuperAdminAdmins = lazy(() => import('./pages/admin/superadmin/Admins'));
 const SuperAdminTimeTable = lazy(() => import('./pages/admin/superadmin/TimeTable'));
@@ -158,6 +159,7 @@ const AppRoutes = () => (
         <Route path="/admin/superadmin/holidays" element={guard(SUPER, <SuperAdminHolidays />)} />
         <Route path="/admin/superadmin/settings" element={guard(SUPER, <SuperAdminSettings />)} />
         <Route path="/admin/superadmin/reports" element={guard(SUPER, <SuperAdminReports />)} />
+        <Route path="/admin/superadmin/hour-alteration-report" element={guard(SUPER, <SuperAdminHourAlterations />)} />
         <Route path="/admin/superadmin/backup" element={guard(SUPER, <SuperAdminBackup />)} />
         <Route path="/admin/superadmin/announcements" element={guard(SUPER, <SuperAdminAnnouncements />)} />
         <Route path="/admin/superadmin/announcements/:id" element={guard(SUPER, <SuperAdminAnnouncementDetail />)} />

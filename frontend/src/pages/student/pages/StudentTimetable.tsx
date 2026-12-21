@@ -1,6 +1,6 @@
 import { scheduleFor } from '@/utils/periodTimes';
 import { WeekGrid, activityName } from '@/components/WeekGrid';
-import { downloadTablePdf } from '@/utils/pdfReport';
+import { TimetableDownload } from '@/components/TimetableDownload';
 import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { Card, CardContent, CardHeader, CardTitle } from '@/pages/student/components/ui/card';
@@ -126,32 +126,6 @@ const StudentClassTimetable: React.FC = () => {
     }
   };
 
-  const downloadTimetable = () => {
-    if (!timetable) return;
-    try {
-      const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
-        .filter((day) => timetable.slots.some((slot) => slot.day === day));
-      const periods = [...new Map(timetable.slots.map((slot) => [slot.period.id, slot.period])).values()]
-        .sort((a, b) => a.id - b.id);
-      const cell = (day: string, periodId: number) => timetable.slots
-        .filter((slot) => slot.day === day && slot.period.id === periodId)
-        .map((slot) => [slot.subject?.code, slot.subject?.name, slot.faculty?.name, slot.room].filter(Boolean).join('\n'))
-        .join('\n\n');
-      downloadTablePdf(
-        `Class Timetable - ${timetable.timetableMaster.class.name} (${timetable.timetableMaster.academicYear})`,
-        `${timetable.student.rollNo}-timetable.pdf`,
-        [{
-          head: ['Period', ...days],
-          rows: periods.map((period) => [`${period.label}\n${formatPeriodTime(period.startTime)} - ${formatPeriodTime(period.endTime)}`, ...days.map((day) => cell(day, period.id))]),
-        }],
-        true,
-      );
-      toast({ title: 'Downloaded', description: 'Your timetable PDF has been saved' });
-    } catch (err) {
-      console.error('[DOWNLOAD] Error:', err);
-      toast({ title: 'Error', description: 'Failed to download timetable', variant: 'destructive' });
-    }
-  };
 
   if (loading) {
     return (
@@ -255,13 +229,7 @@ const StudentClassTimetable: React.FC = () => {
             <h1 className="text-xl font-bold text-gray-900">Class Timetable</h1>
             <p className="text-sm text-gray-600">Academic Year {timetable.timetableMaster.academicYear} - Semester {timetable.timetableMaster.semester}</p>
           </div>
-          <button
-            onClick={downloadTimetable}
-            className="flex items-center gap-2 px-3 py-1.5 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition"
-          >
-            <Download className="w-3 h-3" />
-            Download PDF
-          </button>
+          <TimetableDownload kind="class" id={timetable.timetableMaster.class.id} label="Download timetable" />
         </div>
       </div>
 

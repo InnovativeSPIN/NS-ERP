@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Download, Upload } from 'lucide-react';
 import { downloadTemplate, uploadTemplate, type CoursePlan } from './api';
+import { ask } from '@/utils/dialog';
 
 const TEXT = {
   details: {
@@ -51,12 +52,12 @@ export function DocxUpload({ plan, part, onUploaded }: { plan: CoursePlan; part:
     });
   });
 
-  const choose = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const choose = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = ''; // the same file can be chosen again after correcting it
     if (!file) return;
     if (part === 'plan' && plan.lessons.length
-      && !window.confirm('The topics in this file will replace your current course plan. Topics already taught are kept. Continue?')) return;
+      && !await ask('The topics in this file will replace your current course plan. Topics already taught are kept. Continue?')) return;
     upload(file);
   };
 

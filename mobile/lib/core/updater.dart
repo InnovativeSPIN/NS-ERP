@@ -118,10 +118,6 @@ class _UpdateDialogState extends State<_UpdateDialog> {
         title: Text(widget.force ? 'Update required' : 'Update available'),
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('NS-ERP ${widget.version} is ready.'),
-          if (widget.notes.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Text(widget.notes, style: const TextStyle(color: AppColors.muted)),
-          ],
           if (busy) ...[
             const SizedBox(height: 16),
             LinearProgressIndicator(value: _progress, color: AppColors.maroon),

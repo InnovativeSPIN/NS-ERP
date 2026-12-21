@@ -6,6 +6,7 @@ import { MainLayout } from '@/pages/admin/department-admin/components/layout/Mai
 import { hodCall, type CoursePlan, type CourseSummary } from '@/components/coursePlan/api';
 import { DocumentView } from '@/components/coursePlan/DocumentView';
 import { toast } from '@/components/ui/sonner';
+import { ask } from '@/utils/dialog';
 
 const status = (s: CourseSummary) => {
   if (!s.planType) return { text: 'No format for this subject type', style: 'bg-gray-100 text-gray-600' };
@@ -22,7 +23,7 @@ function PlanList({ onOpen }: { onOpen: (id: number) => void }) {
   useEffect(() => { load(); }, []);
 
   const remove = async (p: CourseSummary) => {
-    if (!window.confirm(`Delete the course plan of ${p.subjectCode} ${p.subjectName} (${p.className}) by ${p.facultyName}?\n\nIts details and ${p.topics} topics are removed for good.`)) return;
+    if (!await ask(`Delete the course plan of ${p.subjectCode} ${p.subjectName} (${p.className}) by ${p.facultyName}?\n\nIts details and ${p.topics} topics are removed for good.`)) return;
     try {
       await hodCall(`/${p.assignmentId}`, 'DELETE');
       toast.success('Course plan deleted');

@@ -45,6 +45,7 @@ import {
 import { cn } from "@/pages/admin/department-admin/lib/utils";
 import { toast } from "@/pages/admin/department-admin/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
+import { ask } from '@/utils/dialog';
 
 interface TimetableMaster {
   id: number;
@@ -433,7 +434,7 @@ export default function TimetableMasterManagement() {
   };
 
   const handleDeactivate = async (timetableId: number) => {
-    if (!window.confirm('Deactivate this timetable?')) return;
+    if (!await ask('Deactivate this timetable?')) return;
     try {
       setLoading(true);
 
@@ -474,7 +475,7 @@ export default function TimetableMasterManagement() {
   const handleDelete = async (timetableId: number) => {
     try {
       // Confirm deletion
-      const confirmed = window.confirm(
+      const confirmed = await ask(
         "Are you sure you want to delete this timetable? This action cannot be undone."
       );
       if (!confirmed) return;

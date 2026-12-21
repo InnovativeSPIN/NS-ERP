@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Clock, Trash2, Edit2, Save, X } from 'lucide-react';
 import { toast } from '@/components/ui/sonner';
 import { useAuth } from '@/contexts/AuthContext';
+import { ask } from '@/utils/dialog';
 
 interface BreakTiming {
   id: number;
@@ -130,7 +131,7 @@ export default function BreakTimingManager() {
   };
 
   const handleDelete = async (id: number) => {
-    if (!window.confirm('Are you sure you want to delete this break timing?')) return;
+    if (!await ask('Are you sure you want to delete this break timing?')) return;
 
     try {
       const response = await fetch(`/api/v1/department-admin/break-timings/${id}`, {

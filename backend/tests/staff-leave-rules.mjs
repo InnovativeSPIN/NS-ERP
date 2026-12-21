@@ -1,5 +1,11 @@
 import assert from 'node:assert';
-import { summarise, clLeft, splitCl } from '../utils/staffLeaveRules.js';
+import { summarise, clLeft, splitCl, passedSlots } from '../utils/staffLeaveRules.js';
+
+// one hour permission: a time that is over today cannot be asked for
+assert.deepEqual(passedSlots('2026-12-21', '2026-12-21', '12:20'), ['morning']);
+assert.deepEqual(passedSlots('2026-12-21', '2026-12-21', '09:00'), []);
+assert.deepEqual(passedSlots('2026-12-21', '2026-12-21', '17:00'), ['morning', 'evening']);
+assert.deepEqual(passedSlots('2026-12-22', '2026-12-21', '17:00'), []);
 
 const cl = (from, half) => ({ kind: 'cl', from, to: from, half });
 assert.equal(clLeft([], '2026-12'), 1);

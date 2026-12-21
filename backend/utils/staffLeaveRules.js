@@ -2,6 +2,8 @@
 // and a month that ends with its CL unused adds one to the overall CL balance.
 export const START_MONTH = '2026-12'; // the month this began; nothing before it is counted
 export const SLOTS = { morning: ['09:30', '10:30'], evening: ['15:45', '16:45'] };
+/** The permission times of `date` that are already over at `now` (HH:MM), when `date` is today. */
+export const passedSlots = (date, today, now) => (date === today ? Object.keys(SLOTS).filter((k) => SLOTS[k][1] <= now) : []);
 
 const iso = (d) => d.toISOString().slice(0, 10);
 /** The working dates (Sundays left out) from one YYYY-MM-DD to another, both included. */

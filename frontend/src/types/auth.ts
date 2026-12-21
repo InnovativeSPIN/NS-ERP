@@ -42,6 +42,8 @@ export interface User {
 	// additional flags for faculty
 	is_timetable_incharge?: boolean;
 	is_placement_coordinator?: boolean;
+	/** 'non_teaching' for support staff: they only get the dashboard and leave management */
+	staff_type?: string | null;
 	is_class_incharge?: boolean;
 	class_incharge_class_id?: number | null;
 }

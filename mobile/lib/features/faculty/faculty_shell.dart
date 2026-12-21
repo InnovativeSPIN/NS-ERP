@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/session.dart';
 import '../../core/theme.dart';
 import 'data.dart';
 
@@ -21,13 +22,16 @@ class FacultyShell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final unread = ref.watch(facultyUnreadProvider);
+    // non-teaching staff see Home and More only (More leads to leave management)
+    final shown = (ref.watch(sessionProvider).user?.supportStaff ?? false) ? const [0, 4] : const [0, 1, 2, 3, 4];
+    final at = shown.indexOf(shell.currentIndex);
     return Scaffold(
       body: shell,
       bottomNavigationBar: NavigationBar(
-        selectedIndex: shell.currentIndex,
-        onDestinationSelected: (i) => shell.goBranch(i, initialLocation: i == shell.currentIndex),
+        selectedIndex: at < 0 ? 0 : at,
+        onDestinationSelected: (i) => shell.goBranch(shown[i], initialLocation: shown[i] == shell.currentIndex),
         destinations: [
-          for (var i = 0; i < _tabs.length; i++)
+          for (final i in shown)
             NavigationDestination(
               icon: Badge(
                   isLabelVisible: i == 4 && unread > 0,

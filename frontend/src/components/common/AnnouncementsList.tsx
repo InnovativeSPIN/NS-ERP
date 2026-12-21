@@ -20,6 +20,7 @@ import {
     Trash2,
     Users,
 } from "lucide-react";
+import { ask } from '@/utils/dialog';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface Attachment {
@@ -102,7 +103,7 @@ export function AnnouncementsList() {
     }, []);
 
     const remove = async (id: number) => {
-        if (!window.confirm("Delete this circular for everyone?")) return;
+        if (!await ask("Delete this circular for everyone?")) return;
         const token = localStorage.getItem("authToken");
         const res = await fetch(`/api/v1/announcements/${id}`, { method: "DELETE", headers: token ? { Authorization: `Bearer ${token}` } : {} });
         const result = await res.json().catch(() => ({ success: false }));

@@ -10,6 +10,7 @@ import {
   updateCertification,
   deleteCertification,
 } from '@/pages/student/services/studentApi';
+import { ask } from '@/utils/dialog';
 
 export type ApprovalStatus = 'pending' | 'approved' | 'rejected';
 
@@ -140,7 +141,7 @@ export default function Certifications({ onPendingChange }: CertificationsProps)
   };
 
   const handleDelete = async (id: string) => {
-    if (!window.confirm('Delete this certification?')) return;
+    if (!await ask('Delete this certification?')) return;
     try {
       await deleteCertification(id);
       setCertifications((prev) => prev.filter((c) => c.id !== id));

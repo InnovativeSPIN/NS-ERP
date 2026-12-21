@@ -1,4 +1,5 @@
 import { useAuth } from '@/contexts/AuthContext';
+import { HourAlterationReport } from '@/components/HourAlterationReport';
 import { LeaveApplication, StaffLeaveOverview } from '@/components/staffLeave/StaffLeave';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import ExecutiveProtectedRoute from './components/common/ProtectedRoute';
@@ -58,6 +59,7 @@ const ExecutiveAdminRoutes = () => (
       <Route path="announcements" element={<ExecutiveAnnouncements />} />
       <Route path="announcements/:id" element={<ExecutiveAnnouncementDetail />} />
       <Route path="reports" element={<ExecutiveReports />} />
+      <Route path="hour-alteration-report" element={<AdminLayout><HourAlterationReport /></AdminLayout>} />
       <Route path="past-records" element={<ExecutivePastRecords />} />
       <Route path="audit-and-reports" element={<AuditAndReports />} />
       <Route path="backup-security" element={<BackupAndSecurity />} />

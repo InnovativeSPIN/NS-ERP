@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Trash2 } from "lucide-react";
 import { toast } from "@/components/ui/sonner";
+import { ask } from '@/utils/dialog';
 
 type Exam = { id: number; date: string; subjectCode: string; subjectName: string; endsAfterHour: number };
 type Cycle = { id: number; semester: number; number: number; from_date: string; to_date: string; exams: Exam[] };
@@ -61,8 +62,8 @@ export function InternalExams({ authToken }: { authToken: string | null }) {
     toast.success(`Exam saved. ${saved.coachingHours} coaching hour(s)${saved.needStaff ? `, ${saved.needStaff} need a staff member (see Workload)` : ""}.`);
   });
 
-  const remove = (path: string, question: string) => {
-    if (window.confirm(question)) run(async () => { await call(authToken!, path, "DELETE"); });
+  const remove = async (path: string, question: string) => {
+    if (await ask(question)) run(async () => { await call(authToken!, path, "DELETE"); });
   };
 
   if (!data) return <p className="widget-card text-sm text-muted-foreground">Loading…</p>;

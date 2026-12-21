@@ -1,6 +1,8 @@
 import { options, sameValue } from '@/utils/canon';
 import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { ask, notify } from '@/utils/dialog';
+import { downloadTemporaryPasswords } from '@/utils/temporaryPasswords';
 import { AdminLayout } from '@/pages/admin/superadmin/components/layout/AdminLayout';
 import { FacultyFormModal } from '@/pages/admin/superadmin/components/modals/FacultyFormModal';
 import { Badge } from '@/pages/admin/superadmin/components/ui/badge';
@@ -32,7 +34,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/pages/admin/superadmin/components/ui/alert-dialog';
-import { Plus, Edit2, Trash2, Eye, Loader2, UserMinus, UserCheck } from 'lucide-react';
+import { Plus, Edit2, Trash2, Eye, Loader2, UserMinus, UserCheck, Users } from 'lucide-react';
 import { StaffPickerDialog, StaffOption } from '@/pages/admin/superadmin/components/modals/StaffPickerDialog';
 import { FacultyUploadModal } from '@/pages/admin/superadmin/components/modals/FacultyUploadModal';
 
@@ -63,13 +65,24 @@ export default function SuperAdminFaculty() {
   });
 
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
+  const createLogins = async () => {
+    if (!await ask('Give every staff member who has never signed in the login of their email with the password faculty123? Support staff with no email sign in with their name. Staff who have signed in keep their own password. They must change faculty123 at their first sign-in.', 'Create staff logins')) return;
+    try {
+      const res = await fetch('/api/v1/faculty/create-logins', { method: 'POST' });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.error || body.message || 'Could not create the logins');
+      const r = body.data;
+      await notify(`${r.given} staff can now sign in with their email and faculty123.\n${r.support.length} support staff can sign in with their name and faculty123.\n${r.alreadyInUse} already use the app and keep their password.${r.noEmail ? `\n${r.noEmail} have no email in the list and were skipped.` : ''}`, 'Staff logins');
+      if (r.support.length) downloadTemporaryPasswords(r.support.map((p: { name: string; login: string }) => ({ email: p.login, password: 'faculty123' })));
+    } catch (e) { await notify((e as Error).message); }
+  };
   const [relieving, setRelieving] = useState<{ person: any; colleagues: StaffOption[] } | null>(null);
 
 
   const fetchFaculty = async (filters: { department?: string; designation?: string; search?: string } = {}) => {
     try {
       setLoading(true);
-      let url = '/api/v1/faculty?limit=1000'; // ask backend for many rows since we handle paging client side
+      let url = '/api/v1/faculty?limit=1000&teaching=1'; // ask backend for many rows since we handle paging client side
       if (filters.department && filters.department !== 'all') {
         url += `&department=${encodeURIComponent(filters.department)}`;
       }
@@ -168,7 +181,7 @@ export default function SuperAdminFaculty() {
 
   const openRelieve = async (person: any) => {
     // The handover list must not depend on the filters of the table
-    const response = await fetch('/api/v1/faculty?limit=1000');
+    const response = await fetch('/api/v1/faculty?limit=1000&teaching=1');
     const result = await response.json();
     const colleagues = (result.data || [])
       .filter((f: any) => f.status === 'active' && f.faculty_id !== person.faculty_id)
@@ -215,7 +228,7 @@ export default function SuperAdminFaculty() {
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Faculty Management</h1>
-            <p className="text-muted-foreground mt-1">Manage all faculty members and their profiles</p>
+            <p className="text-muted-foreground mt-1">Teaching faculty and their profiles. Office, lab and other non-teaching staff are under Support Staff.</p>
           </div>
           <div className="flex flex-wrap gap-2">
             <Button
@@ -230,6 +243,9 @@ export default function SuperAdminFaculty() {
               className="gap-2"
             >
               <Plus className="h-4 w-4" /> Upload Excel
+            </Button>
+            <Button variant="outline" onClick={createLogins} className="gap-2">
+              <Users className="h-4 w-4" /> Create staff logins
             </Button>
           </div>
         </div>

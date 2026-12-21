@@ -33,6 +33,7 @@ import Timetable from './pages/Timetable';
 import CourseLessonPlanApprovalsPage from './pages/CourseLessonPlanApprovalsPage';
 import PastAccess from './pages/PastAccess';
 import { HodPage } from './pages/HodPage';
+import { HourAlterationReport } from '@/components/HourAlterationReport';
 import PrincipalDashboard from '@/pages/admin/principal/Dashboard';
 import DayAttendancePage from '@/pages/admin/principal/Attendance';
 import { NominalRoll, StudentProfiles } from '@/pages/admin/principal/Students';
@@ -77,6 +78,7 @@ const DepartmentAdminRoutes = () => (
               <Route path="class-incharge" element={<ClassInchargeManagement />} />
               <Route path="communication" element={<Communication />} />
               <Route path="reports" element={<Reports />} />
+              <Route path="hour-alteration-report" element={<HodPage><HourAlterationReport /></HodPage>} />
               <Route path="mentor" element={<MentorDashboard />} />
               <Route path="mentor/:year" element={<MenteesList />} />
               <Route path="mentor/student/:studentId" element={<StudentProfileView />} />

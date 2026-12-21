@@ -19,6 +19,7 @@ import {
     SelectValue,
 } from "@/pages/faculty/components/ui/select";
 import { toast } from "@/pages/faculty/hooks/use-toast";
+import { ask } from '@/utils/dialog';
 
 interface StudentMarks {
     internal100: string;
@@ -398,7 +399,7 @@ export function InternalMarksEntry() {
             return;
         }
 
-        const confirmSubmit = window.confirm("Are you sure you want to submit this marks batch to the Exam Cell? Editing will be locked.");
+        const confirmSubmit = await ask("Are you sure you want to submit this marks batch to the Exam Cell? Editing will be locked.");
         if (!confirmSubmit) return;
 
         setSubmitting(true);

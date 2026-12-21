@@ -12,6 +12,7 @@ import { getMyLeaves, getLeave, applyLeave, cancelLeave } from '@/pages/student/
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { addCollegeHeader } from '@/utils/collegeHeader';
+import { ask } from '@/utils/dialog';
 
 interface LeaveRequest {
   id: string | number;
@@ -154,7 +155,7 @@ export default function Leave() {
   };
 
   const handleCancel = async (id: string | number) => {
-    if (!window.confirm('Are you sure you want to cancel this leave request?')) return;
+    if (!await ask('Are you sure you want to cancel this leave request?')) return;
     try {
       setLoading(true);
       await cancelLeave(id);

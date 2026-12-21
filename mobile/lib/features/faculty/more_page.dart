@@ -29,6 +29,10 @@ class FacultyMorePage extends ConsumerWidget {
         if (user.isPrincipal) (Icons.event_outlined, 'Calendar', '/account/calendar', 0),
         (Icons.person_outline, 'My Profile', '/account/profile', 0),
         (Icons.lock_outline, 'Change Password', '/account/change-password', 0),
+      ] else if (user.supportStaff) ...[
+        (Icons.event_busy_outlined, 'Leave', '/faculty/leave', 0),
+        (Icons.notifications_outlined, 'Notifications', '/faculty/notifications', unread),
+        (Icons.lock_outline, 'Change Password', '/faculty/change-password', 0),
       ] else ...[
         (Icons.person_outline, 'My Profile', '/faculty/profile', 0),
         (Icons.campaign_outlined, 'Announcements', '/faculty/announcements', 0),
@@ -123,9 +127,9 @@ class FacultyMorePage extends ConsumerWidget {
         // the website's Principal profile page keeps the same records as a teacher's
         if (user.isPrincipal && !user.isReadOnlyPrincipal) MenuList(myRecords),
         if (user.isAcademic) MenuList(academicMenu),
-        if (user.isFaculty || user.isHod) MenuList(myRecords),
+        if ((user.isFaculty || user.isHod) && !user.supportStaff) MenuList(myRecords),
         if (user.isHod) MenuList(hodExtras),
-        if (user.isFaculty) MenuList(teachingExtras(hod: false, placementCoordinator: user.placement)),
+        if (user.isFaculty && !user.supportStaff) MenuList(teachingExtras(hod: false, placementCoordinator: user.placement)),
         const SizedBox(height: 12),
         OutlinedButton.icon(
           onPressed: () async {

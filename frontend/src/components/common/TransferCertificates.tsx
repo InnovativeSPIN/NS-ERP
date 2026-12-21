@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { ask } from '@/utils/dialog';
 
 type Row = {
   id: number; register_no: string; name: string; department: string | null; class_name: string | null; semester: number | null;
@@ -29,7 +30,7 @@ export default function TransferCertificates() {
 
   const issue = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!window.confirm(`Issue a Transfer Certificate to ${registerNo.trim()}? The student leaves every list and can no longer sign in.`)) return;
+    if (!await ask(`Issue a Transfer Certificate to ${registerNo.trim()}? The student leaves every list and can no longer sign in.`)) return;
     setBusy(true);
     setError('');
     const res = await fetch('/api/v1/transfer-certificates', {

@@ -3,6 +3,7 @@ import { toast } from '@/pages/admin/department-admin/components/ui/sonner';
 import { BookOpen, Plus, Edit, Trash2, Users, Save, X } from 'lucide-react';
 import { MainLayout } from '@/pages/admin/department-admin/components/layout/MainLayout';
 import { motion } from 'framer-motion';
+import { ask } from '@/utils/dialog';
 
 interface Subject {
   id: number;
@@ -170,7 +171,7 @@ export default function SubjectManagement() {
   };
 
   const handleDeleteSubject = async (id: number) => {
-    if (!confirm('Are you sure you want to delete this subject? This action cannot be undone.')) {
+    if (!await ask('Are you sure you want to delete this subject? This action cannot be undone.')) {
       return;
     }
 

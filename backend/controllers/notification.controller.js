@@ -238,7 +238,8 @@ const visibleTo = (req) => {
     const orConditions = [
         { recipient_type: 'all' },
         { recipient_type: sameStaff(normalizedRole), recipient_id: userId },
-        { recipient_type: normalizedRole, recipient_id: null, ...(deptId ? { department_id: deptId } : {}) },
+        // notices for a whole kind of login: this department's, or the college's (no department)
+        { recipient_type: normalizedRole, recipient_id: null, ...(deptId ? { department_id: { [Op.or]: [deptId, null] } } : {}) },
     ];
 
     return orConditions;

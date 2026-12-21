@@ -40,6 +40,7 @@ import {
 import { toast } from "@/pages/faculty/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
 import { useParams, useNavigate } from "react-router-dom";
+import { ask } from '@/utils/dialog';
 
 interface TimetableSlot {
   id: number;
@@ -422,7 +423,7 @@ export default function FacultyTimetableSlotsManagement() {
   };
 
   const handleDeleteSlot = async (slotId: number) => {
-    if (!window.confirm("Are you sure you want to delete this slot?")) return;
+    if (!await ask("Are you sure you want to delete this slot?")) return;
     try {
       setLoading(true);
       const res = await fetch(`/api/v1/timetable-master/${masterId}/slots/${slotId}`, {

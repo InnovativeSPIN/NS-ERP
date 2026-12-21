@@ -46,6 +46,7 @@ import {
   Cell,
   Tooltip,
 } from "recharts";
+import { ask } from '@/utils/dialog';
 
 interface ClassSubject {
   id: string;
@@ -763,7 +764,7 @@ export default function Academics() {
     const subjectId = parseInt((selectedClass as any).subject_id, 10);
     const classId = parseInt((selectedClass as any).class_id || (selectedClass as any).id, 10);
 
-    if (!confirm('Are you sure you want to completely delete this course plan? This action cannot be undone.')) {
+    if (!await ask('Are you sure you want to completely delete this course plan? This action cannot be undone.')) {
       return;
     }
 

@@ -51,6 +51,12 @@ export function MobileBottomNav(_props: MobileBottomNavProps) {
       { label: 'Leave', url: '/admin/department-admin/leave', icon: CalendarDays },
       { label: 'Mentor', url: '/admin/department-admin/mentor', icon: Users },
     ];
+  } else if (role === 'faculty' && user?.staff_type === 'non_teaching') {
+    // support staff: the dashboard and leave management only
+    items = [
+      { label: 'Dashboard', url: '/faculty/dashboard', icon: LayoutDashboard },
+      { label: 'Leave', url: '/faculty/leave-management', icon: CalendarDays },
+    ];
   } else if (role === 'faculty') {
     items = [
       { label: 'Dashboard', url: '/faculty/dashboard', icon: LayoutDashboard },

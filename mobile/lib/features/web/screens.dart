@@ -7,6 +7,8 @@ import '../faculty/leave_page.dart' show ApprovedLeavesPage;
 import '../hod/approvals_page.dart';
 import '../staff/first_hour.dart';
 import '../staff/leave_forms.dart';
+import '../staff/hour_alteration_report.dart';
+import '../staff/timetable_sheet.dart';
 import '../staff/attendance_tools.dart' hide Json;
 import 'package:flutter/material.dart';
 
@@ -46,10 +48,10 @@ const _facultySample =
     'Name,faculty_college_code,email,department_id,department,designation,AICTE_ID,Anna_University_ID,phone_number,gender,date_of_birth,date_of_joining,blood_group,aadhar_number,pan_number,perm_address,curr_address,linkedin_url,password\n'
     'John Doe,CS001,john.doe@example.com,1,Computer Science,Assistant Professor,,123,456,9876543210,Male,1980-01-01,2010-06-01,O+,123456789012,ABCDE1234F,123 Main St,456 College Rd,,\n';
 
-Widget faculty({bool edit = false, bool upload = false, bool delete = true}) => ResourcePage(Res(
+Widget faculty({bool edit = false, bool upload = false, bool delete = true, bool logins = false}) => ResourcePage(Res(
       'Faculty',
       '/faculty',
-      query: const {'limit': 2000},
+      query: const {'limit': 2000, 'teaching': 1},
       line: '{Name}',
       sub: '{faculty_college_code} • {designation} • {department.short_name}{department}',
       filters: const ['department.short_name', 'designation', 'status'],
@@ -60,7 +62,10 @@ Widget faculty({bool edit = false, bool upload = false, bool delete = true}) => 
       deletePath: edit && delete ? '/faculty/{faculty_id}' : null,
       bulk: null,
       sample: upload ? ('faculty_upload_sample.csv', _facultySample) : null,
-      top: [if (upload) const Act('Upload faculty file', '/faculty/upload', method: 'POST', inputs: [In('file', 'File', kind: _file, required: true)])],
+      top: [
+        if (upload) const Act('Upload faculty file', '/faculty/upload', method: 'POST', inputs: [In('file', 'File', kind: _file, required: true)]),
+        if (logins) const Act('Create staff logins', '/faculty/create-logins', method: 'POST'),
+      ],
       actions: [
         if (edit) ...const [
           Act('Change status', '/faculty/{faculty_id}/status', inputs: [In('status', 'Status', options: ['active', 'on_leave', 'retired'], required: true)]),
@@ -195,7 +200,7 @@ const admins = ResourcePage(Res(
 
 const _supportFields = [
   In('name', 'Name', required: true),
-  In('category', 'Category', options: ['Office', 'Lab & Technical', 'Attender', 'Electrician', 'Gardener', 'Cleaning', 'Other'], required: true),
+  In('category', 'Category', options: ['Office', 'Lab Assistant', 'Attender', 'Electrician', 'Gardener', 'Cleaning', 'Other'], required: true),
   In('staff_code', 'Staff code'),
   In('designation', 'Designation'),
   In('department', 'Department'),
@@ -214,7 +219,7 @@ const _supportFields = [
 Widget supportStaff({bool edit = false}) => ResourcePage(Res(
       'Support Staff',
       '/support-staff',
-      sub: '{category} • {designation} • {phone}',
+      sub: '{category} • {designation} • {phone} • Login: {login}',
       filters: const ['category', 'department', 'status'],
       add: edit ? _supportFields : const [],
       edit: edit ? _supportFields : const [],
@@ -566,7 +571,10 @@ Entry _e(IconData icon, String label, Widget page) => (icon, label, () => page);
 /// Everything in the super admin's sidebar.
 /// The Super Admin alone: the other logins that share the home page do not get it.
 final leaveOfficeMenu = <(String, List<Entry>)>[
-  ('Leave', [_e(Icons.event_busy_outlined, 'Leave Management', const LeaveOfficePage())]),
+  ('Leave', [
+    _e(Icons.event_busy_outlined, 'Leave Management', const LeaveOfficePage()),
+    _e(Icons.swap_horiz, 'Hour Alteration Report', const HourAlterationReportPage()),
+  ]),
 ];
 
 final superMenu = <(String, List<Entry>)>[
@@ -576,7 +584,7 @@ final superMenu = <(String, List<Entry>)>[
   ]),
   ('People', [
     _e(Icons.admin_panel_settings_outlined, 'Admins', admins),
-    _e(Icons.badge_outlined, 'Faculty', faculty(edit: true, upload: true)),
+    _e(Icons.badge_outlined, 'Faculty', faculty(edit: true, upload: true, logins: true)),
     _e(Icons.groups_outlined, 'Students', students(edit: true)),
     _e(Icons.engineering_outlined, 'Support Staff', supportStaff(edit: true)),
   ]),
@@ -642,6 +650,7 @@ List<(String, List<Entry>)> principalMenu({required bool edit}) => [
       ]),
       ('Office', [
         _e(Icons.bar_chart_outlined, 'Reports', reports),
+        _e(Icons.swap_horiz, 'Hour Alteration Report', const HourAlterationReportPage()),
         _e(Icons.event_available_outlined, 'Staff Leave Approvals', const PrincipalApprovalsPage()),
         _e(Icons.task_alt, 'Pending Approvals', pendingApprovals),
         _e(Icons.history, 'Recent Activity', activities),
@@ -891,7 +900,10 @@ class _ClassWeek extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: Text(name)),
+        appBar: AppBar(title: Text(name), actions: [
+          if (RegExp(r'/timetable-display/(class|faculty)/(\d+)').firstMatch(path) case final m?)
+            IconButton(tooltip: 'Download timetable', icon: const Icon(Icons.download_outlined), onPressed: () => downloadTimetableSheet(context, m[1]!, m[2]!)),
+        ]),
         body: FutureBuilder<List<dynamic>>(
           future: Future.wait([Api.instance.get(path), Api.instance.data(path.replaceFirst('/timetable-display/', '/timetable-display/changes/'))]),
           builder: (context, snap) {
@@ -1133,6 +1145,7 @@ final hodExtras = <(String, List<Entry>)>[
     _e(Icons.calendar_view_week_outlined, 'Staff Timetable', const StaffTimetablePage()),
     _e(Icons.notifications_outlined, 'Department Notifications', const DataPage('Department Notifications', '/department-admin/academics/notifications')),
     _e(Icons.event_available_outlined, 'Approved Leaves', const ApprovedLeavesPage()),
+    _e(Icons.swap_horiz, 'Hour Alteration Report', const HourAlterationReportPage()),
     _e(Icons.history_edu_outlined, 'Approved Lesson Plans', approvedPlans),
     _e(Icons.monitor_heart_outlined, 'Attendance Monitor', dailyMonitor),
     _e(Icons.table_chart_outlined, 'Department Attendance', attendanceOverview),

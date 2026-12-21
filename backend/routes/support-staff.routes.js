@@ -3,14 +3,16 @@
 import express from 'express';
 import XLSX from 'xlsx';
 import { headerRows } from '../utils/collegeHeader.js';
-import { DataTypes as T } from 'sequelize';
+import { DataTypes as T, Op } from 'sequelize';
 import { sequelize } from '../config/db.js';
 import { models } from '../models/index.js';
 import { protect, authorize } from '../middleware/auth.js';
 import asyncHandler from '../middleware/async.js';
 import ErrorResponse from '../utils/errorResponse.js';
 
-export const CATEGORIES = ['Office', 'Lab & Technical', 'Attender', 'Electrician', 'Gardener', 'Cleaning', 'Other'];
+export const CATEGORIES = ['Office', 'Lab Assistant', 'Attender', 'Electrician', 'Gardener', 'Cleaning', 'Other'];
+// these four do not sign in to the app
+export const NO_LOGIN = ['Attender', 'Electrician', 'Gardener', 'Cleaning'];
 
 const text = (n) => ({ type: n ? T.STRING(n) : T.TEXT, allowNull: true });
 export const SupportStaff = sequelize.define('SupportStaff', {
@@ -34,7 +36,11 @@ export const SupportStaff = sequelize.define('SupportStaff', {
 }, { tableName: 'support_staff', underscored: true });
 
 const FIELDS = Object.keys(SupportStaff.rawAttributes).filter((f) => !['id', 'faculty_id', 'createdAt', 'updatedAt'].includes(f));
-const values = (body) => Object.fromEntries(FIELDS.filter((f) => f in body).map((f) => [f, String(body[f] ?? '').trim() || null]));
+const values = (body) => {
+  const out = Object.fromEntries(FIELDS.filter((f) => f in body).map((f) => [f, String(body[f] ?? '').trim() || null]));
+  if (out.category === 'Lab & Technical') out.category = 'Lab Assistant'; // its old name
+  return out;
+};
 
 const save = async (write) => {
   try {
@@ -53,6 +59,37 @@ async function syncLogin(row, status = row.status) {
     { where: { faculty_id: row.faculty_id }, hooks: false });
 }
 
+
+const categoryOf = (designation = '') => {
+  if (/lab|technician|instructor/i.test(designation)) return 'Lab Assistant';
+  if (/electric/i.test(designation)) return 'Electrician';
+  if (/garden/i.test(designation)) return 'Gardener';
+  if (/clean|sweep|house|janitor/i.test(designation)) return 'Cleaning';
+  if (/attend|peon|helper|watch/i.test(designation)) return 'Attender';
+  if (/assistant|clerk|office|admin|superintendent|accountant|typist|system|steno/i.test(designation)) return 'Office';
+  return 'Other';
+};
+
+/** Staff the ERP lists as non-teaching belong here, not in the Faculty list. Done once for each, and the old category name is renamed. */
+export async function syncFromFaculty() {
+  await sequelize.query("UPDATE support_staff SET category = 'Lab Assistant' WHERE category = 'Lab & Technical'");
+  const linked = new Set((await SupportStaff.findAll({ where: { faculty_id: { [Op.ne]: null } }, attributes: ['faculty_id'] })).map((r) => r.faculty_id));
+  const staff = await models.Faculty.findAll({
+    where: { staff_type: 'non_teaching', status: { [Op.ne]: 'retired' } }, attributes: { exclude: ['password'] },
+    include: [{ model: models.Department, as: 'department', attributes: ['short_name'], required: false }],
+  });
+  for (const f of staff) {
+    if (linked.has(f.faculty_id)) continue;
+    await SupportStaff.create({
+      faculty_id: f.faculty_id, staff_code: f.faculty_college_code, name: f.Name, category: categoryOf(f.designation), designation: f.designation,
+      department: f.department?.short_name || null, gender: ['Male', 'Female'].includes(f.gender) ? f.gender : null,
+      phone: /^\d{10}$/.test(String(f.phone_number)) ? String(f.phone_number) : null, email: f.email,
+      date_of_birth: f.date_of_birth || null, blood_group: f.blood_group || null, address: f.curr_address || f.perm_address || null,
+      status: f.status === 'active' ? 'active' : 'inactive',
+    }, { validate: false });
+  }
+}
+
 const find = async (id) => {
   const row = await SupportStaff.findByPk(id);
   if (!row) throw new ErrorResponse('Staff member not found', 404);
@@ -65,7 +102,11 @@ const viewers = authorize('superadmin', 'executiveadmin', 'secretary'); // the V
 const editors = authorize('superadmin');
 
 router.get('/', viewers, asyncHandler(async (req, res) => {
-  const data = await SupportStaff.findAll({ order: [['category', 'ASC'], ['name', 'ASC']] });
+  await syncFromFaculty();
+  const rows = await SupportStaff.findAll({ order: [['category', 'ASC'], ['name', 'ASC']] });
+  const logins = new Map((await models.Faculty.findAll({ where: { faculty_id: rows.map((r) => r.faculty_id).filter(Boolean) }, attributes: ['faculty_id', 'email', 'faculty_college_code'] }))
+    .map((f) => [f.faculty_id, f.email?.endsWith('@nscet.local') ? f.faculty_college_code : f.email]));
+  const data = rows.map((r) => ({ ...r.toJSON(), login: r.faculty_id ? logins.get(r.faculty_id) || 'yes' : null }));
   res.set('Cache-Control', 'no-store');
   res.json({ success: true, count: data.length, categories: CATEGORIES, data });
 }));

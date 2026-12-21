@@ -13,6 +13,7 @@ import { CalendarDays, PlusCircle, Clock, CheckCircle2, XCircle, AlertCircle, Fi
 import { cn } from "@/pages/faculty/lib/utils";
 import { toast } from "sonner";
 import { downloadLeaveReport } from "@/utils/leaveReport";
+import { ask } from '@/utils/dialog';
 
 interface LeaveRequest {
     id: number;
@@ -201,7 +202,7 @@ export default function Leave() {
     };
 
     const handleDelete = async (id: number) => {
-        if (!confirm("Are you sure you want to delete this leave application? This cannot be undone.")) return;
+        if (!await ask("Are you sure you want to delete this leave application? This cannot be undone.")) return;
         try {
             const token = localStorage.getItem("authToken");
             const response = await fetch(`/api/v1/leave/${id}`, {

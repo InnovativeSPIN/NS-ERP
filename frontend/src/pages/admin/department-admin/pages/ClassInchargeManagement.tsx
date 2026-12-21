@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { MainLayout } from '@/pages/admin/department-admin/components/layout/MainLayout';
 import { api, useLiveData } from '@/hooks/useLiveData';
 import { toast } from '@/components/ui/sonner';
+import { ask } from '@/utils/dialog';
 
 interface Incharge {
   id: number;
@@ -83,8 +84,8 @@ export default function ClassInchargeManagement() {
                       <button
                         type="button"
                         className="rounded-md border border-border px-3 py-2 text-sm font-medium"
-                        onClick={() => {
-                          if (!window.confirm(`Remove ${now.faculty?.Name} as in-charge of ${c.name}?`)) return;
+                        onClick={async () => {
+                          if (!await ask(`Remove ${now.faculty?.Name} as in-charge of ${c.name}?`)) return;
                           setChosen({ ...chosen, [c.id]: '' });
                           send(`/department-admin/class-incharges/${now.id}`, { method: 'DELETE' }, 'In-charge removed');
                         }}

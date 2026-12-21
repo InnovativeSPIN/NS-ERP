@@ -41,6 +41,7 @@ import { HodDailyAttendanceMonitor } from "@/components/attendance/HodDailyAtten
 import { LabBatchManager } from "@/components/attendance/LabBatchManager";
 import { HodAttendanceReport } from "@/components/attendance/HodAttendanceReport";
 import { Clock, Users, ArrowLeftRight } from "lucide-react";
+import { ask } from '@/utils/dialog';
 
 const apiFetch = async (url: string, options?: RequestInit) => {
   const token = localStorage.getItem('authToken');
@@ -819,7 +820,7 @@ export default function Attendance() {  const { authToken, user } = useAuth();
       return;
     }
 
-    if (!window.confirm('You are about to overwrite attendance for this date. Are you sure?')) {
+    if (!await ask('You are about to overwrite attendance for this date. Are you sure?')) {
       return;
     }
     

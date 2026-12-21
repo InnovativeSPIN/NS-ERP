@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Pencil, Trash2 } from 'lucide-react';
 import { call, dateText, type CoursePlan, type Lesson } from './api';
 import { inputClass } from './FieldInput';
+import { ask } from '@/utils/dialog';
 
 const EMPTY = {
   unit_number: '1', unit_label: '', tentative_date: '', topic: '', co_number: '', btl: '', delivery_mode: '', reference_book: '', periods_required: '1',
@@ -35,11 +36,11 @@ export function LessonPlan({ plan, reload }: { plan: CoursePlan; reload: () => P
   const drafts = lessons.filter((row) => !row.approval_status || ['rejected', 'revision_requested'].includes(row.approval_status)).length;
   const emptyAllowed = info.syllabusType === 'non-syllabus' && !lessons.length;
   const [saved, setSaved] = useState(false);
-  const sendToHod = () => {
+  const sendToHod = async () => {
     const question = emptyAllowed
       ? 'Final submit this course plan to the HOD without topics?'
       : `Final submit ${drafts} ${drafts === 1 ? 'row' : 'rows'} to the HOD for approval?`;
-    if (window.confirm(question)) run(() => call(`/${info.assignmentId}/submit`, 'POST'));
+    if (await ask(question)) run(() => call(`/${info.assignmentId}/submit`, 'POST'));
   };
   // topics are stored as drafts as they are added; this also keeps the one still being typed
   const saveDraft = () => {
@@ -90,8 +91,8 @@ export function LessonPlan({ plan, reload }: { plan: CoursePlan; reload: () => P
     });
   };
 
-  const remove = (row: Lesson) => {
-    if (window.confirm(`Delete topic ${row.sno}?`)) run(() => call(`${base}/${row.id}`, 'DELETE'));
+  const remove = async (row: Lesson) => {
+    if (await ask(`Delete topic ${row.sno}?`)) run(() => call(`${base}/${row.id}`, 'DELETE'));
   };
 
   const label = (text: string, node: React.ReactNode, wide = false) => (

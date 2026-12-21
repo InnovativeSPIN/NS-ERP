@@ -20,7 +20,7 @@ import {
   ShieldCheck,
   Shield,
 } from 'lucide-react';
-import { ClipboardCheck, List, IndianRupee, UserCircle, BookOpen } from 'lucide-react';
+import { ClipboardCheck, Clock, List, IndianRupee, UserCircle, BookOpen } from 'lucide-react';
 import { enterTeachingView } from '@/utils/teachingView';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
@@ -72,6 +72,7 @@ export function ExecutiveAdminSidebar({
     { label: 'Faculty Directory', path: '/admin/executive/faculty', icon: <Users className="w-5 h-5" /> },
     { label: 'Fees Pending', path: '/admin/executive/fees', icon: <IndianRupee className="w-5 h-5" /> },
     { label: 'Reports', path: '/admin/executive/reports', icon: <FileText className="w-5 h-5" /> },
+    { label: 'Hour Alteration Report', path: '/admin/executive/hour-alteration-report', icon: <Clock className="w-5 h-5" /> },
     { label: 'Support Staff', path: '/admin/executive/support-staff', icon: <Users className="w-5 h-5" /> },
     { label: 'Time Table', path: '/admin/executive/timetable', icon: <Calendar className="w-5 h-5" /> },
     ...(user?.role === 'secretary' ? [] : [{ label: 'Form Approvals', path: '/admin/executive/leave-forms/approvals', icon: <FileText className="w-5 h-5" /> }]),

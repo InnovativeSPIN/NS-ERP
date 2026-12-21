@@ -39,6 +39,9 @@ export const getAllFaculty = asyncHandler(async (req, res, next) => {
     where.status = req.query.status;
   }
 
+  // Teaching staff only: the others are listed under Support Staff
+  if (req.query.teaching === '1') where.staff_type = 'teaching';
+
   // Filter by designation
   if (req.query.designation) {
     where.designation = req.query.designation;
@@ -1267,4 +1270,61 @@ export const getMySubjects = asyncHandler(async (req, res, next) => {
     console.error('[GET SUBJECTS ERROR]', error);
     return next(new ErrorResponse('Failed to fetch subjects', 500));
   }
+});
+
+/** Logins for support staff added by the Super Admin who have none yet: their email, or their name when they have no email. Returns who got one. */
+export async function giveSupportLogins(result = { noLoginNeeded: 0 }) {
+
+  const { SupportStaff, NO_LOGIN } = await import('../../routes/support-staff.routes.js');
+  const { sequelize } = await import('../../models/index.js');
+  const support = [];
+  const asked = await SupportStaff.findAll({ where: { faculty_id: null, status: 'active' }, order: [['id', 'ASC']] });
+  const [{ id: adminDepartment } = {}] = await sequelize.query("SELECT id FROM departments WHERE short_name = 'ADMIN' LIMIT 1", { type: sequelize.QueryTypes.SELECT });
+  const taken = new Set((await Faculty.findAll({ attributes: ['faculty_college_code'] })).map((f) => String(f.faculty_college_code || '').toLowerCase()));
+  for (const row of asked) {
+    if (NO_LOGIN.includes(row.category)) { result.noLoginNeeded += 1; continue; }
+    const email = String(row.email || '').trim().toLowerCase();
+    const existing = email ? await Faculty.findOne({ where: { email } }) : null;
+    if (existing) { await row.update({ faculty_id: existing.faculty_id }, { hooks: false }); continue; }
+    let login = String(row.name).trim().replace(/\s+/g, ' ');
+    for (let n = 2; taken.has(login.toLowerCase()); n += 1) login = `${String(row.name).trim()} ${n}`;
+    taken.add(login.toLowerCase());
+    const [department] = row.department ? await sequelize.query('SELECT id FROM departments WHERE short_name = :d LIMIT 1', { replacements: { d: row.department }, type: sequelize.QueryTypes.SELECT }) : [];
+    const account = await Faculty.create({
+      Name: row.name, faculty_college_code: login, email: email || `support${row.id}@nscet.local`, password: 'faculty123', role_id: 5, staff_type: 'non_teaching',
+      designation: row.designation, phone_number: row.phone, department_id: department?.id || adminDepartment || null,
+      gender: ['Male', 'Female', 'Other'].includes(row.gender) ? row.gender : null, status: 'active',
+    });
+    await row.update({ faculty_id: account.faculty_id }, { hooks: false });
+    support.push({ name: row.name, login: email || login });
+  }
+  return support;
+}
+
+// @desc      Give every staff member who has never signed in the starting login: their email and faculty123.
+//            Anyone who has signed in keeps their own password. Attenders, electricians, gardeners and cleaning staff get none.
+//            Support staff with no email sign in with their name. Production makes a starting password be changed at the first sign-in.
+// @route     POST /api/v1/faculty/create-logins
+export const createStaffLogins = asyncHandler(async (req, res) => {
+  const { SupportStaff, syncFromFaculty, NO_LOGIN } = await import('../../routes/support-staff.routes.js');
+  const { sequelize } = await import('../../models/index.js');
+  await syncFromFaculty();
+  const noLogin = new Set((await SupportStaff.findAll({ where: { category: NO_LOGIN, faculty_id: { [Op.ne]: null } }, attributes: ['faculty_id'] })).map((r) => r.faculty_id));
+  const people = await Faculty.findAll({ where: { status: { [Op.ne]: 'retired' } }, attributes: ['faculty_id', 'email', 'password'] });
+  const signedIn = await sequelize.query(
+    "SELECT DISTINCT LOWER(user_name) email FROM audit_logs WHERE module = 'Authentication' AND action = 'User Login'", { type: sequelize.QueryTypes.SELECT });
+  const used = new Set(signedIn.map((r) => r.email));
+  const result = { given: 0, alreadyInUse: 0, noEmail: 0, noLoginNeeded: 0, support: [] };
+  for (const person of people) {
+    const email = String(person.email || '').trim().toLowerCase();
+    if (noLogin.has(person.faculty_id)) { result.noLoginNeeded += 1; continue; }
+    if (!email) { result.noEmail += 1; continue; }
+    if (used.has(email) && person.password) { result.alreadyInUse += 1; continue; }
+    await person.update({ password: 'faculty123' }); // saved hashed, like every other password
+    result.given += 1;
+  }
+  const made = await giveSupportLogins(result);
+  result.support = made;
+  res.set('Cache-Control', 'no-store');
+  res.status(200).json({ success: true, data: result });
 });

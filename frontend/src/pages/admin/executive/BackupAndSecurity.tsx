@@ -16,6 +16,7 @@ import {
   PieChart, Pie, Cell, ResponsiveContainer, Tooltip as RechartsTooltip,
   LineChart, Line, XAxis, YAxis, CartesianGrid, Legend
 } from 'recharts';
+import { askText } from '@/utils/dialog';
 
 // Custom tooltip for Recharts to support theme-friendly styling in light/dark modes
 const CustomTooltip = ({ active, payload }: any) => {
@@ -163,7 +164,7 @@ export default function BackupAndSecurity() {
 
   // Restore replaces the data in use, so the word has to be typed
   const handleRestore = async (backup: { id: number; name: string; createdAt: string }) => {
-    const typed = window.prompt(`Restoring replaces the current data with the backup of ${new Date(backup.createdAt).toLocaleString()}. Everything entered since then will be removed from the system (a copy of today's data is saved first). Ask others to stop working, then type RESTORE to continue.`);
+    const typed = await askText(`Restoring replaces the current data with the backup of ${new Date(backup.createdAt).toLocaleString()}. Everything entered since then will be removed from the system (a copy of today's data is saved first). Ask others to stop working, then type RESTORE to continue.`);
     if (typed === null) return;
     try {
       setActionLoading(true);

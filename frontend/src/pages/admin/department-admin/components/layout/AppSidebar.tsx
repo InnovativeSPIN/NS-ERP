@@ -74,6 +74,7 @@ const menuItems = [
   { title: "Circulars", url: "/admin/department-admin/announcements", icon: Megaphone },
   { title: "Student Queries", url: "/admin/department-admin/communication", icon: MessageSquare },
   { title: "Reports", url: "/admin/department-admin/reports", icon: BarChart3 },
+  { title: "Hour Alteration Report", url: "/admin/department-admin/hour-alteration-report", icon: Clock },
   { title: "Change Password", url: "/admin/department-admin/change-password", icon: Lock },
 ];
 

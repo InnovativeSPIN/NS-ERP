@@ -23,6 +23,7 @@ class MorePage extends ConsumerWidget {
       (Icons.trending_up, 'Performance', '/student/performance', 0),
       (Icons.menu_book_outlined, 'Syllabus', '/student/syllabus', 0),
       (Icons.event_busy_outlined, 'Leave', '/student/leave', 0),
+      (Icons.question_answer_outlined, 'My Queries', '/student/queries', 0),
       (Icons.folder_special_outlined, 'Portfolio', '/student/portfolio', 0),
       (Icons.gavel_outlined, 'Disciplinary Record', '/student/disciplinary', 0),
       (Icons.lock_outline, 'Change Password', '/student/change-password', 0),

@@ -87,6 +87,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           avatar: normalizeImageUrl(result.user.avatar) || '',
           department: departmentObj || null,
           designation: result.user.designation || '',
+          staff_type: result.user.staff_type || null,
           year: result.user.year,
           semester: result.user.semester,
           rollNo: result.user.rollNo,
@@ -300,6 +301,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
               is_timetable_incharge: freshData.is_timetable_incharge || false,
               is_placement_coordinator: freshData.is_placement_coordinator || false,
               is_class_incharge: freshData.is_class_incharge || false,
+              staff_type: freshData.staff_type || prev.staff_type,
               class_incharge_class_id: freshData.class_incharge_class_id ?? prev.class_incharge_class_id ?? null,
             };
             localStorage.setItem('ns_erp_user', JSON.stringify(updatedUser));

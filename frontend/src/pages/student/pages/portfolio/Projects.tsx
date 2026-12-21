@@ -9,6 +9,7 @@ import {
   updateProject,
   deleteProject,
 } from '@/pages/student/services/studentApi';
+import { ask } from '@/utils/dialog';
 
 export type ApprovalStatus = 'pending' | 'approved' | 'rejected';
 
@@ -174,7 +175,7 @@ export default function Projects({ onPendingChange, isClassIncharge = false, cla
   };
 
   const handleDelete = async (id: string) => {
-    if (!window.confirm('Delete this project?')) return;
+    if (!await ask('Delete this project?')) return;
     try {
       await deleteProject(id);
       setProjects((prev) => prev.filter((p) => p.id !== id));

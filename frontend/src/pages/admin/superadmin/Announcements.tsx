@@ -20,6 +20,7 @@ import {
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from '@/components/ui/sonner';
 import { cn } from "@/lib/utils";
+import { ask } from '@/utils/dialog';
 
 interface Attachment {
     name: string;
@@ -87,7 +88,7 @@ export default function SuperAdminAnnouncements() {
     }, []);
 
     const handleDelete = async (id: string) => {
-        if (!window.confirm('Are you sure you want to delete this circular?')) return;
+        if (!await ask('Are you sure you want to delete this circular?')) return;
 
         try {
             const token = localStorage.getItem('authToken');

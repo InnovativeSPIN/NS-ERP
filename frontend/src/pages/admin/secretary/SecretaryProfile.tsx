@@ -34,6 +34,7 @@ import {
   Trash2,
   Plus,
 } from "lucide-react";
+import { ask } from '@/utils/dialog';
 
 // Types for Profile Data
 interface EducationDetail {
@@ -593,7 +594,7 @@ export default function SecretaryProfile() {
 
   const handleDeletePrimaryPhd = async () => {
     if (primaryPhdId) {
-      if (!window.confirm('Are you sure you want to delete the primary PhD record?')) return;
+      if (!await ask('Are you sure you want to delete the primary PhD record?')) return;
       const token = localStorage.getItem('authToken');
       if (!token) {
         toast({ title: 'Error', description: 'Authentication required. Please log in again.', variant: 'destructive' });
@@ -1151,7 +1152,7 @@ export default function SecretaryProfile() {
   };
 
   const handleDeleteEducation = async (index: number) => {
-    if (window.confirm('Are you sure you want to delete this educational qualification?')) {
+    if (await ask('Are you sure you want to delete this educational qualification?')) {
       const token = localStorage.getItem('authToken');
       if (!token) {
         toast({
@@ -1332,7 +1333,7 @@ export default function SecretaryProfile() {
   };
 
   const handleDeleteMembership = async (index: number) => {
-    if (window.confirm('Are you sure you want to delete this membership?')) {
+    if (await ask('Are you sure you want to delete this membership?')) {
       const token = localStorage.getItem('authToken');
       if (!token) {
         toast({
@@ -1643,7 +1644,7 @@ export default function SecretaryProfile() {
   };
 
   const handleDeleteTeachingExp = async (index: number) => {
-    if (window.confirm('Are you sure you want to delete this teaching experience?')) {
+    if (await ask('Are you sure you want to delete this teaching experience?')) {
       const token = localStorage.getItem('authToken');
       if (!token) {
         toast({
@@ -1951,7 +1952,7 @@ export default function SecretaryProfile() {
   };
 
   const handleDeleteIndustryExp = async (index: number) => {
-    if (window.confirm('Are you sure you want to delete this industry experience?')) {
+    if (await ask('Are you sure you want to delete this industry experience?')) {
       const token = localStorage.getItem('authToken');
       if (!token) return;
 
@@ -2171,7 +2172,7 @@ export default function SecretaryProfile() {
       return;
     }
 
-    if (window.confirm("Are you sure you want to delete this event?")) {
+    if (await ask("Are you sure you want to delete this event?")) {
       const token = localStorage.getItem('authToken');
       if (!token) {
         toast({ title: 'Not authenticated', description: 'Please log in and try again.', variant: 'destructive' });
@@ -2377,7 +2378,7 @@ export default function SecretaryProfile() {
     const filteredResearch = getResearchByCategory(selectedResearchCategory);
     const research = filteredResearch[index];
 
-    if (!window.confirm('Are you sure you want to delete this research?')) {
+    if (!await ask('Are you sure you want to delete this research?')) {
       return;
     }
 
@@ -2592,7 +2593,7 @@ export default function SecretaryProfile() {
   const handleDeleteAdditionalPhd = async (index: number) => {
     const entry = phdList[index];
     if (entry?.id) {
-      if (!window.confirm('Are you sure you want to delete this PhD record?')) return;
+      if (!await ask('Are you sure you want to delete this PhD record?')) return;
       const token = localStorage.getItem('authToken');
       if (!token) return;
       setLoading(true);

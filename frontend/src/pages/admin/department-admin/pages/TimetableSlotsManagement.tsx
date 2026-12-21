@@ -32,6 +32,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useParams } from "react-router-dom";
 import { csvCells, parseTimetableCsv } from '@/utils/timetableCsv';
 import { scheduleFor } from '@/utils/periodTimes';
+import { ask } from '@/utils/dialog';
 
 interface TimetableSlot {
   id: number;
@@ -601,7 +602,7 @@ export default function TimetableSlotsManagement() {
       return;
     }
 
-    if (!window.confirm(
+    if (!await ask(
       `Copy this slot (Hour ${hourName(breakPeriodIds, Number(formData.period_slot_id))}) to Tuesday through Saturday?`
     )) {
       return;
@@ -777,7 +778,7 @@ export default function TimetableSlotsManagement() {
   };
 
   const handleDeleteSlot = async (slotId: number) => {
-    if (!window.confirm("Are you sure you want to delete this slot?")) return;
+    if (!await ask("Are you sure you want to delete this slot?")) return;
 
     try {
       setLoading(true);

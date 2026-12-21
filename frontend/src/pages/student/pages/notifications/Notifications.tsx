@@ -3,6 +3,7 @@ import PageHeader from "@/pages/student/components/layout/PageHeader";
 import SectionCard from "@/pages/student/components/common/SectionCard";
 import Badge from "@/pages/student/components/common/Badge";
 import { Bell, CheckCheck, Trash2, CheckCircle, XCircle, Clock, AlertCircle } from "lucide-react";
+import { ask } from '@/utils/dialog';
 
 type NotificationType = "info" | "warning" | "success" | "approval";
 
@@ -87,7 +88,7 @@ export default function Notifications() {
   };
 
   const clearAll = async () => {
-    if (!window.confirm('Are you sure you want to delete all notifications?')) return;
+    if (!await ask('Are you sure you want to delete all notifications?')) return;
     try {
       const token = localStorage.getItem('authToken');
       await fetch('/api/v1/student/notifications/clear-all', {

@@ -4,6 +4,7 @@ import { toast } from '@/components/ui/sonner';
 import { useAuth } from '@/contexts/AuthContext';
 import { MainLayout } from '@/pages/admin/department-admin/components/layout/MainLayout';
 import { motion } from 'framer-motion';
+import { ask } from '@/utils/dialog';
 
 interface TimeSlot {
   id: number;
@@ -355,7 +356,7 @@ export default function TimetableEditor() {
   };
 
   const handleDeleteSlot = async (slotId: number) => {
-    if (!window.confirm('Are you sure you want to delete this slot assignment?')) return;
+    if (!await ask('Are you sure you want to delete this slot assignment?')) return;
 
     try {
       const response = await fetch(`/api/v1/department-admin/timetable/slots/${slotId}`, {
@@ -441,7 +442,7 @@ export default function TimetableEditor() {
   };
 
   const handleDeleteBreak = async (id: number) => {
-    if (!window.confirm('Are you sure you want to delete this break timing?')) return;
+    if (!await ask('Are you sure you want to delete this break timing?')) return;
 
     try {
       const response = await fetch(`/api/v1/department-admin/break-timings/${id}`, {

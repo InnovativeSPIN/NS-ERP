@@ -3,8 +3,9 @@ import { useState } from 'react';
 import { api, useLiveData } from '@/hooks/useLiveData';
 import { downloadTablePdf } from '@/utils/pdfReport';
 import { recordDownload } from '@/utils/recordDownload';
+import { ask } from '@/utils/dialog';
 
-const CATEGORIES = ['Office', 'Lab & Technical', 'Attender', 'Electrician', 'Gardener', 'Cleaning', 'Other'];
+const CATEGORIES = ['Office', 'Lab Assistant', 'Attender', 'Electrician', 'Gardener', 'Cleaning', 'Other'];
 
 const FIELDS = [
   ['name', 'Name'], ['category', 'Category'], ['designation', 'Designation'], ['department', 'Department'], ['staff_code', 'Staff code'],
@@ -12,7 +13,7 @@ const FIELDS = [
   ['date_of_birth', 'Date of birth'], ['blood_group', 'Blood group'], ['father_name', "Father's name"], ['status', 'Status'], ['address', 'Address'],
 ] as const;
 
-type Person = { id?: number } & Partial<Record<(typeof FIELDS)[number][0], string | null>>;
+type Person = { id?: number; login?: string | null } & Partial<Record<(typeof FIELDS)[number][0], string | null>>;
 
 const input = 'rounded-md border border-gray-300 bg-white px-3 py-2 text-sm';
 const button = 'rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium hover:bg-gray-50 disabled:opacity-50';
@@ -21,12 +22,17 @@ export default function SupportStaff({ canEdit = false }: { canEdit?: boolean })
   const [people, reload] = useLiveData<Person[]>('/support-staff', []);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
+  const [department, setDepartment] = useState('');
+  const [status, setStatus] = useState('');
+  const [login, setLogin] = useState('');
   const [open, setOpen] = useState<Person | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
   const text = search.trim().toLowerCase();
-  const shown = people.filter((p) => (!category || p.category === category)
+  const departments = [...new Set(people.map((p) => p.department).filter(Boolean))].sort() as string[];
+  const shown = people.filter((p) => (!category || p.category === category) && (!department || p.department === department)
+    && (!status || p.status === status) && (!login || (login === 'yes' ? !!p.login : !p.login))
     && (!text || [p.name, p.designation, p.department, p.phone, p.staff_code].some((v) => v?.toLowerCase().includes(text))));
 
   const run = async (work: () => Promise<unknown>) => {
@@ -47,8 +53,8 @@ export default function SupportStaff({ canEdit = false }: { canEdit?: boolean })
     e.preventDefault();
     run(() => api(open!.id ? `/support-staff/${open!.id}` : '/support-staff', { method: open!.id ? 'PUT' : 'POST', body: JSON.stringify(open) }));
   };
-  const remove = () => {
-    if (window.confirm(`Remove ${open!.name} from the support staff list?`)) run(() => api(`/support-staff/${open!.id}`, { method: 'DELETE' }));
+  const remove = async () => {
+    if (await ask(`Remove ${open!.name} from the support staff list?`)) run(() => api(`/support-staff/${open!.id}`, { method: 'DELETE' }));
   };
 
   const excel = async () => {
@@ -89,6 +95,20 @@ export default function SupportStaff({ canEdit = false }: { canEdit?: boolean })
           <option value="">All categories</option>
           {CATEGORIES.map((c) => <option key={c} value={c}>{c} ({people.filter((p) => p.category === c).length})</option>)}
         </select>
+        <select aria-label="Department" className={input} value={department} onChange={(e) => setDepartment(e.target.value)}>
+          <option value="">All departments</option>
+          {departments.map((d) => <option key={d} value={d}>{d}</option>)}
+        </select>
+        <select aria-label="Status" className={input} value={status} onChange={(e) => setStatus(e.target.value)}>
+          <option value="">Any status</option>
+          <option value="active">Active</option>
+          <option value="inactive">Inactive</option>
+        </select>
+        <select aria-label="Login" className={input} value={login} onChange={(e) => setLogin(e.target.value)}>
+          <option value="">With or without login</option>
+          <option value="yes">Has a login</option>
+          <option value="no">No login</option>
+        </select>
       </div>
 
       {error && !open && <p role="alert" className="text-sm text-red-700">{error}</p>}
@@ -96,7 +116,7 @@ export default function SupportStaff({ canEdit = false }: { canEdit?: boolean })
       <div className="overflow-x-auto rounded-xl border bg-white shadow-sm">
         <table className="w-full text-left text-sm">
           <thead className="bg-gray-50 text-gray-600">
-            <tr>{['Name', 'Category', 'Designation', 'Department', 'Phone', ''].map((h) => <th key={h} className="px-4 py-3 font-semibold">{h}</th>)}</tr>
+            <tr>{['Name', 'Category', 'Designation', 'Department', 'Phone', 'Login', ''].map((h) => <th key={h} className="px-4 py-3 font-semibold">{h}</th>)}</tr>
           </thead>
           <tbody>
             {shown.map((p) => (
@@ -106,10 +126,11 @@ export default function SupportStaff({ canEdit = false }: { canEdit?: boolean })
                 <td className="px-4 py-2">{p.designation || '-'}</td>
                 <td className="px-4 py-2">{p.department || '-'}</td>
                 <td className="px-4 py-2 whitespace-nowrap">{p.phone || '-'}</td>
+                <td className="px-4 py-2">{p.login ? (p.login === 'yes' ? 'Yes' : p.login) : <span className="text-gray-400">None</span>}</td>
                 <td className="px-4 py-2 text-right"><button className={button} onClick={() => { setError(''); setOpen(p); }}>{canEdit ? 'Edit' : 'View'}</button></td>
               </tr>
             ))}
-            {!shown.length && <tr><td colSpan={6} className="px-4 py-8 text-center text-gray-500">No one matches.</td></tr>}
+            {!shown.length && <tr><td colSpan={7} className="px-4 py-8 text-center text-gray-500">No one matches.</td></tr>}
           </tbody>
         </table>
       </div>

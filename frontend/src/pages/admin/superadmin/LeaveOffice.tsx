@@ -5,6 +5,7 @@ import { Pick } from '@/components/staffLeave/StaffLeave';
 import { AdminLayout } from '@/pages/admin/superadmin/components/layout/AdminLayout';
 import { api, useLiveData } from '@/hooks/useLiveData';
 import { downloadTablePdf, type PdfTable } from '@/utils/pdfReport';
+import { ask, askText } from '@/utils/dialog';
 
 type LeaveRecord = { key: string; formId: number | null; facultyId: number; name: string; code: string; department: string; type: string; from: string; to: string; days: number | null; reason: string; status: string; statusText: string; approval: string; applied: string };
 type Account = { id: number; name: string; code: string; department: string; clThisMonth: number; overallCl: number; clYear: number; odYear: number; lopYear: number; permissionThisMonth: number };
@@ -53,9 +54,9 @@ const RecordRows = ({ rows }: { rows: LeaveRecord[] }) => (
 function Requests({ records, reload }: { records: LeaveRecord[]; reload: () => void }) {
   const waiting = records.filter((r) => r.status === 'cancel_requested');
   const answer = async (r: LeaveRecord, approve: boolean) => {
-    const remarks = approve ? '' : window.prompt('Why are you refusing the cancellation?');
+    const remarks = approve ? '' : await askText('Why are you refusing the cancellation?');
     if (remarks === null) return;
-    if (approve && !window.confirm(`Reverse the ${r.type.toLowerCase()} of ${r.name}? The timetable changes are removed and the balance restored.`)) return;
+    if (approve && !await ask(`Reverse the ${r.type.toLowerCase()} of ${r.name}? The timetable changes are removed and the balance restored.`)) return;
     try {
       await api(`/staff-leave/forms/${r.formId}/reversal`, { method: 'PUT', body: JSON.stringify({ approve, remarks }) });
       reload();
@@ -89,7 +90,7 @@ function AccountView({ id }: { id: number }) {
   const a = data.account;
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!window.confirm(`Change ${a.name}'s account? This is recorded and cannot be removed.`)) return;
+    if (!await ask(`Change ${a.name}'s account? This is recorded and cannot be removed.`)) return;
     setBusy(true);
     try {
       await api(`/staff-leave/accounts/${id}/adjustments`, { method: 'POST', body: JSON.stringify({ ...form, days: Number(form.days) }) });

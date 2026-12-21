@@ -29,6 +29,7 @@ import '../features/student/change_password_page.dart';
 import '../features/student/dashboard_page.dart';
 import '../features/student/disciplinary_page.dart';
 import '../features/student/leave_page.dart';
+import '../features/student/queries_page.dart';
 import '../features/student/marks_page.dart';
 import '../features/student/more_page.dart';
 import '../features/notification_history.dart';
@@ -259,6 +260,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/student/profile', builder: (_, __) => const ProfilePage()),
       GoRoute(path: '/student/notifications', builder: (_, __) => const NotificationHistoryPage()),
       GoRoute(path: '/student/leave', builder: (_, __) => const LeavePage()),
+      GoRoute(path: '/student/queries', builder: (_, __) => const StudentQueriesPage()),
       GoRoute(path: '/student/portfolio', builder: (_, __) => const PortfolioPage()),
       GoRoute(path: '/student/disciplinary', builder: (_, __) => const DisciplinaryPage()),
       GoRoute(path: '/student/change-password', builder: (_, __) => const ChangePasswordPage()),

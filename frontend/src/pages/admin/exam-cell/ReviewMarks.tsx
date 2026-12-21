@@ -18,6 +18,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { toast } from '@/pages/faculty/hooks/use-toast';
+import { ask } from '@/utils/dialog';
 
 interface StudentMark {
   markId: number;
@@ -283,7 +284,7 @@ export default function ReviewMarks() {
   };
 
   const handlePublishBatch = async () => {
-    const confirmPublish = window.confirm("Are you sure you want to publish these marks? This will release the results to all student and faculty portals immediately.");
+    const confirmPublish = await ask("Are you sure you want to publish these marks? This will release the results to all student and faculty portals immediately.");
     if (!confirmPublish) return;
 
     setPublishing(true);

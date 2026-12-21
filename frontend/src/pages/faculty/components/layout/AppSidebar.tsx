@@ -28,6 +28,16 @@ import { Clock,
 import { cn } from "@/pages/faculty/lib/utils";
 import { useHoverSidebar } from '@/components/common/useHoverSidebar';
 
+// non-teaching (support) staff: the dashboard and leave management only
+const supportMenu = [
+  { title: "Dashboard", url: "/faculty/dashboard", icon: LayoutDashboard },
+  { title: "Casual Leave Form", url: "/faculty/leave-forms/cl", icon: FileText },
+  { title: "On-Duty Form", url: "/faculty/leave-forms/od", icon: Briefcase },
+  { title: "Permission Form", url: "/faculty/leave-forms/permission", icon: CheckCircle2 },
+  { title: "Leave Application", url: "/faculty/leave-management", icon: CalendarDays },
+  { title: "Change Password", url: "/faculty/change-password", icon: Lock },
+];
+
 const menuItems = [
   { title: "Dashboard", url: "/faculty/dashboard", icon: LayoutDashboard },
   { title: "Profile", url: "/faculty/profile", icon: User },
@@ -59,6 +69,7 @@ export function AppSidebar({
   const navigate = useNavigate();
   const { logout, user, refreshUserData } = useAuth();
   const refreshedRef = useRef(false);
+  const isSupport = user?.staff_type === 'non_teaching';
   const [isPlacementCoordinator, setIsPlacementCoordinator] = useState(user?.is_placement_coordinator || false);
   const [isTimetableIncharge, setIsTimetableIncharge] = useState(user?.is_timetable_incharge || false);
   const [isClassIncharge, setIsClassIncharge] = useState(user?.is_class_incharge || false);
@@ -177,7 +188,7 @@ export function AppSidebar({
       {/* Navigation */}
       <nav className="flex-1 py-4 overflow-y-auto">
         <GroupedNav
-          items={[
+          items={(isSupport ? supportMenu : [
             ...menuItems,
             ...(isPlacementCoordinator ? [{ title: "Placement", url: "/faculty/placement", icon: Briefcase }] : []),
             ...(isTimetableIncharge ? [{ title: "Timetable Mgmt", url: "/faculty/timetable-management", icon: Calendar }] : []),
@@ -187,7 +198,7 @@ export function AppSidebar({
             { title: "Permission Form", url: "/faculty/leave-forms/permission", icon: CheckCircle2 },
             { title: "Leave Application", url: "/faculty/leave-management", icon: CalendarDays },
             ...(isTimetableIncharge ? [{ title: "Approve Alterations", url: "/faculty/alteration-approval", icon: CheckCircle2 }] : []),
-          ].map((item: { title: string; url: string; icon: typeof ClipboardCheck; group?: string }) => ({ label: item.title, path: item.url, icon: <item.icon />, group: item.group }))}
+          ]).map((item: { title: string; url: string; icon: typeof ClipboardCheck; group?: string }) => ({ label: item.title, path: item.url, icon: <item.icon />, group: item.group }))}
           collapsed={effectiveCollapsed}
           isActive={(path) => location.pathname === path || location.pathname.startsWith(`${path}/`)}
           onNavigate={() => setIsMobileMenuOpen(false)} />

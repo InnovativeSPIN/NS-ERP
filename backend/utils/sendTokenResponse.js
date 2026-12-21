@@ -72,6 +72,8 @@ const sendTokenResponse = async (user, statusCode, res) => {
       email: user.email,
       role: roleStr,
       is_placement_coordinator: Boolean(user.is_placement_coordinator),
+      // non-teaching (support) staff get only the dashboard and leave management
+      staff_type: user.staff_type || null,
       designation: user.designation || null,
       department: user.department,
       avatar: normalizeUrl(user.profile_image_url) || null

@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/pages/student/lib/utils';
 import { toast } from '@/pages/student/hooks/use-toast';
+import { ask } from '@/utils/dialog';
 
 interface Leave {
   id: number;
@@ -79,7 +80,7 @@ export default function MyLeaveTracker() {
   };
 
   const handleWithdraw = async (leaveId: number) => {
-    if (!window.confirm('Are you sure you want to withdraw this application?')) return;
+    if (!await ask('Are you sure you want to withdraw this application?')) return;
 
     try {
       const token = localStorage.getItem('authToken');

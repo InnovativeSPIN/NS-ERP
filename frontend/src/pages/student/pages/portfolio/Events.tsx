@@ -10,6 +10,7 @@ import {
   updateEvent,
   deleteEvent,
 } from '@/pages/student/services/studentApi';
+import { ask } from '@/utils/dialog';
 
 export type ApprovalStatus = 'pending' | 'approved' | 'rejected';
 
@@ -77,7 +78,7 @@ export default function Events({ onPendingChange }: EventsProps) {
   };
 
   const handleDelete = async (id: string) => {
-    if (!window.confirm('Delete this event?')) return;
+    if (!await ask('Delete this event?')) return;
     try {
       await deleteEvent(id);
       setEvents((prev) => prev.filter((e) => e.id !== id));

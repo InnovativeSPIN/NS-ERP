@@ -17,6 +17,8 @@ class AppUser {
   final int? semester;
   final bool mustChangePassword;
   final bool placement;
+  /// Non-teaching staff: only the dashboard and leave management
+  final bool supportStaff;
 
   const AppUser({
     required this.id,
@@ -30,6 +32,7 @@ class AppUser {
     this.semester,
     this.mustChangePassword = false,
     this.placement = false,
+    this.supportStaff = false,
   });
 
   bool get isStudent => role == 'student';
@@ -61,6 +64,7 @@ class AppUser {
       semester: int.tryParse('${j['semester']}'),
       mustChangePassword: j['mustChangePassword'] == true,
       placement: j['is_placement_coordinator'] == true || j['is_placement_coordinator'] == 1,
+      supportStaff: j['staff_type'] == 'non_teaching',
     );
   }
 
@@ -76,6 +80,7 @@ class AppUser {
         'semester': semester,
         'mustChangePassword': mustChangePassword,
         'is_placement_coordinator': placement,
+        'staff_type': supportStaff ? 'non_teaching' : null,
       };
 
   AppUser copyWith({String? avatar, bool clearAvatar = false, bool? mustChangePassword}) => AppUser(
@@ -90,6 +95,7 @@ class AppUser {
         semester: semester,
         mustChangePassword: mustChangePassword ?? this.mustChangePassword,
         placement: placement,
+        supportStaff: supportStaff,
       );
 }
 

@@ -1,3 +1,4 @@
+import { useAuth } from '@/contexts/AuthContext';
 import { MyLeaveBalance } from '@/components/staffLeave/StaffLeave';
 import { LiveClasses } from '@/components/LiveClasses';
 import { MainLayout } from "@/pages/faculty/components/layout/MainLayout";
@@ -38,6 +39,9 @@ const plural = (count: number, word: string) => `${count} ${word}${count === 1 ?
 
 export default function Dashboard() {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  // support (non-teaching) staff have no subjects or classes
+  const support = user?.staff_type === 'non_teaching';
   const { announcement, showNotification, setShowNotification } = useAnnouncementNotification();
   const { current, next, allClasses, loading: timetableLoading, error: timetableError } = useTodaysTimetable();
   const [selectedSubject, setSelectedSubject] = useState<any>(null);
@@ -282,26 +286,26 @@ export default function Dashboard() {
         </div>
       </motion.div>
 
-      <LiveClasses className="mb-6" />
+      {!support && <LiveClasses className="mb-6" />}
 
       {/* Stats Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        <StatCard 
+        {!support && <StatCard 
           title="Subjects" 
           value={subjectCount === null ? '—' : String(subjectCount)} 
           subtitle="Allocated to you" 
           icon={BookOpen} 
           variant="secondary" 
           delay={0.1} 
-        />
-        <StatCard 
+        />}
+        {!support && <StatCard 
           title="Classes Today" 
           value={allClasses.length.toString()} 
           subtitle={current ? "1 in progress" : "No class in progress"} 
           icon={Calendar} 
           variant="success" 
           delay={0.2} 
-        />
+        />}
         <StatCard 
           title="Avg. Attendance" 
           value={myAttendance === null ? '—' : `${myAttendance}%`} 
@@ -320,8 +324,8 @@ export default function Dashboard() {
         />
       </div>
 
-      {/* Current/Next Class */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+      {/* Current/Next Class: support staff have no classes */}
+      {!support && <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
         {timetableLoading ? (
           <motion.div
             initial={{ opacity: 0 }}
@@ -468,7 +472,7 @@ export default function Dashboard() {
             </div>
           )}
         </motion.div>
-      </div>
+      </div>}
 
       <div className="grid grid-cols-1 gap-6 mb-6">
         <PendingTasksList tasks={circulars} onOpen={() => navigate('/faculty/announcements')} />

@@ -14,6 +14,7 @@ class FacultyDashboardPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(sessionProvider).user!;
+    final support = user.supportStaff; // no classes or subjects
     final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
     final classes = ref.watch(dayClassesProvider(today));
     final mentees = ref.watch(menteesProvider);
@@ -60,12 +61,15 @@ class FacultyDashboardPage extends ConsumerWidget {
           ]),
           const SizedBox(height: 16),
           SizedBox(height: 40 + MediaQuery.textScalerOf(context).scale(64), child: Row(children: [
-            Expanded(child: StatTile(label: 'Classes today', value: classes.value == null ? '–' : '${classes.value!.slots.length}', icon: Icons.class_outlined, filled: true)),
-            const SizedBox(width: 10),
+            if (!support) ...[
+              Expanded(child: StatTile(label: 'Classes today', value: classes.value == null ? '–' : '${classes.value!.slots.length}', icon: Icons.class_outlined, filled: true)),
+              const SizedBox(width: 10),
+            ],
             Expanded(child: StatTile(label: 'Mentees', value: mentees.value == null ? '–' : '${mentees.value!.length}', icon: Icons.groups_outlined)),
             const SizedBox(width: 10),
             Expanded(child: StatTile(label: 'Leave pending', value: '$pendingLeaves', icon: Icons.event_busy_outlined)),
           ])),
+          if (!support) ...[
           const SizedBox(height: 16),
           SectionCard(
             title: "Today's classes",
@@ -119,6 +123,7 @@ class FacultyDashboardPage extends ConsumerWidget {
                     ]),
             ),
           ),
+          ],
         ]),
       ),
     );

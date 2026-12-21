@@ -3,6 +3,7 @@ import { api } from '@/hooks/useLiveData';
 import { apiFetch } from '@/lib/apiFetch';
 import { recordDownload } from '@/utils/recordDownload';
 import { toast } from '@/components/ui/sonner';
+import { ask } from '@/utils/dialog';
 
 export type ReportTab = 'reports' | 'scheduled-reports' | 'report-templates';
 
@@ -138,7 +139,7 @@ export default function ReportCentre({ tab }: { tab: ReportTab }) {
                   <td className="py-2.5 text-gray-600">{when(s.lastRun)}</td>
                   <td className="py-2.5 text-right whitespace-nowrap space-x-2">
                     <button type="button" className={button} disabled={busy} onClick={() => act(() => post(`/executive/audit/reports/schedules/${s.id}/run`), 'Copy made')}>Run now</button>
-                    <button type="button" className={button} disabled={busy} onClick={() => window.confirm(`Stop the ${s.frequency} ${s.name} report?`) && act(() => api(`/executive/audit/reports/schedules/${s.id}`, { method: 'DELETE' }), 'Schedule removed')}>Delete</button>
+                    <button type="button" className={button} disabled={busy} onClick={async () => await ask(`Stop the ${s.frequency} ${s.name} report?`) && act(() => api(`/executive/audit/reports/schedules/${s.id}`, { method: 'DELETE' }), 'Schedule removed')}>Delete</button>
                   </td>
                 </tr>
               ))}

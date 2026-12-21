@@ -3,10 +3,11 @@ import asyncHandler from '../../middleware/async.js';
 import { models, sequelize } from '../../models/index.js';
 import { StaffLeaveForm, Signature, StaffLeaveAdjustment } from '../../models/StaffLeaveForm.model.js';
 import { STAFF_RECORD_OF } from '../../utils/teachingView.js';
-import { summarise, workingDates, clLeft, splitCl, SLOTS, DEAD, IN_FORCE } from '../../utils/staffLeaveRules.js';
+import { summarise, workingDates, clLeft, splitCl, passedSlots, SLOTS, DEAD, IN_FORCE } from '../../utils/staffLeaveRules.js';
 import { todayLocal } from '../../utils/dates.js';
 import { periodsFor, staffFor } from '../../utils/leaveSubstitutes.js';
 import { hourNames } from '../../utils/hourLabels.js';
+import { staffRecipient } from '../../utils/attendanceHours.js';
 import { applyToTimetable } from './hourAlteration.controller.js';
 import { Op } from 'sequelize';
 
@@ -185,6 +186,9 @@ const windowOf = (kind, q) => {
   };
 };
 
+// the clock in India, as HH:MM
+const nowHM = () => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
+
 export const getPeriods = asyncHandler(async (req, res, next) => {
   const id = staffId(req);
   if (!id) return next(new ErrorResponse('Leave forms are for staff logins', 403));
@@ -194,7 +198,7 @@ export const getPeriods = asyncHandler(async (req, res, next) => {
   const months = req.query.kind === 'cl' ? await clMonths(id, window.from, window.to) : [];
   const split = months.length ? splitCl(workingDates(window.from, window.to), window.half, Object.fromEntries(months.map((m) => [m.month, m.left]))) : null;
   res.set('Cache-Control', 'no-store');
-  res.json({ success: true, data: { ...(await periodsFor(id, window)), clUsed: (months.length && clUsed(months)) || null, split } });
+  res.json({ success: true, data: { ...(await periodsFor(id, window)), clUsed: (months.length && clUsed(months)) || null, split, slotsPassed: req.query.kind === 'permission' ? passedSlots(window.from, today(), nowHM()) : [] } });
 });
 
 const tell = (values) => models.PushNotification.create({ category: 'hour_alteration', ...values }).catch((e) => console.warn('Notification failed:', e.message));
@@ -237,9 +241,9 @@ async function announce(form) {
   else if (['approved', 'rejected'].includes(form.status)) {
     const hod = who?.role_id === 7;
     await tell({
-      ...base, recipient_type: hod ? 'department-admin' : 'faculty', recipient_id: form.faculty_id,
+      ...base, ...staffRecipient(form.faculty_id, who?.role_id),
       title: `${KIND[form.kind]} ${form.status}`, message: `Your ${KIND[form.kind].toLowerCase()} form was ${form.status}.`,
-      action_url: hod ? '/admin/department-admin/leave' : '/faculty/leave-management',
+      action_url: hod ? '/admin/department-admin/leave' : [3, 4].includes(Number(who?.role_id)) ? '/admin/executive/leave-forms/approvals' : '/faculty/leave-management',
     });
   }
 }
@@ -252,9 +256,11 @@ const tellDeclined = async (form, departmentId, byName, what) => tell({
 });
 
 /** The applicant's own leave page: HODs live under the department admin screens. */
-const mine = async (facultyId) => ((await select('SELECT role_id FROM faculty_profiles WHERE faculty_id = :facultyId', { facultyId }))[0]?.role_id === 7
-  ? { recipient_type: 'department-admin', action_url: '/admin/department-admin/leave?tab=requests' }
-  : { recipient_type: 'faculty', action_url: '/faculty/leave-management?tab=requests' });
+const mine = async (facultyId) => {
+  const role = (await select('SELECT role_id FROM faculty_profiles WHERE faculty_id = :facultyId', { facultyId }))[0]?.role_id;
+  const action_url = role === 7 ? '/admin/department-admin/leave?tab=requests' : [3, 4].includes(Number(role)) ? '/admin/executive/leave-forms/approvals' : '/faculty/leave-management?tab=requests';
+  return { recipient_type: staffRecipient(facultyId, role).recipient_type, action_url };
+};
 
 /** Once every colleague has agreed, to every class and every department work, the form goes up. */
 async function moveUpIfAgreed(form) {
@@ -361,6 +367,7 @@ export const createForm = asyncHandler(async (req, res, next) => {
   }
   if (kind === 'permission') {
     if (!window.slot) return next(new ErrorResponse('Choose morning or evening', 400));
+    if (passedSlots(from, today(), nowHM()).includes(window.slot)) return next(new ErrorResponse(`That time has already passed today. Choose a later time or another day.`, 400));
     details.slot = window.slot;
     const month = from.slice(0, 7);
     const used = await StaffLeaveForm.findOne({
@@ -527,10 +534,9 @@ export const decideReversal = asyncHandler(async (req, res, next) => {
   });
   const kind = KIND[row.kind].toLowerCase();
   await tell({
-    category: 'leave', recipient_type: 'faculty', recipient_id: row.faculty_id, reference_id: row.id,
+    category: 'leave', ...(await mine(row.faculty_id)), recipient_id: row.faculty_id, reference_id: row.id,
     title: approve ? 'Leave cancelled' : 'Cancellation refused',
     message: approve ? `Your ${kind} of ${row.from_date} is cancelled and your balance is restored.` : `Your ${kind} of ${row.from_date} stays approved. ${remarks}`,
-    action_url: await requestsPage(row.faculty_id),
   });
   if (approve) {
     for (const id of new Set([...hours.map((h) => h.substitute_faculty_id), ...olderCovers])) {

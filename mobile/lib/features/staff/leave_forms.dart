@@ -269,6 +269,7 @@ class _ApplyState extends State<_ApplyPage> {
   final Map<String, dynamic> _chosen = {};
   final List<_Row> _works = [];
   String? _clUsed, _usedNow, _error;
+  List<String> _passed = const [];
   dynamic _split;
   bool _loaded = false, _busy = false;
   int _asked = 0;
@@ -319,6 +320,9 @@ class _ApplyState extends State<_ApplyPage> {
         _periods = _rows(d['periods']);
         _staff = _rows(d['staff']);
         _clUsed = d['clUsed'] as String?;
+        _passed = [for (final s in d['slotsPassed'] as List? ?? const []) '$s'];
+        // a time that is over today cannot be chosen
+        if (_passed.contains(_slot)) _slot = _passed.contains('evening') ? 'morning' : 'evening';
         _split = d['split'];
         _loaded = true;
       });
@@ -423,7 +427,7 @@ class _ApplyState extends State<_ApplyPage> {
         ]),
         const SizedBox(height: 12),
         if (_kind == 'cl' && _oneDay) _pick<String>('Full day or half day', _half, const {'': 'Full day', 'morning': 'Half day, morning', 'afternoon': 'Half day, evening'}, (v) => _half = v),
-        if (_kind == 'permission') _pick<String>('Time', _slot, const {'morning': 'Morning, 9.30 to 10.30 AM', 'evening': 'Evening, 3.45 to 4.45 PM'}, (v) => _slot = v),
+        if (_kind == 'permission') _pick<String>('Time', _slot, {if (!_passed.contains('morning')) 'morning': 'Morning, 9.30 to 10.30 AM', if (!_passed.contains('evening')) 'evening': 'Evening, 3.45 to 4.45 PM'}, (v) => _slot = v),
         if (_kind == 'od') _text(_place, 'Place'),
         _text(_purpose, _kind == 'cl' ? 'Reason for leave' : 'Purpose', 2),
         if (_kind == 'cl') _text(_address, 'Address with phone no. while on leave', 2),

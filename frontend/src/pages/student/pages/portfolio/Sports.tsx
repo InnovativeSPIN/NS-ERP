@@ -9,6 +9,7 @@ import {
     updateSport,
     deleteSport,
 } from '@/pages/student/services/studentApi';
+import { ask } from '@/utils/dialog';
 
 export type ApprovalStatus = 'pending' | 'approved' | 'rejected';
 
@@ -81,7 +82,7 @@ export default function Sports({ onPendingChange }: SportsProps) {
     };
 
     const handleDelete = async (id: string) => {
-    if (!window.confirm('Delete this sport?')) return;
+    if (!await ask('Delete this sport?')) return;
         try {
             await deleteSport(id);
             setSports((prev) => prev.filter((s) => s.id !== id));

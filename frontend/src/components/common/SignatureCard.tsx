@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { PenLine, Upload, Trash2 } from 'lucide-react';
+import { ask } from '@/utils/dialog';
 
 const URL_ = '/api/v1/staff-leave/signature';
 
@@ -64,7 +65,7 @@ export function SignatureCard() {
             <Upload className="w-4 h-4" /> {image ? 'Change signature' : 'Upload signature'}
           </button>
           {image && (
-            <button type="button" disabled={busy} onClick={() => window.confirm('Remove your signature?') && send('DELETE')} className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border text-sm text-red-600 disabled:opacity-50">
+            <button type="button" disabled={busy} onClick={async () => await ask('Remove your signature?') && send('DELETE')} className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border text-sm text-red-600 disabled:opacity-50">
               <Trash2 className="w-4 h-4" /> Remove
             </button>
           )}

@@ -4,7 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/short_name.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
-import '../../core/resource.dart' show dig, openPdf;
+import '../../core/resource.dart' show dig;
+import '../staff/timetable_sheet.dart';
 import 'data.dart';
 
 const _days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -50,22 +51,9 @@ class _TimetablePageState extends ConsumerState<TimetablePage> {
             Align(
               alignment: Alignment.centerRight,
               child: TextButton.icon(
-                icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+                icon: const Icon(Icons.download_outlined, size: 18),
                 label: const Text('Download timetable'),
-                onPressed: () => openPdf(context, 'Timetable ${cls ?? ''}', [
-                  for (final s in [...slots]..sort((a, b) {
-                      final day = _days.indexOf('${a['day']}') - _days.indexOf('${b['day']}');
-                      return day != 0 ? day : (_p(a)['id'] as num).compareTo(_p(b)['id'] as num);
-                    }))
-                    {
-                      'day': s['day'],
-                      'period': _p(s)['periodNumber'] ?? _p(s)['id'],
-                      'code': dig(s, 'subject.code'),
-                      'subject': dig(s, 'subject.name'),
-                      'faculty': dig(s, 'faculty.name'),
-                      'room': s['room'],
-                    }
-                ]),
+                onPressed: () => downloadTimetableSheet(context, 'class', 'me'),
               ),
             ),
             if (cls != null)

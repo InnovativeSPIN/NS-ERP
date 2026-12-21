@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../core/short_name.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../staff/timetable_sheet.dart';
 import 'data.dart';
 
 const _days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -37,7 +38,17 @@ class _State extends ConsumerState<FacultyTimetablePage> {
     final tt = ref.watch(source);
     final typed = ref.watch(shortNamesProvider).value ?? const <String, dynamic>{};
     return Scaffold(
-      appBar: AppBar(title: Text(widget.header == null ? 'My Timetable' : 'Timetable'), bottom: widget.header),
+      appBar: AppBar(
+        title: Text(widget.header == null ? 'My Timetable' : 'Timetable'),
+        bottom: widget.header,
+        actions: [
+          IconButton(
+            tooltip: 'Download timetable',
+            icon: const Icon(Icons.download_outlined),
+            onPressed: () => downloadTimetableSheet(context, widget.classId != null ? 'class' : 'faculty', widget.classId ?? 'me'),
+          ),
+        ],
+      ),
       body: AsyncBody(
         value: tt,
         onRefresh: () {

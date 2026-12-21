@@ -5,6 +5,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { api } from '@/hooks/useLiveData';
 import { subscribeToPush } from '@/utils/webPush';
 import { Loading, Title, button, field, primary, shownDate, today, useData, usePortal } from './shared';
+import { ask } from '@/utils/dialog';
 
 const COLOURS: Record<string, string> = {
   Examination: '#1d6fa5', Academic: '#3c8c5f', Department: '#8a5fa8', Events: '#c8742f', Administration: '#a04545', Holidays: '#64748b',
@@ -52,8 +53,8 @@ export default function Planner() {
     e.preventDefault();
     run(() => api(open!.id ? `/planner/${open!.id}` : '/planner', { method: open!.id ? 'PUT' : 'POST', body: JSON.stringify(open) }));
   };
-  const remove = () => {
-    if (window.confirm(`Delete "${open!.title}"?`)) run(() => api(`/planner/${open!.id}`, { method: 'DELETE' }));
+  const remove = async () => {
+    if (await ask(`Delete "${open!.title}"?`)) run(() => api(`/planner/${open!.id}`, { method: 'DELETE' }));
   };
   const allow = async () => {
     const result = await Notification.requestPermission();

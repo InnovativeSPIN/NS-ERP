@@ -3,7 +3,8 @@ import { sqlTime, scheduleFor } from '../../utils/periodTimes.js';
 import ErrorResponse from '../../utils/errorResponse.js';
 import asyncHandler from '../../middleware/async.js';
 import { sequelize } from '../../config/db.js';
-import { hourOf } from '../../utils/hourLabels.js';
+import { hourOf, usualBreakIds } from '../../utils/hourLabels.js';
+import { buildSheet, toDocx, toXlsx } from '../../utils/timetableSheet.js';
 
 const select = (sql, replacements) => sequelize.query(sql, { replacements, type: sequelize.QueryTypes.SELECT });
 
@@ -28,40 +29,62 @@ const slotsOf = (where, replacements) => select(
     WHERE ${where}
     ORDER BY s.period_slot_id, s.lab_group`, replacements);
 
-// @route GET /api/v1/timetable-display/report/class/:id
-export const getClassReport = asyncHandler(async (req, res, next) => {
+const classData = async (id) => {
   const [master] = await select(
     `SELECT ${masterColumns} FROM timetable_master tm ${masterJoins}
-      WHERE tm.class_id = :id AND tm.status = 'active' ORDER BY tm.id DESC LIMIT 1`, { id: req.params.id });
-  if (!master) return next(new ErrorResponse('This class has no activated timetable', 404));
+      WHERE tm.class_id = :id AND tm.status = 'active' ORDER BY tm.id DESC LIMIT 1`, { id });
+  if (!master) throw new ErrorResponse('This class has no activated timetable', 404);
   const slots = await slotsOf('tm.id = :id', { id: master.id });
-  if (!slots.length) return next(new ErrorResponse('This timetable has no periods yet', 404));
-  const periods = (await select('SELECT id FROM period_slots ORDER BY id')).map(({ id }) => {
-    const [start, end] = scheduleFor(master.semester)[id] || [];
-    return { id, start, end };
+  if (!slots.length) throw new ErrorResponse('This timetable has no periods yet', 404);
+  const periods = (await select('SELECT id FROM period_slots ORDER BY id')).map(({ id: periodId }) => {
+    const [start, end] = scheduleFor(master.semester)[periodId] || [];
+    return { id: periodId, start, end };
   });
-  res.json({ success: true, data: { master, periods, slots: slots.map((s) => ({ ...s, hour: hourOf(master.breakIds, s.period) })) } });
-});
+  return { master, periods, slots: slots.map((s) => ({ ...s, hour: hourOf(usualBreakIds(master.semester), s.period) })) };
+};
 
-// @route GET /api/v1/timetable-display/report/faculty/:id   (id, or "me")
-export const getFacultyReport = asyncHandler(async (req, res, next) => {
-  const id = req.params.id === 'me' ? req.user.faculty_id : req.params.id;
+const facultyData = async (param, user) => {
+  const id = param === 'me' ? user.faculty_id : param;
   const [faculty] = await select(
     `SELECT f.Name AS name, f.designation, d.short_name AS department
        FROM faculty_profiles f LEFT JOIN departments d ON d.id = f.department_id WHERE f.faculty_id = :id`, { id: id || 0 });
-  if (!faculty) return next(new ErrorResponse('Staff member not found', 404));
+  if (!faculty) throw new ErrorResponse('Staff member not found', 404);
   const slots = await slotsOf('s.faculty_id = :id', { id });
-  if (!slots.length) return next(new ErrorResponse(`${faculty.name} has no hours in any activated timetable`, 404));
+  if (!slots.length) throw new ErrorResponse(`${faculty.name} has no hours in any activated timetable`, 404);
   const masters = await select(
     `SELECT ${masterColumns} FROM timetable_master tm ${masterJoins} WHERE tm.id IN (:ids)`, { ids: [...new Set(slots.map((s) => s.masterId))] });
   const byId = new Map(masters.map((m) => [m.id, m]));
-  res.json({
-    success: true,
-    data: {
-      faculty,
-      academicYear: masters.map((m) => m.academicYear).sort().at(-1),
-      semester: masters[0]?.semester,
-      slots: slots.map((s) => ({ ...s, className: byId.get(s.masterId)?.className, hour: hourOf(byId.get(s.masterId)?.breakIds, s.period) })),
-    },
+  return {
+    faculty,
+    academicYear: masters.map((m) => m.academicYear).sort().at(-1),
+    semester: masters[0]?.semester,
+    slots: slots.map((s) => ({ ...s, className: byId.get(s.masterId)?.className, semester: byId.get(s.masterId)?.semester, hour: hourOf(usualBreakIds(byId.get(s.masterId)?.semester), s.period) })),
+  };
+};
+
+const sheetOf = async (req) => {
+  const { kind, id } = req.params;
+  if (!['class', 'faculty'].includes(kind)) throw new ErrorResponse('Invalid timetable', 400);
+  // a student's own class
+  if (kind === 'class') return buildSheet(kind, await classData(id === 'me' ? req.user.classId : id));
+  return buildSheet(kind, await facultyData(id, req.user));
+};
+
+// @route GET /api/v1/timetable-display/report/:kind/:id/sheet   (the sheet as data, for the PDF)
+export const getSheet = asyncHandler(async (req, res) => {
+  res.json({ success: true, data: await sheetOf(req) });
+});
+
+// @route GET /api/v1/timetable-display/report/:kind/:id/file?format=docx|xlsx
+export const getSheetFile = asyncHandler(async (req, res, next) => {
+  const format = req.query.format;
+  if (!['docx', 'xlsx'].includes(format)) return next(new ErrorResponse('Choose Word or Excel', 400));
+  const sheet = await sheetOf(req);
+  const bytes = format === 'docx' ? await toDocx(sheet) : await toXlsx(sheet);
+  res.set({
+    'Content-Type': format === 'docx' ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'Content-Disposition': `attachment; filename="${sheet.fileName.replace(/[^\w .()-]+/g, '_')}.${format}"`,
+    'Access-Control-Expose-Headers': 'Content-Disposition',
   });
+  res.send(bytes);
 });

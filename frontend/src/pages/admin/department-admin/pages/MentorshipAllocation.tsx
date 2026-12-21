@@ -5,6 +5,7 @@ import { MainLayout } from '@/pages/admin/department-admin/components/layout/Mai
 import { Users, Search, Check, ChevronDown, UserPlus, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { BulkUpload } from "@/components/common/BulkUpload";
+import { ask } from '@/utils/dialog';
 
 interface Mentor {
   faculty_id: number;
@@ -120,7 +121,7 @@ export default function MentorshipAllocation() {
   };
 
   const handleUnassign = async (studentId: string) => {
-    if (!window.confirm('Remove this student from the mentor?')) return;
+    if (!await ask('Remove this student from the mentor?')) return;
     try {
       const res = await apiFetch('/api/v1/department-admin/mentorship/unassign', {
         method: 'DELETE',

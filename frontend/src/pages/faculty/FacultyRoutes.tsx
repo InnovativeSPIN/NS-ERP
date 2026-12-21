@@ -1,6 +1,7 @@
 import { StaffLeaveForm, LeaveApplication } from '@/components/staffLeave/StaffLeave';
 import { MainLayout as StaffLeaveLayout } from '@/pages/faculty/components/layout/MainLayout';
-import { Routes, Route, Navigate } from "react-router-dom";
+import { Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { useAuth } from '@/contexts/AuthContext';
 import { Toaster as Sonner } from "@/pages/faculty/components/ui/sonner";
 import { TooltipProvider } from "@/pages/faculty/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -34,6 +35,14 @@ import './faculty.css';
 
 const queryClient = new QueryClient();
 
+// non-teaching (support) staff can open only the dashboard and leave management
+const SUPPORT_PAGES = /^\/faculty\/(dashboard|leave-management|leave-forms\/(cl|od|permission)|change-password|notifications)\/?$/;
+function SupportGuard() {
+  const { user } = useAuth();
+  const { pathname } = useLocation();
+  return user?.staff_type === 'non_teaching' && !SUPPORT_PAGES.test(pathname) ? <Navigate to="/faculty/dashboard" replace /> : null;
+}
+
 import Planner from '@/pages/admin/principal/Planner';
 const FacultyRoutes = () => (
   <MentorProvider>
@@ -42,6 +51,7 @@ const FacultyRoutes = () => (
         <TooltipProvider>
           <Sonner />
           <div className="faculty-portal min-h-screen">
+            <SupportGuard />
             <Routes>
               <Route index element={<Navigate to="dashboard" replace />} />
               <Route path="dashboard" element={<Dashboard />} />
