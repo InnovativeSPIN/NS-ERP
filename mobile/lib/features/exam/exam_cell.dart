@@ -9,6 +9,7 @@ import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../../core/api.dart';
+import '../../core/resource.dart' show withCollegeHeader;
 import '../../core/form_page.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
@@ -384,7 +385,7 @@ class _ResultsState extends ConsumerState<_Results> {
 
     const head = ['Reg No', 'Student Name', 'Subject Code', 'Subject', 'IA', 'Internal (60)', 'Assignment (40)', 'Total (100)', 'Result'];
     final file = File('${(await getTemporaryDirectory()).path}/results-ledger.csv');
-    await file.writeAsString('﻿${[head, ...rows.map(_line)].map((r) => r.map(cell).join(',')).join('\r\n')}');
+    await file.writeAsString(withCollegeHeader([head, ...rows.map(_line)].map((r) => r.map(cell).join(',')).join('\r\n')));
     final r = await OpenFilex.open(file.path);
     if (r.type != ResultType.done && mounted) showSnack(context, 'No app on this phone can open spreadsheets', error: true);
   }

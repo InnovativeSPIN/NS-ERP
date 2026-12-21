@@ -526,7 +526,7 @@ class _ReportDownloads extends StatelessWidget {
                 final rows = asRows(dig(body, f.value.$2));
                 if (!context.mounted) return;
                 if (rows.isEmpty) return showSnack(context, 'There is no data to download', error: true);
-                await openText(context, '${f.key.toLowerCase().replaceAll(' ', '-')}.csv', toCsv(rows));
+                await openText(context, '${f.key.toLowerCase().replaceAll(' ', '-')}.csv', withCollegeHeader(toCsv(rows)));
               } on ApiException catch (e) {
                 if (context.mounted) showSnack(context, e.message, error: true);
               }

@@ -2,10 +2,13 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:intl/intl.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
 
 import '../../core/api.dart';
-import '../../core/resource.dart' show saveFileAs;
+import '../../core/resource.dart' show saveFileAs, withCollegeHeader;
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 
@@ -118,7 +121,7 @@ class _State extends State<HourAlterationReportPage> {
     _load(1);
   }
 
-  Future<void> _download() async {
+  Future<void> _download(String as) async {
     final all = <Map<String, dynamic>>[];
     try {
       for (var p = 1; p <= 50; p++) {
@@ -130,10 +133,39 @@ class _State extends State<HourAlterationReportPage> {
       if (mounted) showSnack(context, e.message, error: true);
       return;
     }
+    if (all.isEmpty) return;
+    const head = ['Date', 'Day', 'Hour', 'Time', 'Class', 'Subject', 'From staff', 'To staff', 'Department', 'Reason', 'Status'];
+    final table = [for (final r in all) [_day(r['date']), r['day'], r['hour'], '${_clock(r['start'])} - ${_clock(r['end'])}', r['className'], r['subject'], r['fromStaff'], r['toStaff'], r['department'], r['reason'], r['status']].map((v) => '${v ?? ''}').toList()];
+    if (as == 'pdf') {
+      // the built-in PDF fonts only hold Latin letters
+      String t(String v) => v.replaceAll(RegExp(r'[^\x20-\x7E\xA0-\xFF]'), '?');
+      final header = pw.MemoryImage((await rootBundle.load('assets/college-header.jpg')).buffer.asUint8List());
+      final doc = pw.Document();
+      pw.Widget cell(String v, {bool bold = false}) => pw.Padding(padding: const pw.EdgeInsets.all(2), child: pw.Text(t(v), style: pw.TextStyle(fontSize: 7, fontWeight: bold ? pw.FontWeight.bold : null)));
+      doc.addPage(pw.MultiPage(
+        pageFormat: PdfPageFormat.a4.landscape,
+        margin: const pw.EdgeInsets.all(20),
+        build: (_) => [
+          pw.Center(child: pw.Image(header, height: 60)),
+          pw.SizedBox(height: 6),
+          pw.Center(child: pw.Text('Hour Alteration Report', style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold))),
+          pw.SizedBox(height: 6),
+          pw.Table(
+            border: pw.TableBorder.all(width: 0.4),
+            columnWidths: {for (var i = 0; i < head.length; i++) i: const pw.FlexColumnWidth(1)},
+            children: [
+              pw.TableRow(children: [for (final h in head) cell(h, bold: true)]),
+              for (final r in table) pw.TableRow(children: [for (final v in r) cell(v)]),
+            ],
+          ),
+        ],
+      ));
+      if (mounted) await saveFileAs(context, 'hour-alterations.pdf', await doc.save());
+      return;
+    }
     String q(dynamic v) => '"${'${v ?? ''}'.replaceAll('"', '""')}"';
-    final csv = ['Date,Day,Hour,Time,Class,Subject,From staff,To staff,Department,Reason,Status',
-      for (final r in all) [_day(r['date']), r['day'], r['hour'], '${_clock(r['start'])} - ${_clock(r['end'])}', r['className'], r['subject'], r['fromStaff'], r['toStaff'], r['department'], r['reason'], r['status']].map(q).join(',')].join('\r\n');
-    if (mounted) await saveFileAs(context, 'hour-alterations.csv', Uint8List.fromList(utf8.encode('\ufeff$csv')));
+    final csv = [head.join(','), for (final r in table) r.map(q).join(',')].join('\r\n');
+    if (mounted) await saveFileAs(context, 'hour-alterations.csv', Uint8List.fromList(utf8.encode(withCollegeHeader(csv))));
   }
 
   Color _tone(String s) => switch (s) {
@@ -148,7 +180,13 @@ class _State extends State<HourAlterationReportPage> {
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const Text('Hour Alteration Report'), actions: [
           IconButton(tooltip: 'Filters', icon: Icon(_filters ? Icons.filter_alt : Icons.filter_alt_outlined), onPressed: () => setState(() => _filters = !_filters)),
-          IconButton(tooltip: 'Download', icon: const Icon(Icons.download_outlined), onPressed: _total == 0 ? null : _download),
+          PopupMenuButton<String>(
+            tooltip: 'Download',
+            enabled: _total > 0,
+            icon: const Icon(Icons.download_outlined),
+            onSelected: _download,
+            itemBuilder: (_) => const [PopupMenuItem(value: 'pdf', child: Text('PDF')), PopupMenuItem(value: 'csv', child: Text('Excel'))],
+          ),
         ]),
         body: RefreshIndicator(
           onRefresh: () => _load(1),

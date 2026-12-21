@@ -45,7 +45,7 @@ class _State extends ConsumerState<FacultyTimetablePage> {
           IconButton(
             tooltip: 'Download timetable',
             icon: const Icon(Icons.download_outlined),
-            onPressed: () => downloadTimetableSheet(context, widget.classId != null ? 'class' : 'faculty', widget.classId ?? 'me'),
+            onPressed: (tt.value?.isEmpty ?? true) ? null : () => downloadTimetableSheet(context, widget.classId != null ? 'class' : 'faculty', widget.classId ?? 'me'),
           ),
         ],
       ),

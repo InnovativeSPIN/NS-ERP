@@ -31,7 +31,7 @@ Future<Uint8List> timetableSheetPdf(Map sheet) async {
   final header = pw.MemoryImage((await rootBundle.load('assets/college-header.jpg')).buffer.asUint8List());
   final columns = [for (final c in sheet['columns'] as List) c as Map];
   final rows = [for (final r in sheet['rows'] as List) r as Map];
-  const dayW = 52.0, gapW = 22.0, headH = 36.0, rowH = 26.0;
+  const dayW = 52.0, gapW = 22.0, headH = 36.0, rowH = 32.0;
   final gaps = columns.where((c) => c['gap'] != null).length;
   final hourW = (_width - dayW - gaps * gapW) / (columns.length - gaps);
   final xs = <double>[];
@@ -62,7 +62,10 @@ Future<Uint8List> timetableSheetPdf(Map sheet) async {
     var col = 0;
     for (final c in rows[r]['cells'] as List) {
       final span = (c['span'] as num).toInt();
-      if (c['gap'] != true) cells.add(_box(hourW * span, rowH, _text('${c['text'] ?? ''}'), x: xs[col], y: y));
+      // the text wraps inside the box and shrinks until it fits
+      if (c['gap'] != true) {
+        cells.add(_box(hourW * span, rowH, pw.Padding(padding: const pw.EdgeInsets.all(1.5), child: pw.FittedBox(fit: pw.BoxFit.scaleDown, child: pw.SizedBox(width: hourW * span - 3, child: _text('${c['text'] ?? ''}')))), x: xs[col], y: y));
+      }
       col += span;
     }
   }

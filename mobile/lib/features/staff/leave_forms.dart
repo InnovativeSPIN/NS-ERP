@@ -10,7 +10,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import '../../core/api.dart';
-import '../../core/resource.dart' show saveFileAs;
+import '../../core/resource.dart' show collegePdfHeader, saveFileAs;
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import 'leave_form_pdf.dart';
@@ -565,11 +565,12 @@ class _OfficeState extends State<_Office> {
       }
       final d = await Api.instance.data('/staff-leave/reports', query: query) as Map;
       final doc = pw.Document();
+      final header = await collegePdfHeader();
       doc.addPage(pw.MultiPage(
         pageFormat: PdfPageFormat.a4.landscape,
         maxPages: 500,
         build: (_) => [
-          pw.Text('Nadar Saraswathi College of Engineering & Technology', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 14)),
+          header,
           pw.Text('${d['title']}', style: const pw.TextStyle(fontSize: 12)),
           for (final t in d['tables'] as List) ...[
             pw.SizedBox(height: 10),

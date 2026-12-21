@@ -7,6 +7,7 @@ import { fileURLToPath } from 'url';
 import JSZip from 'jszip';
 import { scheduleFor } from './periodTimes.js';
 import { usualBreakIds } from './hourLabels.js';
+import { headerRows } from './collegeHeader.js';
 import {
   AlignmentType, BorderStyle, Document, ImageRun, Packer, Paragraph, Table, TableCell, TableRow, TextDirection, TextRun,
   VerticalAlign, VerticalMergeType, WidthType,
@@ -156,7 +157,7 @@ function facultySheet({ faculty, academicYear, semester, slots }) {
     rows: gridRows(columns, lessons),
     subjects: subjects(slots, 'Class', (s) => s.className || ''),
     notes: [],
-    signs: ['Time Table In charge', 'Class Incharge'],
+    signs: ['Subject Faculty Incharge', 'Time Table In charge', 'HOD'],
   };
 }
 
@@ -308,9 +309,7 @@ export async function toXlsx(sheet) {
     if (c2 > c1) merges.push(`${letters(c1)}${r + 1}:${letters(c2)}${r + 1}`);
   };
   let r = 0;
-  for (const line of ['Theni Melapatti Hindu Nadargal Uravinmurai', 'Nadar Saraswathi College of Engineering and Technology',
-    'Approved by AICTE, New Delhi & Affiliated to Anna University, Chennai', 'Accredited by NAAC with \'A\' Grade; An ISO 9001: 2015 Certified Institution',
-    'Vadapudupatti, Annanji (po), Theni - 625 531.']) { box(r, 1, total, line, 5, r === 1 ? 24 : 16); r += 1; }
+  for (const [line] of headerRows.filter((row) => row.length)) { box(r, 1, total, line, 5, r === 1 ? 24 : 16); r += 1; }
   box(r, 1, total, 'Format No. NAC/TLP-06a     Rev. No. 01     Date 01-07-2024     Page 7 of 13', 6, 16); r += 1;
   box(r, 1, total, sheet.title, 5, 22); r += 1;
   box(r, 1, total, sheet.year, 5, 18); r += 1;
@@ -327,12 +326,12 @@ export async function toXlsx(sheet) {
   r += 1;
   const first = r;
   rows.forEach((row) => {
-    put(r, 1, row.day, 2, 34);
+    put(r, 1, row.day, 2, 50);
     let col = 2;
     for (const c of row.cells) {
       if (c.gap) put(r, col, '', 4);
       else {
-        for (let k = 0; k < c.span; k += 1) put(r, col + k, k === 0 ? c.text : '', 1, 34);
+        for (let k = 0; k < c.span; k += 1) put(r, col + k, k === 0 ? c.text : '', 1, 50);
         if (c.span > 1) merges.push(`${letters(col)}${r + 1}:${letters(col + c.span - 1)}${r + 1}`);
       }
       col += c.span;

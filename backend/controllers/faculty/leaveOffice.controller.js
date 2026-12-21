@@ -1,5 +1,6 @@
 // The Super Admin's leave office: every record, each staff member's leave account, and the reports.
 import xlsx from 'xlsx';
+import { headerRows } from '../../utils/collegeHeader.js';
 import ErrorResponse from '../../utils/errorResponse.js';
 import asyncHandler from '../../middleware/async.js';
 import { sequelize } from '../../models/index.js';
@@ -154,7 +155,7 @@ export const getReport = asyncHandler(async (req, res, next) => {
   if (req.query.format !== 'xlsx') return res.json({ success: true, data: { title, tables } });
   const book = xlsx.utils.book_new();
   for (const t of tables) {
-    xlsx.utils.book_append_sheet(book, xlsx.utils.aoa_to_sheet([['Nadar Saraswathi College of Engineering & Technology'], [title], [`Generated on ${today()}`], [], t.head, ...t.rows]), t.heading.slice(0, 31));
+    xlsx.utils.book_append_sheet(book, xlsx.utils.aoa_to_sheet([...headerRows, [title], [`Generated on ${today()}`], [], t.head, ...t.rows]), t.heading.slice(0, 31));
   }
   res.attachment(`${type}-leave-report-${today()}.xlsx`);
   res.send(xlsx.write(book, { type: 'buffer', bookType: 'xlsx' }));

@@ -73,7 +73,7 @@ writeFileSync(path.join(appDir, 'version.json'), JSON.stringify({
   versionCode: Number(versionCode),
   versionName,
   minSupportedCode: Number(opt('min', '0')),
-  notes: opt('notes'),
+  notes: '', // the update dialog shows only the Update button, never what changed
   apks,
   apkUrl: apks['arm64-v8a'] || Object.values(apks)[0],
 }, null, 2));

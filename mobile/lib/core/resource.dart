@@ -8,6 +8,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
@@ -211,7 +212,7 @@ Future<void> showPasswords(BuildContext context, dynamic reply) async {
       actions: [
         TextButton(
             onPressed: () => openText(context, 'new-account-passwords.csv',
-                ['Account,Password', for (final l in found) l.split(': ').map((c) => '"${c.replaceAll('"', '""')}"').join(',')].join('\r\n')),
+                withCollegeHeader(['Account,Password', for (final l in found) l.split(': ').map((c) => '"${c.replaceAll('"', '""')}"').join(',')].join('\r\n'))),
             child: const Text('Save as CSV')),
         TextButton(onPressed: () => Navigator.pop(c), child: const Text('Done')),
       ],
@@ -234,6 +235,23 @@ Future<void> saveFileAs(BuildContext context, String name, Uint8List bytes) asyn
   } catch (e) {
     if (context.mounted) showSnack(context, 'Could not save $name', error: true);
   }
+}
+
+/// The college letterhead as text, for CSV files (a CSV cannot hold the picture). Same lines as the website.
+const collegeCsvHeader = '"Theni Melapettai Hindu Nadargal Uravinmurai"\r\n'
+    '"NADAR SARASWATHI COLLEGE OF ENGINEERING & TECHNOLOGY"\r\n'
+    '"Approved by AICTE, New Delhi | Affiliated to Anna University, Chennai"\r\n'
+    '"Accredited by NAAC with ""A"" Grade | Recognized under Section 2(f) of the UGC Act, 1956"\r\n'
+    '"An ISO 9001:2015 Certified Institution"\r\n'
+    '"Vadapudupatti, Annanji (PO), Theni - 625 531"\r\n\r\n';
+
+/// A report CSV with the college header on top (the byte-order mark stays first).
+String withCollegeHeader(String csv) => csv.startsWith('\uFEFF') ? '\uFEFF$collegeCsvHeader${csv.substring(1)}' : '\uFEFF$collegeCsvHeader$csv';
+
+/// The college letterhead picture for the top of a PDF.
+Future<pw.Widget> collegePdfHeader() async {
+  final image = pw.MemoryImage((await rootBundle.load('assets/college-header.jpg')).buffer.asUint8List());
+  return pw.Padding(padding: const pw.EdgeInsets.only(bottom: 8), child: pw.Center(child: pw.Image(image, width: 440)));
 }
 
 Future<void> openText(BuildContext context, String name, String content) =>
@@ -609,7 +627,7 @@ class _ResourceState extends State<ResourcePage> {
         if (res.params.isNotEmpty) IconButton(tooltip: 'Change selection', icon: const Icon(Icons.tune), onPressed: _choose),
         PopupMenuButton<String>(
           onSelected: (v) {
-            if (v == 'export') openText(context, '${res.title.replaceAll(' ', '-').toLowerCase()}.csv', toCsv(shown));
+            if (v == 'export') openText(context, '${res.title.replaceAll(' ', '-').toLowerCase()}.csv', withCollegeHeader(toCsv(shown)));
             if (v == 'pdf') openPdf(context, res.title, shown);
             final i = int.tryParse(v);
             if (i != null) _run(res.top[i], const {});
@@ -884,7 +902,7 @@ class _DataState extends State<DataPage> {
           IconButton(
               tooltip: 'Download CSV',
               icon: const Icon(Icons.table_view_outlined),
-              onPressed: () => openText(context, '${widget.title.replaceAll(RegExp(r'[^A-Za-z0-9]+'), '-').toLowerCase()}.csv', csvOfData(d))),
+              onPressed: () => openText(context, '${widget.title.replaceAll(RegExp(r'[^A-Za-z0-9]+'), '-').toLowerCase()}.csv', withCollegeHeader(csvOfData(d)))),
         if (widget.top.isNotEmpty)
           PopupMenuButton<int>(
             onSelected: (i) => _run(widget.top[i]),
@@ -1006,14 +1024,16 @@ List<(String, List<String>, List<List<String>>)> pdfSections(dynamic data, [Stri
 /// The built-in PDF font only has Latin-1 letters.
 String _latin(String s) => s.replaceAll('•', '-').replaceAll(RegExp(r'[–—]'), '-').replaceAll(RegExp(r'[^\x00-\xFF]'), '?');
 
-Future<Uint8List> buildPdf(String title, dynamic data) {
+Future<Uint8List> buildPdf(String title, dynamic data) async {
   final sections = pdfSections(data);
+  final header = await collegePdfHeader();
   final doc = pw.Document();
   doc.addPage(pw.MultiPage(
     // wide tables need the page turned sideways
     pageFormat: sections.any((s) => s.$2.length > 5) ? PdfPageFormat.a4.landscape : PdfPageFormat.a4,
     maxPages: 200,
     build: (_) => [
+      header,
       pw.Header(level: 0, text: _latin(title)),
       for (final s in sections) ...[
         if (s.$1.isNotEmpty) pw.Header(level: 1, text: _latin(s.$1)),

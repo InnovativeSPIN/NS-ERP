@@ -45,7 +45,7 @@ export async function sheetPdf(sheet: Sheet): Promise<jsPDF> {
   const gaps = columns.filter((c) => c.gap).length;
   const hourW = (W - dayW - gaps * gapW) / (columns.length - gaps);
   const x0 = columns.map((_, i) => M + dayW + columns.slice(0, i).reduce((s, c) => s + (c.gap ? gapW : hourW), 0));
-  const headH = 15; const rowH = 11;
+  const headH = 15; const rowH = rows.length > 6 ? 12 : 14;
   doc.rect(M, y, dayW, headH);
   doc.line(M, y, M + dayW, y + headH);
   doc.setFontSize(7.5); doc.text('PERIOD', M + dayW - 1.5, y + 4, { align: 'right' }); doc.text('DAY', M + 1.5, y + headH - 2);
@@ -66,10 +66,17 @@ export async function sheetPdf(sheet: Sheet): Promise<jsPDF> {
       if (!c.gap) {
         const w = hourW * c.span;
         doc.rect(x0[col], ry, w, rowH);
-        doc.setFont('times', 'normal'); doc.setFontSize(9);
-        const lines = (c.text || '').split('\n');
-        const at = ry + rowH / 2 - ((lines.length - 1) * 3.6) / 2 + 1.2;
-        lines.forEach((t, k) => doc.text(t, x0[col] + w / 2, at + k * 3.6, { align: 'center', maxWidth: w - 1 }));
+        doc.setFont('times', 'normal');
+        // wrap the text to the box, and shrink it until every line fits inside
+        let size = 9; let lines: string[] = []; let lh = 0;
+        for (; size >= 5; size -= 0.5) {
+          doc.setFontSize(size);
+          lines = (c.text || '').split('\n').flatMap((t) => doc.splitTextToSize(t, w - 1.6) as string[]);
+          lh = size * 0.3528 * 1.15;
+          if (lines.length * lh <= rowH - 1.6) break;
+        }
+        const at = ry + rowH / 2 - (lines.length * lh) / 2 + lh * 0.75;
+        lines.forEach((t, k) => doc.text(t, x0[col] + w / 2, at + k * lh, { align: 'center' }));
       }
       col += c.span;
     }

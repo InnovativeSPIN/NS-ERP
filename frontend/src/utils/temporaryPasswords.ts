@@ -1,5 +1,6 @@
 
 import { askText } from '@/utils/dialog';
+import { CSV_HEADER } from '@/utils/collegeHeader';
 
 type Account = { email: string; password: string };
 
@@ -15,7 +16,7 @@ export function downloadTemporaryPasswords(accounts: Account[] = []) {
     return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
   };
   const rows = [["Email", "Temporary password"], ...accounts.map((a) => [a.email, a.password])];
-  const url = URL.createObjectURL(new Blob(["\uFEFF" + rows.map((r) => r.map(cell).join(",")).join("\r\n")], { type: "text/csv" }));
+  const url = URL.createObjectURL(new Blob(["\uFEFF" + CSV_HEADER + rows.map((r) => r.map(cell).join(",")).join("\r\n")], { type: "text/csv" }));
   const link = document.createElement("a");
   link.href = url;
   link.download = "new-account-passwords.csv";

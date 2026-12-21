@@ -17,12 +17,15 @@ const masterJoins = `JOIN classes c ON c.id = tm.class_id
   LEFT JOIN faculty_profiles cc ON cc.faculty_id = tm.class_coordinator_id
   LEFT JOIN faculty_profiles ac ON ac.faculty_id = tm.asst_coordinator_id`;
 
+// active and already in force: one that starts on a later date is not shown or downloaded yet
+const live = "tm.status = 'active' AND DATE(tm.effective_from) <= CURDATE()";
+
 const slotsOf = (where, replacements) => select(
   `SELECT s.master_id AS masterId, s.day, s.period_slot_id AS period, s.session_type AS type, s.notes, s.room,
           TIME_FORMAT(${sqlTime('tm.semester', 's.period_slot_id', 'start')}, '%H:%i') AS start, TIME_FORMAT(${sqlTime('tm.semester', 's.period_slot_id', 'end')}, '%H:%i') AS end,
           sub.subject_code AS code, sub.subject_name AS subject, f.Name AS faculty, f.designation
      FROM timetable_master_slots s
-     JOIN timetable_master tm ON tm.id = s.master_id AND tm.status = 'active'
+     JOIN timetable_master tm ON tm.id = s.master_id AND ${live}
      LEFT JOIN period_slots p ON p.id = s.period_slot_id
      LEFT JOIN subjects sub ON sub.id = s.subject_id
      LEFT JOIN faculty_profiles f ON f.faculty_id = s.faculty_id
@@ -32,7 +35,7 @@ const slotsOf = (where, replacements) => select(
 const classData = async (id) => {
   const [master] = await select(
     `SELECT ${masterColumns} FROM timetable_master tm ${masterJoins}
-      WHERE tm.class_id = :id AND tm.status = 'active' ORDER BY tm.id DESC LIMIT 1`, { id });
+      WHERE tm.class_id = :id AND ${live} ORDER BY tm.id DESC LIMIT 1`, { id });
   if (!master) throw new ErrorResponse('This class has no activated timetable', 404);
   const slots = await slotsOf('tm.id = :id', { id: master.id });
   if (!slots.length) throw new ErrorResponse('This timetable has no periods yet', 404);
