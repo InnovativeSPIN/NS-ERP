@@ -7,6 +7,7 @@ import colors from 'colors';
 import cookieParser from 'cookie-parser';
 import mongoSanitize from 'express-mongo-sanitize';
 import helmet from 'helmet';
+import botGuard from './middleware/botGuard.js';
 import zlib from 'zlib';
 import xss from 'xss-clean';
 import rateLimit from 'express-rate-limit';
@@ -93,7 +94,7 @@ import { PushSubscription, DeviceToken } from './utils/webPush.js';
 import { PasswordResetCode } from './utils/passwordReset.js';
 import { FirstHourPermission, Holiday, PendingHour } from './utils/attendanceHours.js';
 import { CoursePlanVerification } from './models/CoursePlanVerification.model.js';
-import { StaffLeaveForm, Signature, StaffLeaveAdjustment } from './models/StaffLeaveForm.model.js';
+import { StaffLeaveForm, Signature, StaffLeaveAdjustment, StaffLeaveProof } from './models/StaffLeaveForm.model.js';
 import staffLeaveRoutes from './routes/staffLeave.routes.js';
 import { StudentTransferHistory } from './models/StudentTransferHistory.model.js';
 import transferCertificateRoutes from './routes/transfer-certificate.routes.js';
@@ -135,6 +136,7 @@ connectDB().then(async () => {
   await StaffLeaveForm.sync();
   await StaffLeaveAdjustment.sync();
   await Signature.sync();
+  await StaffLeaveProof.sync();
   await StudentTransferHistory.sync();
   await InternalExamCycle.sync();
   await InternalExam.sync();
@@ -180,6 +182,7 @@ const startServer = () => {
   const app = express();
   // Behind Nginx on the same machine: rate limits and https checks must see the visitor, not the proxy
   app.set('trust proxy', 'loopback');
+  app.use(botGuard);
 
   // DISABLE ETags to prevent 304 Not Modified responses with empty bodies
   app.disable('etag');

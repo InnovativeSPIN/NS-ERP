@@ -1,13 +1,17 @@
-// Super Admin only: cancellation requests, every leave record, each staff member's leave account, and reports.
-import { useState } from 'react';
-import { Check, X, Download, ArrowLeft } from 'lucide-react';
-import { Pick } from '@/components/staffLeave/StaffLeave';
+// The leave office. Super Admin: cancellation requests, every record, leave accounts, reports.
+// Leave Admin (its own login): approves forms waiting for an approver, prints approved forms, and makes reports.
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { Check, X, Download, ArrowLeft, Printer, Paperclip } from 'lucide-react';
+import { Pick, downloadProof } from '@/components/staffLeave/StaffLeave';
+import { downloadStaffForm, downloadStaffForms } from '@/utils/staffLeaveFormPdf';
 import { AdminLayout } from '@/pages/admin/superadmin/components/layout/AdminLayout';
 import { api, useLiveData } from '@/hooks/useLiveData';
 import { downloadTablePdf, type PdfTable } from '@/utils/pdfReport';
 import { ask, askText } from '@/utils/dialog';
 
-type LeaveRecord = { key: string; formId: number | null; facultyId: number; name: string; code: string; department: string; type: string; from: string; to: string; days: number | null; reason: string; status: string; statusText: string; approval: string; applied: string };
+type LeaveRecord = { key: string; formId: number | null; facultyId: number; name: string; code: string; department: string; type: string; from: string; to: string; days: number | null; reason: string; status: string; statusText: string; approval: string; applied: string; hasProof?: boolean };
+type StudentRecord = { id: number; name: string; code: string; department: string; className: string; type: string; from: string; to: string; days: string; reason: string; status: string };
 type Account = { id: number; name: string; code: string; department: string; clThisMonth: number; overallCl: number; clYear: number; odYear: number; lopYear: number; permissionThisMonth: number };
 type Adjustment = { id: number; field: string; days: string; month: string; note: string; by: string; createdAt: string };
 
@@ -34,8 +38,19 @@ const Table = ({ head, children }: { head: string[]; children: React.ReactNode }
   </div>
 );
 
+const small = 'inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-semibold';
+// every approval is in: the form can be printed
+const approved = (r: LeaveRecord) => !!r.formId && ['approved', 'cancel_requested'].includes(r.status);
+const FormButtons = ({ r }: { r: LeaveRecord }) => (!r.formId ? null : (
+  <div className="flex gap-1">
+    {approved(r) && <button type="button" onClick={() => downloadStaffForm(r.formId!, true).catch(problem)} className={small}><Printer className="h-3.5 w-3.5" /> Print</button>}
+    {approved(r) && <button type="button" aria-label="Download form" onClick={() => downloadStaffForm(r.formId!).catch(problem)} className={small}><Download className="h-3.5 w-3.5" /></button>}
+    {r.hasProof && <button type="button" aria-label="Download proof" onClick={() => downloadProof(r.formId!).catch(problem)} className={small}><Paperclip className="h-3.5 w-3.5" /></button>}
+  </div>
+));
+
 const RecordRows = ({ rows }: { rows: LeaveRecord[] }) => (
-  <Table head={['Staff', 'Type', 'Dates', 'Days', 'Reason', 'Status', 'Approval details', 'Applied']}>
+  <Table head={['Staff', 'Type', 'Dates', 'Days', 'Reason', 'Status', 'Approval details', 'Applied', 'Form']}>
     {rows.map((r) => (
       <tr key={r.key}>
         <td className="px-2 py-1.5">{r.name}<span className="block text-[11px] text-gray-500">{r.department}</span></td>
@@ -46,6 +61,7 @@ const RecordRows = ({ rows }: { rows: LeaveRecord[] }) => (
         <td className="px-2 py-1.5 font-medium">{r.statusText}</td>
         <td className="px-2 py-1.5 text-xs text-gray-600">{r.approval}</td>
         <td className="whitespace-nowrap px-2 py-1.5">{day(r.applied)}</td>
+        <td className="px-2 py-1.5"><FormButtons r={r} /></td>
       </tr>
     ))}
   </Table>
@@ -82,7 +98,7 @@ function Requests({ records, reload }: { records: LeaveRecord[]; reload: () => v
   );
 }
 
-function AccountView({ id }: { id: number }) {
+function AccountView({ id, readOnly }: { id: number; readOnly?: boolean }) {
   const [data, reload] = useLiveData<{ account: Account; records: LeaveRecord[]; adjustments: Adjustment[] } | null>(`/staff-leave/accounts/${id}`, null);
   const [form, setForm] = useState({ field: 'cl', days: '', month: thisMonth(), note: '' });
   const [busy, setBusy] = useState(false);
@@ -105,14 +121,14 @@ function AccountView({ id }: { id: number }) {
           <div key={label} className="rounded-xl border bg-white p-3"><p className="text-xs font-semibold text-gray-600">{label}</p><p className="text-2xl font-bold text-[#511414]">{value}</p></div>
         ))}
       </div>
-      <form onSubmit={save} className={`${card} grid gap-3 md:grid-cols-4`}>
+      {!readOnly && <form onSubmit={save} className={`${card} grid gap-3 md:grid-cols-4`}>
         <h3 className="font-serif text-lg font-bold md:col-span-4">Add a credit or deduction</h3>
         <label className="text-xs font-semibold text-gray-600">What to change<Pick label="What to change" value={form.field} onChange={(field) => setForm({ ...form, field })} options={FIELDS} /></label>
         <label className="text-xs font-semibold text-gray-600">Days (+ credit, - deduct)<input required type="number" step="0.5" className={input} value={form.days} onChange={(e) => setForm({ ...form, days: e.target.value })} /></label>
         <label className="text-xs font-semibold text-gray-600">Month<Pick label="Month" value={form.month} onChange={(month) => setForm({ ...form, month })} options={monthOptions()} /></label>
         <label className="text-xs font-semibold text-gray-600">Why<input required maxLength={500} className={input} value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} /></label>
         <div className="md:col-span-4"><button type="submit" disabled={busy} className={primary}>Save change</button></div>
-      </form>
+      </form>}
       <section className={card}>
         <h3 className="font-serif text-lg font-bold">Manual changes</h3>
         {!data.adjustments.length && <p className="text-sm text-gray-500">No manual change yet.</p>}
@@ -130,21 +146,26 @@ function AccountView({ id }: { id: number }) {
 }
 
 const REPORTS: [string, string][] = [
-  ['institution', 'Institution leave report'], ['statement', 'Individual leave statement'], ['departments', 'Department-wise summary'],
+  ['register', 'Daily / date range report (staff and students)'], ['institution', 'Institution leave report'], ['statement', 'Individual leave statement'], ['departments', 'Department-wise summary'],
   ['balances', 'Leave balance details'], ['transactions', 'Transaction history'], ['cancellations', 'Cancellations and reversals'],
 ];
 
+const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+
 function Reports({ staff }: { staff: Account[] }) {
-  const [type, setType] = useState('institution');
+  const [type, setType] = useState('register');
+  const [from, setFrom] = useState(today);
+  const [to, setTo] = useState(today);
+  const [department, setDepartment] = useState('');
   const [faculty, setFaculty] = useState('');
   const [busy, setBusy] = useState(false);
   const download = async (format: 'pdf' | 'xlsx') => {
     setBusy(true);
-    const query = new URLSearchParams({ type, faculty, format });
+    const query = new URLSearchParams({ type, faculty, format, ...(type === 'register' ? { from, to, departmentName: department } : {}) });
     try {
       if (format === 'pdf') {
         const { data } = await api(`/staff-leave/reports?${query}`) as { data: { title: string; tables: PdfTable[] } };
-        await downloadTablePdf(data.title, `${type}-leave-report.pdf`, data.tables, true);
+        await downloadTablePdf(data.title, `${type}-leave-report.pdf`, data.tables, true, type === 'register' ? ['Leave Admin', 'Principal', 'Joint Secretary', 'Secretary'] : undefined);
       } else {
         const res = await fetch(`/api/v1/staff-leave/reports?${query}`);
         if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Could not make the file');
@@ -164,6 +185,13 @@ function Reports({ staff }: { staff: Account[] }) {
       {type === 'statement' && (
         <label className="text-xs font-semibold text-gray-600">Staff member<Pick label="Staff member" placeholder="Choose a staff member" value={faculty} onChange={setFaculty} options={staff.map((s) => [String(s.id), `${s.name} (${s.department})`])} /></label>
       )}
+      {type === 'register' && (
+        <>
+          <label className="text-xs font-semibold text-gray-600">Department<Pick label="Department" value={department} onChange={setDepartment} options={[['', 'All departments'], ...[...new Set(staff.map((s) => s.department))].map((d) => [d, d])]} /></label>
+          <label className="text-xs font-semibold text-gray-600">From<input type="date" className={input} value={from} onChange={(e) => setFrom(e.target.value)} /></label>
+          <label className="text-xs font-semibold text-gray-600">To<input type="date" className={input} value={to} min={from} onChange={(e) => setTo(e.target.value)} /></label>
+        </>
+      )}
       <div className="flex gap-2 md:col-span-2">
         <button type="button" disabled={off} onClick={() => download('pdf')} className={primary}><Download className="h-4 w-4" /> PDF</button>
         <button type="button" disabled={off} onClick={() => download('xlsx')} className={primary}><Download className="h-4 w-4" /> Excel</button>
@@ -172,37 +200,119 @@ function Reports({ staff }: { staff: Account[] }) {
   );
 }
 
+/** Forms waiting for an HOD, the Vice Principal or the Principal; the Leave Admin may answer for them. */
+function Approvals({ records, reload }: { records: LeaveRecord[]; reload: () => void }) {
+  const [busy, setBusy] = useState('');
+  const waiting = records.filter((r) => r.formId && ['pending', 'hod_approved', 'vp_approved'].includes(r.status));
+  const answer = async (r: LeaveRecord, approve: boolean) => {
+    const remarks = approve ? '' : await askText('Why are you rejecting this form?');
+    if (remarks === null) return;
+    if (approve && !await ask(`Approve the ${r.type.toLowerCase()} of ${r.name}? This is the final approval.`)) return;
+    setBusy(r.key);
+    try {
+      await api(`/staff-leave/forms/${r.formId}/decision`, { method: 'PUT', body: JSON.stringify({ approve, remarks }) });
+      reload();
+    } catch (e) { problem(e); } finally { setBusy(''); }
+  };
+  return (
+    <section className={card}>
+      <h3 className="font-serif text-lg font-bold">Waiting for approval</h3>
+      <p className="text-xs text-gray-500">A form appears here once every substitute staff member has accepted.</p>
+      {!waiting.length && <p className="pt-2 text-sm text-gray-500">No form is waiting.</p>}
+      <ul className="divide-y">
+        {waiting.map((r) => (
+          <li key={r.key} className="flex flex-wrap items-center gap-3 py-3">
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold">{r.name} <span className="font-normal text-gray-500">· {r.department} · {r.type} · {day(r.from)}{r.to !== r.from ? ` to ${day(r.to)}` : ''}</span></p>
+              <p className="text-xs text-gray-600">{r.statusText}. {r.reason}. {r.approval}</p>
+            </div>
+            {r.hasProof && <button type="button" onClick={() => downloadProof(r.formId!).catch(problem)} className={small}><Paperclip className="h-3.5 w-3.5" /> Proof</button>}
+            <button type="button" disabled={!!busy} onClick={() => answer(r, true)} className="inline-flex items-center gap-1.5 rounded-lg bg-green-700 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"><Check className="h-4 w-4" /> Approve</button>
+            <button type="button" disabled={!!busy} onClick={() => answer(r, false)} className="inline-flex items-center gap-1.5 rounded-lg border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-600 disabled:opacity-50"><X className="h-4 w-4" /> Reject</button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Every approved form in the list, one after another, each on its own page. */
+function PrintAll({ rows }: { rows: LeaveRecord[] }) {
+  const [busy, setBusy] = useState(false);
+  const ids = rows.filter(approved).map((r) => r.formId!);
+  const run = async (print: boolean) => {
+    setBusy(true);
+    try { await downloadStaffForms(ids, print); } catch (e) { problem(e); } finally { setBusy(false); }
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <button type="button" disabled={busy || !ids.length} onClick={() => run(true)} className={primary}><Printer className="h-4 w-4" /> Print all approved ({ids.length})</button>
+      <button type="button" disabled={busy || !ids.length} onClick={() => run(false)} className={primary}><Download className="h-4 w-4" /> Download as one PDF</button>
+      {busy && <span role="status" className="text-xs text-gray-600">Preparing the forms...</span>}
+    </div>
+  );
+}
+
 const TABS: [string, string][] = [['requests', 'Cancellation requests'], ['records', 'All records'], ['accounts', 'Leave accounts'], ['reports', 'Reports']];
 
-export default function LeaveOffice() {
-  const [tab, setTab] = useState('requests');
+function StudentRecords() {
+  const [rows] = useLiveData<StudentRecord[]>('/staff-leave/student-records', []);
+  const [search, setSearch] = useState('');
+  const shown = rows.filter((r) => `${r.name} ${r.code} ${r.department} ${r.className} ${r.type} ${r.status} ${r.from}`.toLowerCase().includes(search.toLowerCase()));
+  return (
+    <section className={`${card} space-y-3`}>
+      <input className={input} placeholder="Search student, department, class or status" aria-label="Search student leave" value={search} onChange={(e) => setSearch(e.target.value)} />
+      <p className="text-xs text-gray-500">{shown.length} of {rows.length} records</p>
+      <Table head={['Student', 'Class', 'Type', 'Dates', 'Days', 'Reason', 'Status']}>
+        {shown.slice(0, 500).map((r) => (
+          <tr key={r.id}>
+            {[`${r.name} (${r.code || '-'})`, `${r.department} ${r.className}`, r.type, `${day(r.from)}${r.to !== r.from ? ` to ${day(r.to)}` : ''}`, Number(r.days), r.reason, r.status].map((v, i) => <td key={i} className="px-2 py-1.5">{v}</td>)}
+          </tr>
+        ))}
+      </Table>
+    </section>
+  );
+}
+
+
+export default function LeaveOffice({ leaveAdmin }: { leaveAdmin?: boolean }) {
+  // the Leave Admin's pages are in the sidebar; the Super Admin has tabs on one page
+  const [params, setParams] = useSearchParams();
+  useEffect(() => { if (leaveAdmin && !params.get('tab')) setParams({ tab: 'approvals' }, { replace: true }); }, [leaveAdmin, params, setParams]);
+  const [superTab, setTab] = useState('requests');
+  const tab = leaveAdmin ? params.get('tab') || 'approvals' : superTab;
+  const [kind, setKind] = useState('');
   const [records, reload] = useLiveData<LeaveRecord[]>('/staff-leave/records', []);
   const [staff, reloadStaff] = useLiveData<Account[]>('/staff-leave/overview', []);
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
   const [chosen, setChosen] = useState(0);
   const has = (text: string) => text.toLowerCase().includes(search.toLowerCase());
-  const shown = records.filter((r) => (!status || r.status === status) && has(`${r.name} ${r.code} ${r.department} ${r.type} ${r.reason}`));
+  const shown = records.filter((r) => (!status || r.status === status) && (!kind || r.type === kind) && has(`${r.name} ${r.code} ${r.department} ${r.type} ${r.reason}`));
   const waiting = records.filter((r) => r.status === 'cancel_requested').length;
   return (
     <AdminLayout>
       <div className="space-y-4">
         <h1 className="font-serif text-2xl font-bold text-gray-900">Leave Management</h1>
-        <div role="tablist" className="grid grid-cols-2 gap-2 rounded-xl bg-gray-100 p-1.5 md:grid-cols-4">
+        {!leaveAdmin && <div role="tablist" className="grid grid-cols-2 gap-2 rounded-xl bg-gray-100 p-1.5 md:grid-cols-4">
           {TABS.map(([key, label]) => (
             <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => { setTab(key); setSearch(''); reloadStaff(); }}
               className={`rounded-lg px-3 py-2 text-sm font-semibold ${tab === key ? 'bg-white text-[#511414] shadow-sm' : 'text-gray-600'}`}>
               {label}{key === 'requests' && waiting > 0 && <span className="ml-1.5 rounded-full bg-[#511414] px-1.5 text-xs text-white">{waiting}</span>}
             </button>
           ))}
-        </div>
+        </div>}
+        {tab === 'approvals' && <Approvals records={records} reload={reload} />}
         {tab === 'requests' && <Requests records={records} reload={reload} />}
+        {tab === 'students' && <StudentRecords />}
         {tab === 'records' && (
           <section className={`${card} space-y-3`}>
-            <div className="grid gap-3 md:grid-cols-2">
+            <div className="grid gap-3 md:grid-cols-3">
               <input className={input} placeholder="Search staff, department, type or reason" aria-label="Search records" value={search} onChange={(e) => setSearch(e.target.value)} />
               <Pick label="Status" value={status} onChange={setStatus} options={[['', 'All statuses'], ...new Map(records.map((r) => [r.status, r.statusText]))]} />
+              <Pick label="Type" value={kind} onChange={setKind} options={[['', 'All types'], ...[...new Set(records.map((r) => r.type))].map((t) => [t, t] as [string, string])]} />
             </div>
+            <PrintAll rows={shown} />
             <p className="text-xs text-gray-500">{shown.length} of {records.length} records</p>
             <RecordRows rows={shown.slice(0, 500)} />
           </section>
@@ -211,7 +321,7 @@ export default function LeaveOffice() {
           <>
             <button type="button" onClick={() => setChosen(0)} className="inline-flex items-center gap-1.5 rounded-lg border border-[#511414] bg-white px-4 py-2 text-sm font-semibold text-[#511414] hover:bg-[#511414] hover:text-white"><ArrowLeft className="h-4 w-4" /> All staff</button>
             <h2 className="font-serif text-xl font-bold text-gray-900">{staff.find((s) => s.id === chosen)?.name}</h2>
-            <AccountView id={chosen} />
+            <AccountView id={chosen} readOnly={leaveAdmin} />
           </>
         ) : (
           <section className={`${card} space-y-3`}>

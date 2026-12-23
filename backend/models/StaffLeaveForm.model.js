@@ -26,6 +26,15 @@ export const StaffLeaveAdjustment = sequelize.define('StaffLeaveAdjustment', {
   by: { type: DataTypes.STRING(150), allowNull: false },
 }, { tableName: 'staff_leave_adjustments', underscored: true, indexes: [{ fields: ['faculty_id'] }] });
 
+// The supporting document sent with a form (base64), one per form.
+export const StaffLeaveProof = sequelize.define('StaffLeaveProof', {
+  id: { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true },
+  form_id: { type: DataTypes.INTEGER, allowNull: false },
+  name: { type: DataTypes.STRING(200), allowNull: false },
+  mime: { type: DataTypes.STRING(40), allowNull: false },
+  data: { type: DataTypes.TEXT('long'), allowNull: false },
+}, { tableName: 'staff_leave_proofs', underscored: true, indexes: [{ unique: true, fields: ['form_id'] }] });
+
 // One e-signature per login: a student, a staff record, or an office user.
 export const Signature = sequelize.define('Signature', {
   id: { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true },

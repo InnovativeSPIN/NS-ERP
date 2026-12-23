@@ -1,5 +1,5 @@
 import { useAttendanceMinimums } from '@/hooks/useCollegeSettings';
-import { useState, useEffect } from "react";
+import { Fragment, useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { Button } from "@/pages/faculty/components/ui/button";
 import { Input } from "@/pages/faculty/components/ui/input";
@@ -21,225 +21,175 @@ import {
 import { toast } from "@/pages/faculty/hooks/use-toast";
 import { ask } from '@/utils/dialog';
 
-interface StudentMarks {
-    internal100: string;
-    internal60: string;
-    assignment1: string;
-    assignment2: string;
-    workingHours: string;
-    presentHours: string;
-    attendancePercentage: string;
-    assignmentTotal: string; // autocalculated
-    totalMarks: string; // autocalculated (internal 60 + assignment 40)
-    status: "Pass" | "Fail" | "-";
-    verified: boolean;
-    dbStatus: string;
+interface Field { key: string; label: string; to: number }
+interface Sheet { n: number; label: string; fields: Field[]; attendance?: { field: string; marks: number }; separate?: boolean }
+interface Row {
+    id: number;
+    regNo: string;
+    name: string;
+    attended: number;
+    conducted: number;
+    manualHours?: boolean;
+    hours: { attended: number | null; total: number | null; percentage: number | null };
+    parts: Record<string, number>;
+    earlierTotal: number | null;
+    marks: { dbStatus: string };
+}
+type Entry = Record<string, string>;
+
+const round = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100;
+const shown = (v: number | null | undefined) => (v === null || v === undefined ? "—" : String(v));
+const validMark = (v: string) => v === "" || (/^\d{0,3}(\.\d{0,2})?$/.test(v) && Number(v) <= 100);
+
+// the same rule as backend/utils/markSchemes.js, for the figures shown while typing (the server recalculates on save)
+function preview(sheet: Sheet, row: Row, entry: Entry) {
+    const attendanceMark = sheet.attendance && row.conducted
+        ? round((row.attended / row.conducted) * sheet.attendance.marks) : null;
+    const converted: Record<string, number | null> = {};
+    let sum = 0;
+    let complete = true;
+    for (const f of sheet.fields) {
+        const needsAttendance = sheet.attendance?.field === f.key;
+        if (!entry[f.key] || (needsAttendance && attendanceMark === null)) {
+            converted[f.key] = null;
+            complete = false;
+            continue;
+        }
+        const value = (Number(entry[f.key]) * f.to) / 100 + (needsAttendance ? attendanceMark! : 0);
+        converted[f.key] = round(value);
+        sum += value;
+    }
+    return { attendanceMark, converted, complete, total: complete && !sheet.separate ? round(sum) : null };
 }
 
-const MARK_COLUMNS = ["Roll number", "Name", "Internal (100)", "Assignment 1", "Assignment 2", "Working hours", "Present hours"];
+// project reviews are added up as they are; an exam that counts for 100 needs no second column
+const isProject = (sheet: Sheet) => sheet.label === "Project reviews";
+const hasConverted = (sheet: Sheet, f: Field) => !isProject(sheet) && (f.to !== 100 || sheet.attendance?.field === f.key);
+const outOf = (sheet: Sheet, f: Field) => f.to + (sheet.attendance?.field === f.key ? sheet.attendance.marks : 0);
 
 export function InternalMarksEntry() {
-  const minimums = useAttendanceMinimums();
+    const minimums = useAttendanceMinimums();
     const [assignments, setAssignments] = useState<any[]>([]);
-    const [students, setStudents] = useState<any[]>([]);
-    const [loadingAssignments, setLoadingAssignments] = useState(false);
+    const [students, setStudents] = useState<Row[]>([]);
+    const [sheets, setSheets] = useState<Sheet[]>([]);
+    const [sheet, setSheet] = useState<Sheet | null>(null); // the loaded one
+    const [regulation, setRegulation] = useState("");
     const [loadingStudents, setLoadingStudents] = useState(false);
     const [saving, setSaving] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [batchStatus, setBatchStatus] = useState<string>("draft");
     const [rejectionReason, setRejectionReason] = useState<string | null>(null);
+    const [filters, setFilters] = useState({ subject: "", category: "", department: "", year: "" });
+    const [entries, setEntries] = useState<Record<number, Entry>>({});
+    // hours start from the attendance register; once the staff types them, theirs are saved
+    const [totalHours, setTotalHours] = useState("");
+    const [typedHours, setTypedHours] = useState(false);
+    const fixedHours = regulation === "2025"; // always 45
+    const withHours = (row: Row): Row => {
+        const attended = entries[row.id]?.attended;
+        if (!typedHours || !attended) return row;
+        const conducted = Number(fixedHours ? 45 : totalHours) || 0;
+        const percentage = conducted ? round((Number(attended) / conducted) * 100) : null;
+        return { ...row, attended: Number(attended), conducted, hours: { attended: Number(attended), total: conducted, percentage } };
+    };
+    const hoursPayload = (id: number) => (typedHours ? { attended: entries[id]?.attended ?? "" } : {});
 
-    const [filters, setFilters] = useState({
-        subject: "",
-        category: "",
-        department: "",
-        year: "",
-    });
-    const [showStudents, setShowStudents] = useState(false);
-    const [studentData, setStudentData] = useState<Record<number, StudentMarks>>({});
+    const api = async (path: string, body?: unknown) => {
+        const token = localStorage.getItem("authToken");
+        const res = await fetch(`/api/v1/faculty/academics/${path}`, {
+            method: body ? "POST" : "GET",
+            headers: { ...(body ? { "Content-Type": "application/json" } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+            body: body ? JSON.stringify(body) : undefined,
+        });
+        return res.json();
+    };
+    const fail = (title: string, description?: string) => toast({ title, description, variant: "destructive" });
 
-    // Fetch assignments on mount
     useEffect(() => {
-        const fetchAssignments = async () => {
-            try {
-                setLoadingAssignments(true);
-                const token = localStorage.getItem("authToken");
-                const res = await fetch("/api/v1/faculty/academics/my-subjects", {
-                    headers: token ? { Authorization: `Bearer ${token}` } : {},
-                });
-                const result = await res.json();
-                if (result.success) {
-                    setAssignments(result.data || []);
-                }
-            } catch (error) {
-                console.error("Error fetching assignments:", error);
-            } finally {
-                setLoadingAssignments(false);
-            }
-        };
-        fetchAssignments();
+        api("my-subjects")
+            .then((result) => result.success && setAssignments(result.data || []))
+            .catch((error) => console.error("Error fetching assignments:", error));
     }, []);
 
-    // Get unique subjects
     const uniqueSubjects = Array.from(
         new Map(assignments.map(a => [a.subject?.id, a.subject])).values()
     ).filter(Boolean);
-
-    // Get unique classes based on selected subject
     const filteredClasses = assignments
         .filter(a => String(a.subject_id) === filters.subject)
         .map(a => a.class)
         .filter(Boolean);
-
-    // Get unique academic years from assignments
     const uniqueYears = Array.from(new Set(assignments.map(a => a.academic_year))).filter(Boolean);
 
+    const assignment = assignments.find(a =>
+        String(a.subject_id) === filters.subject && String(a.class_id) === filters.department
+        && (!filters.year || a.academic_year === filters.year));
+    const selection = {
+        subjectId: Number(filters.subject),
+        classId: Number(filters.department),
+        semester: assignment?.semester,
+        academicYear: filters.year,
+        internalNumber: Number(filters.category),
+    };
+
+    // which mark sheets exist depends on the regulation and subject type of the allocation
+    useEffect(() => {
+        setSheets([]);
+        setRegulation("");
+        if (!filters.subject || !filters.department || !filters.year) return;
+        let stale = false;
+        api(`assessment/scheme?classId=${filters.department}&subjectId=${filters.subject}&academicYear=${filters.year}`)
+            .then((result) => {
+                if (stale) return;
+                if (!result.success) return fail("No mark sheet", result.error);
+                setSheets(result.sheets);
+                setRegulation(result.regulation);
+                setFilters((f) => (result.sheets.some((s: Sheet) => String(s.n) === f.category)
+                    ? f : { ...f, category: String(result.sheets[0]?.n ?? "") }));
+            });
+        return () => { stale = true; };
+    }, [filters.subject, filters.department, filters.year]);
+
     const handleFilterChange = (key: string, value: string) => {
-        setFilters((prev) => {
-            const updated = { ...prev, [key]: value };
-            // Reset dependent filters
-            if (key === "subject") {
-                updated.department = "";
-            }
-            return updated;
-        });
+        setFilters((prev) => ({ ...prev, [key]: value, ...(key === "subject" ? { department: "" } : {}) }));
+        setSheet(null); // what is on screen no longer matches the filters
     };
 
     const handleLoadStudents = async () => {
         if (!filters.subject || !filters.category || !filters.department || !filters.year) {
-            toast({
-                title: "Missing Filters",
-                description: "Please select all filters to load students.",
-                variant: "destructive",
-            });
+            fail("Missing Filters", "Please select all filters to load students.");
             return;
         }
-
-        const assignment = assignments.find(
-            a => String(a.subject_id) === filters.subject && String(a.class_id) === filters.department
-        );
-        const semester = assignment ? assignment.semester : null;
-
-        if (!semester) {
-            toast({
-                title: "Error",
-                description: "Could not identify semester for selection.",
-                variant: "destructive",
-            });
+        if (!selection.semester) {
+            fail("Error", "Could not identify semester for selection.");
             return;
         }
-
         try {
             setLoadingStudents(true);
-            const token = localStorage.getItem("authToken");
-            const url = `/api/v1/faculty/academics/assessment/students?classId=${filters.department}&subjectId=${filters.subject}&semester=${semester}&academicYear=${filters.year}&internalNumber=${filters.category}`;
-            const response = await fetch(url, {
-                headers: token ? { Authorization: `Bearer ${token}` } : {},
-            });
-            const result = await response.json();
-            if (result.success) {
-                setStudents(result.data || []);
-                setBatchStatus(result.status || "draft");
-                setRejectionReason(result.rejectionReason || null);
-
-                const initialData: Record<number, StudentMarks> = {};
-                result.data.forEach((s: any) => {
-                    initialData[s.id] = {
-                        internal100: s.marks.internal100 || "",
-                        internal60: s.marks.internal60 || "",
-                        assignment1: s.marks.assignment1 || "",
-                        assignment2: s.marks.assignment2 || "",
-                        assignmentTotal: s.marks.assignmentTotal || "",
-                        workingHours: s.marks.workingHours || "60",
-                        presentHours: s.marks.presentHours || "",
-                        attendancePercentage: s.marks.attendancePercentage || "",
-                        totalMarks: s.marks.totalMarks || "",
-                        status: s.marks.status || "-",
-                        verified: s.marks.verified || false,
-                        dbStatus: s.marks.dbStatus || "draft"
-                    };
-                });
-                setStudentData(initialData);
-                setShowStudents(true);
-                toast({
-                    title: "Students Loaded",
-                    description: `Loaded ${result.data.length} students. Batch status: ${result.status}`,
-                });
-            } else {
-                toast({
-                    title: "Error",
-                    description: result.error || "Failed to load students.",
-                    variant: "destructive",
-                });
-            }
+            const result = await api(`assessment/students?${new URLSearchParams(Object.entries(selection).map(([k, v]) => [k, String(v)]))}`);
+            if (!result.success || !result.sheet) return void fail("Error", result.error || "Failed to load students.");
+            setStudents(result.data || []);
+            setSheet(result.sheet);
+            setBatchStatus(result.status || "draft");
+            setRejectionReason(result.rejectionReason || null);
+            const rows: Row[] = result.data || [];
+            setTypedHours(rows.some((s) => s.manualHours));
+            setTotalHours(String(Math.max(0, ...rows.map((s) => s.hours?.total || 0)) || ""));
+            setEntries(Object.fromEntries(rows.map((s) => [s.id, {
+                ...Object.fromEntries(result.sheet.fields.map((f: Field) => [f.key, s.parts[f.key] === undefined ? "" : String(s.parts[f.key])])),
+                attended: s.hours?.attended == null ? "" : String(Math.round(s.hours.attended)),
+            }])));
         } catch (error: any) {
-            toast({
-                title: "Error",
-                description: error.message || "An unexpected error occurred.",
-                variant: "destructive",
-            });
+            fail("Error", error.message || "An unexpected error occurred.");
         } finally {
             setLoadingStudents(false);
         }
     };
 
-    const updateStudentField = (id: number, field: keyof StudentMarks, value: string) => {
-        setStudentData(prev => {
-            const student = { ...prev[id], [field]: value };
-
-            // 1. Internal 100 to 60 conversion
-            if (field === 'internal100') {
-                const val = parseFloat(value);
-                if (!isNaN(val)) {
-                    if (val > 100 || val < 0) return prev;
-                    student.internal60 = Math.round((val / 100) * 60).toString();
-                } else {
-                    student.internal60 = "";
-                }
-            }
-
-            // 2. Attendance %
-            if (field === 'presentHours' || field === 'workingHours') {
-                const present = parseFloat(field === 'presentHours' ? value : student.presentHours);
-                const total = parseFloat(field === 'workingHours' ? value : student.workingHours);
-
-                if (!isNaN(present) && !isNaN(total) && total > 0) {
-                    if (present > total || present < 0 || total < 0) return prev;
-                    const percentage = Math.round((present / total) * 100);
-                    student.attendancePercentage = percentage.toString() + "%";
-                } else {
-                    student.attendancePercentage = "";
-                }
-            }
-
-            // 3. Assignment sums (Ass1 + Ass2 = Max 40)
-            const ass1Val = field === 'assignment1' ? parseFloat(value) : parseFloat(student.assignment1);
-            const ass2Val = field === 'assignment2' ? parseFloat(value) : parseFloat(student.assignment2);
-            const ass1 = isNaN(ass1Val) ? 0 : ass1Val;
-            const ass2 = isNaN(ass2Val) ? 0 : ass2Val;
-
-            if (ass1 < 0 || ass1 > 40) return prev;
-            if (ass2 < 0 || ass2 > 40) return prev;
-            if (ass1 + ass2 > 40) return prev;
-
-            student.assignmentTotal = (ass1 + ass2).toString();
-
-            // 4. Grand total & status
-            const int60 = parseFloat(student.internal60) || 0;
-            const assTotal = parseFloat(student.assignmentTotal) || 0;
-
-            if (student.internal60 !== "") {
-                const grandTotal = int60 + assTotal;
-                student.totalMarks = grandTotal.toString();
-                student.status = grandTotal >= 50 ? "Pass" : "Fail";
-            } else {
-                student.totalMarks = "";
-                student.status = "-";
-            }
-
-            return { ...prev, [id]: student };
-        });
+    const setMark = (id: number, key: string, value: string) => {
+        if (validMark(value)) setEntries((prev) => ({ ...prev, [id]: { ...prev[id], [key]: value } }));
     };
+
+    const columns = () => ["Roll number", "Name", ...(sheet?.fields.map((f) => f.label) || [])];
 
     const downloadMarksTemplate = () => {
         const cell = (v: unknown) => {
@@ -247,10 +197,7 @@ export function InternalMarksEntry() {
             const guarded = /^[=+\-@]/.test(text) ? `'${text}` : text;
             return /[",\n]/.test(guarded) ? `"${guarded.replace(/"/g, '""')}"` : guarded;
         };
-        const rows = [MARK_COLUMNS, ...students.map((s) => {
-            const d = studentData[s.id];
-            return [s.regNo, s.name, d?.internal100, d?.assignment1, d?.assignment2, d?.workingHours, d?.presentHours];
-        })];
+        const rows = [columns(), ...students.map((s) => [s.regNo, s.name, ...sheet!.fields.map((f) => entries[s.id]?.[f.key])])];
         const url = URL.createObjectURL(new Blob(["\uFEFF" + rows.map((r) => r.map(cell).join(",")).join("\r\n")], { type: "text/csv" }));
         const link = document.createElement("a");
         link.href = url;
@@ -266,118 +213,49 @@ export function InternalMarksEntry() {
         // roll numbers and marks hold no commas; only the name column may be quoted
         const table = lines.map((l) => l.match(/("(?:[^"]|"")*"|[^,]*)(,|$)/g)!.map((c) => c.replace(/,$/, "").replace(/^"|"$/g, "").trim()));
         const headings = (table[0] || []).map((h) => h.toLowerCase());
-        const at = MARK_COLUMNS.map((c) => headings.indexOf(c.toLowerCase()));
+        const at = columns().map((c) => headings.indexOf(c.toLowerCase()));
         const problems: string[] = [];
-        if (at[0] < 0) problems.push("Roll number column is missing. Use the downloaded template.");
-        const changes: { id: number; values: string[] }[] = [];
+        if (at[0] < 0 || at.slice(2).every((i) => i < 0)) problems.push("The columns do not match this mark sheet. Use the downloaded template.");
+        const next: Record<number, Entry> = {};
         if (!problems.length) table.slice(1).forEach((row, i) => {
-            const get = (n: number) => (at[n] < 0 ? "" : row[at[n]] || "");
-            const student = students.find((s) => String(s.regNo).toLowerCase() === get(0).toLowerCase());
-            if (!student) return void problems.push(`Row ${i + 2}: roll number "${get(0)}" is not in this class`);
-            const now = studentData[student.id];
-            const values = [get(2), get(3), get(4), get(5), get(6)];
-            const [internal, a1, a2, working, present] = values.map((v, n) =>
-                Number(v || [now?.internal100, now?.assignment1, now?.assignment2, now?.workingHours, now?.presentHours][n] || 0));
-            if ([internal, a1, a2, working, present].some((v) => Number.isNaN(v) || v < 0)) problems.push(`Row ${i + 2}: marks and hours must be numbers`);
-            else if (internal > 100) problems.push(`Row ${i + 2}: internal mark is above 100`);
-            else if (a1 + a2 > 40) problems.push(`Row ${i + 2}: assignments add up to more than 40`);
-            else if (working > 0 && present > working) problems.push(`Row ${i + 2}: present hours are more than working hours`);
-            else changes.push({ id: student.id, values });
+            const roll = row[at[0]] || "";
+            const student = students.find((s) => String(s.regNo).toLowerCase() === roll.toLowerCase());
+            if (!student) return void problems.push(`Row ${i + 2}: roll number "${roll}" is not in this class`);
+            const entry = { ...entries[student.id] };
+            sheet!.fields.forEach((f, n) => {
+                const value = at[n + 2] < 0 ? "" : row[at[n + 2]] || "";
+                if (!validMark(value)) problems.push(`Row ${i + 2}: ${f.label} must be a number from 0 to 100`);
+                else if (value) entry[f.key] = value;
+            });
+            next[student.id] = entry;
         });
-        if (problems.length || !changes.length) {
-            toast({ title: "Nothing was filled in", description: problems.slice(0, 5).join("; ") || "The file has no rows.", variant: "destructive" });
+        if (problems.length || !Object.keys(next).length) {
+            fail("Nothing was filled in", problems.slice(0, 5).join("; ") || "The file has no rows.");
             return;
         }
-        changes.forEach(({ id, values: [internal, a1, a2, working, present] }) => {
-            const set = (field: keyof StudentMarks, value: string) => updateStudentField(id, field, value);
-            if (internal) set("internal100", internal);
-            // clear the pair first so an old value cannot block the new total
-            const current = studentData[id];
-            const next1 = a1 || current?.assignment1 || "";
-            const next2 = a2 || current?.assignment2 || "";
-            if (a1 || a2) { set("assignment1", ""); set("assignment2", ""); set("assignment1", next1); set("assignment2", next2); }
-            if (working || present) {
-                const hours = working || current?.workingHours || "";
-                const attended = present || current?.presentHours || "";
-                set("presentHours", ""); set("workingHours", hours); set("presentHours", attended);
-            }
-        });
-        toast({ title: `Filled marks for ${changes.length} students`, description: "Check the table, then press Save Draft." });
+        setEntries((prev) => ({ ...prev, ...next }));
+        toast({ title: `Filled marks for ${Object.keys(next).length} students`, description: "Check the table, then press Save Draft." });
     };
 
     const handleSaveDraft = async () => {
-        const assignment = assignments.find(
-            a => String(a.subject_id) === filters.subject && String(a.class_id) === filters.department
-        );
-        const semester = assignment ? assignment.semester : null;
-
-        if (!semester) {
-            toast({
-                title: "Error",
-                description: "Could not identify semester for saving.",
-                variant: "destructive",
-            });
-            return false;
-        }
-
         setSaving(true);
-
-        const marksArray = students.map(student => {
-            const data = studentData[student.id] || {};
-            return {
-                studentId: student.id,
-                internal100: data.internal100,
-                internal60: data.internal60,
-                assignment1: data.assignment1,
-                assignment2: data.assignment2,
-                assignmentTotal: data.assignmentTotal,
-                workingHours: data.workingHours,
-                presentHours: data.presentHours,
-                attendancePercentage: data.attendancePercentage.replace("%", ""),
-                totalMarks: data.totalMarks,
-                remarks: ""
-            };
-        });
-
         try {
-            const token = localStorage.getItem("authToken");
-            const response = await fetch("/api/v1/faculty/academics/assessment/marks/save", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-                },
-                body: JSON.stringify({
-                    subjectId: parseInt(filters.subject),
-                    classId: parseInt(filters.department),
-                    semester,
-                    academicYear: filters.year,
-                    internalNumber: parseInt(filters.category),
-                    marks: marksArray
+            const result = await api("assessment/marks/save", {
+                ...selection,
+                totalHours: Number(totalHours),
+                marks: students.map((s) => {
+                    const { attended: _, ...parts } = entries[s.id] || {};
+                    return { studentId: s.id, parts, ...hoursPayload(s.id) };
                 }),
             });
-
-            const result = await response.json();
-            if (result.success) {
-                toast({
-                    title: "Draft Saved",
-                    description: "Internal marks draft saved successfully.",
-                });
-                return true;
-            } else {
-                toast({
-                    title: "Error",
-                    description: result.error || "Failed to save draft.",
-                    variant: "destructive",
-                });
+            if (!result.success) {
+                fail("Error", result.error || "Failed to save draft.");
                 return false;
             }
+            toast({ title: "Draft Saved", description: "Internal marks draft saved successfully." });
+            return true;
         } catch (error: any) {
-            toast({
-                title: "Error",
-                description: error.message || "An unexpected error occurred.",
-                variant: "destructive",
-            });
+            fail("Error", error.message || "An unexpected error occurred.");
             return false;
         } finally {
             setSaving(false);
@@ -385,90 +263,36 @@ export function InternalMarksEntry() {
     };
 
     const handleSubmitBatch = async () => {
-        const incomplete = students.some(student => {
-            const data = studentData[student.id] || {};
-            return !data.internal100 || !data.presentHours || !data.workingHours;
-        });
-
-        if (incomplete) {
-            toast({
-                title: "Incomplete Fields",
-                description: "Please fill in Internal Marks, Working Hours, and Present Hours for all students.",
-                variant: "destructive",
-            });
+        if (students.some((s) => !preview(sheet!, withHours(s), entries[s.id] || {}).complete)) {
+            fail("Incomplete Fields", sheet!.attendance && students.some((s) => !withHours(s).conducted)
+                ? "Some students have no attendance recorded for this subject, so the assignment mark cannot be worked out."
+                : "Please fill in every mark for all students.");
             return;
         }
-
-        const confirmSubmit = await ask("Are you sure you want to submit this marks batch to the Exam Cell? Editing will be locked.");
-        if (!confirmSubmit) return;
+        if (!await ask("Are you sure you want to submit this marks batch to the Exam Cell? Editing will be locked.")) return;
 
         setSubmitting(true);
-
-        const saveSuccess = await handleSaveDraft();
-        if (!saveSuccess) {
-            setSubmitting(false);
-            return;
-        }
-
-        const cls = filteredClasses.find(c => String(c.id) === filters.department);
-        const batchName = cls ? [cls.name, cls.section].filter(Boolean).join("-") : "Class Batch";
-
-        const assignment = assignments.find(
-            a => String(a.subject_id) === filters.subject && String(a.class_id) === filters.department
-        );
-        const semester = assignment ? assignment.semester : null;
-
         try {
-            const token = localStorage.getItem("authToken");
-            const response = await fetch("/api/v1/faculty/academics/assessment/marks/submit", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-                },
-                body: JSON.stringify({
-                    subjectId: parseInt(filters.subject),
-                    classId: parseInt(filters.department),
-                    semester,
-                    academicYear: filters.year,
-                    internalNumber: parseInt(filters.category),
-                    batch: batchName
-                }),
+            if (!await handleSaveDraft()) return;
+            const cls = filteredClasses.find(c => String(c.id) === filters.department);
+            const result = await api("assessment/marks/submit", {
+                ...selection,
+                batch: cls ? [cls.name, cls.section].filter(Boolean).join("-") : "Class Batch",
             });
-
-            const result = await response.json();
-            if (result.success) {
-                toast({
-                    title: "Marks Submitted",
-                    description: "Marks successfully submitted to the Exam Cell for review.",
-                });
-                setBatchStatus("submitted");
-                setStudentData(prev => {
-                    const next = { ...prev };
-                    Object.keys(next).forEach(id => {
-                        next[Number(id)].dbStatus = "submitted";
-                    });
-                    return next;
-                });
-            } else {
-                toast({
-                    title: "Submission Failed",
-                    description: result.error || "Failed to submit marks.",
-                    variant: "destructive",
-                });
-            }
+            if (!result.success) return void fail("Submission Failed", result.error || "Failed to submit marks.");
+            toast({ title: "Marks Submitted", description: "Marks successfully submitted to the Exam Cell for review." });
+            setBatchStatus("submitted");
         } catch (error: any) {
-            toast({
-                title: "Error",
-                description: error.message || "An unexpected error occurred.",
-                variant: "destructive",
-            });
+            fail("Error", error.message || "An unexpected error occurred.");
         } finally {
             setSubmitting(false);
         }
     };
 
-    const isReadOnly = ["submitted", "verified", "published"].includes(batchStatus);
+    const isReadOnly = ["submitted", "under_review", "verified", "published"].includes(batchStatus);
+    const noAttendance = students.filter((s) => !withHours(s).conducted).length;
+    const head = "px-2 py-3 text-center whitespace-nowrap min-w-[80px]";
+    const calc = "px-2 py-3 text-center font-semibold text-blue-700 bg-blue-50/30";
 
     return (
         <motion.div
@@ -493,7 +317,7 @@ export function InternalMarksEntry() {
                             <SelectContent>
                                 {uniqueSubjects.map(sub => (
                                     <SelectItem key={sub.id} value={String(sub.id)}>
-                                        {sub.subject_name} ({sub.subject_code})
+                                        {sub.name} ({sub.code})
                                     </SelectItem>
                                 ))}
                             </SelectContent>
@@ -501,15 +325,15 @@ export function InternalMarksEntry() {
                     </div>
 
                     <div className="space-y-2">
-                        <label className="text-sm font-medium text-foreground">Internal Category</label>
+                        <label className="text-sm font-medium text-foreground">Mark Sheet{regulation && ` (Regulation ${regulation})`}</label>
                         <Select value={filters.category} onValueChange={(val) => handleFilterChange("category", val)}>
                             <SelectTrigger className="bg-white">
-                                <SelectValue placeholder="Select Category" />
+                                <SelectValue placeholder={sheets.length ? "Select Sheet" : "Select class and year first"} />
                             </SelectTrigger>
                             <SelectContent>
-                                <SelectItem value="1">Internal I</SelectItem>
-                                <SelectItem value="2">Internal II</SelectItem>
-                                <SelectItem value="3">Model Exam</SelectItem>
+                                {sheets.map((s) => (
+                                    <SelectItem key={s.n} value={String(s.n)}>{s.label}</SelectItem>
+                                ))}
                             </SelectContent>
                         </Select>
                     </div>
@@ -556,7 +380,7 @@ export function InternalMarksEntry() {
             </div>
 
             {/* Batch Status Alert */}
-            {showStudents && (
+            {sheet && (
                 <div className={`p-4 mb-6 rounded-xl border flex items-center justify-between ${
                     batchStatus === "published" ? "bg-green-50 border-green-200 text-green-800" :
                     batchStatus === "verified" ? "bg-amber-50 border-amber-200 text-amber-800" :
@@ -584,17 +408,28 @@ export function InternalMarksEntry() {
             )}
 
             {/* Students Data Grid */}
-            {showStudents ? (
+            {sheet ? (
                 <motion.div
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     className="space-y-6"
                 >
-                    <div className="flex justify-between items-center">
-                        <div>
-                            <h4 className="font-bold text-lg text-foreground">Student List</h4>
-                            <p className="text-sm text-muted-foreground">Enter marks details below</p>
-                        </div>
+                    <div>
+                        <h4 className="font-bold text-lg text-foreground">{sheet.label} · Regulation {regulation}</h4>
+                        <p className="text-sm text-muted-foreground">
+                            Enter every mark out of 100. Hours start from the subject's attendance and can be typed over{fixedHours && " (always out of 45)"}; the rest is calculated.
+                        </p>
+                        <label className="mt-2 flex items-center gap-2 text-sm font-medium">
+                            Total hours taken
+                            <Input inputMode="numeric" className="h-9 w-24 text-center" value={fixedHours ? "45" : totalHours} disabled={fixedHours || isReadOnly}
+                                onChange={(e) => { if (/^\d{0,3}$/.test(e.target.value)) { setTotalHours(e.target.value); setTypedHours(true); } }} />
+                        </label>
+                        {noAttendance > 0 && (
+                            <p className="text-sm font-medium text-amber-700 mt-1">
+                                No attendance is recorded for {noAttendance === students.length ? "this subject yet" : `${noAttendance} students`}.
+                                {sheet.attendance && " Their assignment mark cannot be worked out until it is marked."}
+                            </p>
+                        )}
                     </div>
 
                     <div className="rounded-xl border border-border overflow-hidden">
@@ -604,143 +439,75 @@ export function InternalMarksEntry() {
                                     <tr>
                                         <th className="px-4 py-3 whitespace-nowrap min-w-[120px]">Reg No</th>
                                         <th className="px-4 py-3 whitespace-nowrap min-w-[150px]">Name</th>
-                                        <th className="px-2 py-3 text-center whitespace-nowrap min-w-[80px]">Internal<br /><span className="text-[10px]">(Max 100)</span></th>
-                                        <th className="px-2 py-3 text-center whitespace-nowrap min-w-[80px] bg-blue-50/50">Conv.<br /><span className="text-[10px]">(60)</span></th>
-                                        <th className="px-2 py-3 text-center whitespace-nowrap min-w-[80px]">Assign 1</th>
-                                        <th className="px-2 py-3 text-center whitespace-nowrap min-w-[80px]">Assign 2</th>
-                                        <th className="px-2 py-3 text-center whitespace-nowrap min-w-[80px] bg-blue-50/50">Assign Total<br /><span className="text-[10px]">(40)</span></th>
-                                        <th className="px-2 py-3 text-center whitespace-nowrap min-w-[80px]">Work Hrs</th>
-                                        <th className="px-2 py-3 text-center whitespace-nowrap min-w-[80px]">Present</th>
-                                        <th className="px-2 py-3 text-center whitespace-nowrap min-w-[70px] bg-blue-50/50">Att %</th>
-                                        <th className="px-2 py-3 text-center whitespace-nowrap min-w-[70px] font-bold bg-green-50/50">Total</th>
-                                        <th className="px-2 py-3 text-center whitespace-nowrap min-w-[80px]">Status</th>
-                                        <th className="px-2 py-3 text-center whitespace-nowrap min-w-[60px]">Status DB</th>
+                                        <th className={head}>Hours</th>
+                                        <th className={head}>Att %</th>
+                                        {sheet.attendance && <th className={head}>Att. mark<br /><span className="text-[10px]">({sheet.attendance.marks})</span></th>}
+                                        {sheet.fields.map((f) => (
+                                            <Fragment key={f.key}>
+                                                <th className={head}>{f.label}<br /><span className="text-[10px]">(out of 100)</span></th>
+                                                {hasConverted(sheet, f) && <th className={`${head} bg-blue-50/50`}>{sheet.separate ? "Final" : "Conv."}<br /><span className="text-[10px]">({outOf(sheet, f)})</span></th>}
+                                            </Fragment>
+                                        ))}
+                                        {!sheet.separate && <th className={`${head} font-bold bg-green-50/50`}>Total<br /><span className="text-[10px]">(100)</span></th>}
+                                        {!sheet.separate && <th className={head}>Result</th>}
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-border bg-card">
                                     {students.map((student) => {
-                                        const data = studentData[student.id] || {
-                                            internal100: "",
-                                            internal60: "",
-                                            assignment1: "",
-                                            assignment2: "",
-                                            assignmentTotal: "",
-                                            workingHours: "60",
-                                            presentHours: "",
-                                            attendancePercentage: "",
-                                            totalMarks: "",
-                                            status: "-",
-                                            verified: false,
-                                            dbStatus: "draft"
-                                        };
+                                        const entry = entries[student.id] || {};
+                                        const row = withHours(student);
+                                        const calculated = preview(sheet, row, entry);
+                                        const total = calculated.total ?? (sheet.fields.every((f) => !entry[f.key]) ? student.earlierTotal : null);
+                                        const { total: hours, percentage } = row.hours;
                                         return (
                                             <tr key={student.id} className="hover:bg-muted/30 transition-colors">
                                                 <td className="px-4 py-3 font-mono text-xs font-medium">{student.regNo}</td>
                                                 <td className="px-4 py-3 font-medium text-foreground">{student.name}</td>
-
-                                                {/* Internal 100 */}
-                                                <td className="px-2 py-3">
-                                                    <Input
-                                                        value={data.internal100 || ""}
-                                                        disabled={isReadOnly}
-                                                        onChange={(e) => updateStudentField(student.id, "internal100", e.target.value)}
-                                                        className="h-9 text-center p-1"
-                                                        placeholder="0"
-                                                    />
-                                                </td>
-
-                                                {/* Converted 60 (Read Only) */}
-                                                <td className="px-2 py-3 bg-blue-50/30">
-                                                    <div className="text-center font-semibold text-blue-700">
-                                                        {data.internal60}
-                                                    </div>
-                                                </td>
-
-                                                {/* Assignment 1 */}
-                                                <td className="px-2 py-3">
-                                                    <Input
-                                                        value={data.assignment1 || ""}
-                                                        disabled={isReadOnly}
-                                                        onChange={(e) => updateStudentField(student.id, "assignment1", e.target.value)}
-                                                        className="h-9 text-center p-1"
-                                                        placeholder="0"
-                                                    />
-                                                </td>
-
-                                                {/* Assignment 2 */}
-                                                <td className="px-2 py-3">
-                                                    <Input
-                                                        value={data.assignment2 || ""}
-                                                        disabled={isReadOnly}
-                                                        onChange={(e) => updateStudentField(student.id, "assignment2", e.target.value)}
-                                                        className="h-9 text-center p-1"
-                                                        placeholder="Opt"
-                                                    />
-                                                </td>
-
-                                                {/* Assignment Total (Read Only) */}
-                                                <td className="px-2 py-3 bg-blue-50/30">
-                                                    <div className="text-center font-semibold text-blue-700">
-                                                        {data.assignmentTotal}
-                                                    </div>
-                                                </td>
-
-                                                {/* Working Hours */}
-                                                <td className="px-2 py-3">
-                                                    <Input
-                                                        value={data.workingHours || "60"}
-                                                        disabled={isReadOnly}
-                                                        onChange={(e) => updateStudentField(student.id, "workingHours", e.target.value)}
-                                                        className="h-9 text-center p-1"
-                                                    />
-                                                </td>
-
-                                                {/* Present Hours */}
-                                                <td className="px-2 py-3">
-                                                    <Input
-                                                        value={data.presentHours || ""}
-                                                        disabled={isReadOnly}
-                                                        onChange={(e) => updateStudentField(student.id, "presentHours", e.target.value)}
-                                                        className="h-9 text-center p-1"
-                                                        placeholder="0"
-                                                    />
-                                                </td>
-
-                                                {/* Attendance % */}
-                                                <td className="px-2 py-3 bg-blue-50/30">
-                                                    <div className={`text-center font-bold ${parseInt(data.attendancePercentage) < minimums.minimum ? 'text-red-500' : 'text-green-600'}`}>
-                                                        {data.attendancePercentage}
-                                                    </div>
-                                                </td>
-
-                                                {/* Total Marks */}
-                                                <td className="px-2 py-3 bg-green-50/30">
-                                                    <div className="text-center font-black text-green-800 text-lg">
-                                                        {data.totalMarks}
-                                                    </div>
-                                                </td>
-
-                                                {/* Status */}
-                                                <td className="px-2 py-3">
-                                                    <div className={`text-center font-bold px-2 py-1 rounded text-xs ${data.status === 'Pass' ? 'bg-green-100 text-green-700' :
-                                                            data.status === 'Fail' ? 'bg-red-100 text-red-700' : 'text-muted-foreground'
-                                                        }`}>
-                                                        {data.status}
-                                                    </div>
-                                                </td>
-
-                                                {/* Status DB Badge */}
-                                                <td className="px-2 py-3 text-center">
-                                                    <span className={`text-[10px] uppercase font-bold px-2 py-0.5 rounded-full ${
-                                                        data.dbStatus === 'published' ? 'bg-green-100 text-green-800' :
-                                                        data.dbStatus === 'verified' ? 'bg-amber-100 text-amber-800' :
-                                                        data.dbStatus === 'submitted' ? 'bg-blue-100 text-blue-800' :
-                                                        data.dbStatus === 'rejected' ? 'bg-red-100 text-red-800' :
-                                                        'bg-gray-100 text-gray-800'
-                                                    }`}>
-                                                        {data.dbStatus}
+                                                <td className="px-2 py-3 text-center whitespace-nowrap" title={`${student.attended} of ${student.conducted} hours held`}>
+                                                    <span className="inline-flex items-center gap-1">
+                                                        <Input inputMode="numeric" aria-label={`Hours attended, ${student.regNo}`} className="h-9 w-16 text-center p-1"
+                                                            value={entry.attended ?? ""} disabled={isReadOnly}
+                                                            onChange={(e) => {
+                                                                const value = e.target.value;
+                                                                if (!/^\d{0,3}$/.test(value)) return;
+                                                                setTypedHours(true);
+                                                                setEntries((prev) => ({ ...prev, [student.id]: { ...prev[student.id], attended: value } }));
+                                                            }} />
+                                                        / {(fixedHours ? 45 : typedHours ? totalHours : hours) || "—"}
                                                     </span>
                                                 </td>
+                                                <td className={`px-2 py-3 text-center font-bold ${percentage !== null && percentage < minimums.minimum ? "text-red-500" : "text-green-600"}`}>
+                                                    {percentage === null ? "—" : `${percentage}%`}
+                                                </td>
+                                                {sheet.attendance && <td className={calc}>{shown(calculated.attendanceMark)}</td>}
+                                                {sheet.fields.map((f) => (
+                                                    <Fragment key={f.key}>
+                                                        <td className="px-2 py-3">
+                                                            <Input
+                                                                inputMode="decimal"
+                                                                aria-label={`${f.label}, ${student.regNo}`}
+                                                                value={entry[f.key] || ""}
+                                                                disabled={isReadOnly}
+                                                                onChange={(e) => setMark(student.id, f.key, e.target.value)}
+                                                                className="h-9 text-center p-1 min-w-[64px]"
+                                                                placeholder="0"
+                                                            />
+                                                        </td>
+                                                        {hasConverted(sheet, f) && <td className={calc}>{shown(calculated.converted[f.key])}</td>}
+                                                    </Fragment>
+                                                ))}
+                                                {!sheet.separate && (
+                                                    <td className="px-2 py-3 text-center font-black text-green-800 text-lg bg-green-50/30">{shown(total)}</td>
+                                                )}
+                                                {!sheet.separate && (
+                                                    <td className="px-2 py-3 text-center">
+                                                        {total === null ? "—" : (
+                                                            <span className={`font-bold px-2 py-1 rounded text-xs ${total >= 50 ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"}`}>
+                                                                {total >= 50 ? "Pass" : "Fail"}
+                                                            </span>
+                                                        )}
+                                                    </td>
+                                                )}
                                             </tr>
                                         );
                                     })}
@@ -750,7 +517,7 @@ export function InternalMarksEntry() {
                     </div>
 
                     <div className="flex justify-end pt-4 gap-4">
-                        <Button variant="outline" onClick={() => setShowStudents(false)}>Cancel</Button>
+                        <Button variant="outline" onClick={() => setSheet(null)}>Cancel</Button>
                         <Button variant="outline" onClick={downloadMarksTemplate}>
                             <Download className="w-4 h-4 mr-2" /> Template
                         </Button>

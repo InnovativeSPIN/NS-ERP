@@ -47,7 +47,8 @@ const menuItems = [
     .map(([tab, title]) => ({ title, url: `/faculty/attendance?tab=${tab}`, icon: ClipboardCheck, group: 'Attendance' }))),
   { title: "Hour Alteration", url: "/faculty/hour-alteration", icon: Clock },
   { title: "My Course Plans", url: "/faculty/course-plan", icon: Book },
-  { title: "Assessments", url: "/faculty/assessments", icon: FileText },
+  ...([['invigilation', 'Invigilation Schedule'], ['papers', 'Question Papers'], ['marks', 'Internal Marks'], ['evaluation', 'Evaluation']]
+    .map(([tab, title]) => ({ title, url: `/faculty/assessments?tab=${tab}`, icon: FileText, group: 'Assessments' }))),
   { title: "Mentorship", url: "/faculty/mentorship", icon: Users },
   { title: "Change Password", url: "/faculty/change-password", icon: Lock },
   { title: "Circulars", url: "/faculty/announcements", icon: Megaphone },

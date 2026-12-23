@@ -50,6 +50,12 @@ const FacultySubjectAssignment = (sequelize) => {
       defaultValue: 0,
       comment: 'Total hours for the subject',
     },
+    regulation: {
+      type: DataTypes.STRING(4),
+      allowNull: false,
+      defaultValue: '2021',
+      comment: 'Curriculum regulation (2021 / 2025): decides how internal marks are entered',
+    },
     batch: {
       type: DataTypes.STRING(20),
       allowNull: true,

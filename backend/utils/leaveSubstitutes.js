@@ -51,12 +51,35 @@ export async function periodsFor(facultyId, window) {
   return { periods: list, staff: await staffFor(facultyId, list) };
 }
 
-/** Colleagues of the same department; `busy` lists the keys of the hours each one cannot take. */
+/** Who teaches these classes, from any department: faculty_id -> Set of class ids (timetable and subject allocation). */
+export async function handlersOf(classIds) {
+  const rows = classIds.length ? await select(
+    `SELECT s.faculty_id id, m.class_id classId FROM timetable_master_slots s
+       JOIN timetable_master m ON m.id = s.master_id AND m.status = 'active' WHERE m.class_id IN (:classIds) AND s.faculty_id IS NOT NULL
+     UNION SELECT faculty_id, class_id FROM faculty_subject_assignments WHERE class_id IN (:classIds) AND status = 'active'`, { classIds }) : [];
+  const out = new Map();
+  for (const r of rows) out.set(r.id, (out.get(r.id) || new Set()).add(r.classId));
+  return out;
+}
+
+/** A colleague of one's own department can take any class; anyone else only a class they already teach. */
+export const canCover = (person, classId) => person.own || person.classes.includes(classId);
+
+/**
+ * Own department, and staff of other departments who teach one of these classes (`own` false, department in the name).
+ * `busy` lists the keys of the hours each one cannot take.
+ */
 export async function staffFor(facultyId, periods) {
-  const staff = await select(
-    `SELECT f.faculty_id id, f.Name name FROM faculty_profiles f
-       JOIN faculty_profiles me ON me.faculty_id = :facultyId AND me.department_id = f.department_id
-      WHERE f.status = 'active' AND f.faculty_id <> :facultyId ORDER BY f.Name`, { facultyId });
+  const handlers = await handlersOf([...new Set(periods.map((p) => p.classId).filter(Boolean))]);
+  const rows = await select(
+    `SELECT f.faculty_id id, f.Name name, f.department_id = me.department_id own, COALESCE(d.short_name, d.full_name) department
+       FROM faculty_profiles f JOIN faculty_profiles me ON me.faculty_id = :facultyId LEFT JOIN departments d ON d.id = f.department_id
+      WHERE f.status = 'active' AND f.faculty_id <> :facultyId AND (f.department_id = me.department_id OR f.faculty_id IN (:others))
+      ORDER BY own DESC, f.Name`, { facultyId, others: [0, ...handlers.keys()] });
+  const staff = rows.map((r) => ({
+    id: r.id, name: r.own || !r.department ? r.name : `${r.name} (${r.department})`,
+    own: Boolean(r.own), classes: [...(handlers.get(r.id) || [])],
+  }));
   if (!staff.length || !periods.length) return staff.map((s) => ({ ...s, busy: [] }));
   const ids = staff.map((s) => s.id);
   const dates = [...new Set(periods.map((p) => p.date))];

@@ -1,4 +1,5 @@
-/// Internal-mark arithmetic, the same rules as the web's InternalMarksEntry page.
+/// Internal-mark arithmetic, the same rules as the web. The exam cell still corrects
+/// marks saved in the earlier format with these.
 const markInputs = ['internal100', 'assignment1', 'assignment2', 'presentHours', 'workingHours'];
 
 /// The first thing wrong with a student's row, or null. [complete] also demands the required values.
@@ -36,15 +37,56 @@ Map<String, String> computeMarks(Map<String, String> m) {
   };
 }
 
+// ---------------- mark sheets by regulation (backend/utils/markSchemes.js) ----------------
+
+double _round(double v) => (v * 100 + 1e-7).round() / 100;
+
+/// 36.0 reads "36", 22.5 stays "22.5", nothing is a dash.
+String showMark(num? v) => v == null ? '—' : (v == v.roundToDouble() ? '${v.round()}' : '$v');
+
+/// Empty, or a number from 0 to 100 with at most two decimals.
+bool validMark(String v) => v.isEmpty || (RegExp(r'^\d{0,3}(\.\d{0,2})?$').hasMatch(v) && (double.tryParse(v) ?? 101) <= 100);
+
+typedef SheetResult = ({double? attendanceMark, Map<String, double?> converted, bool complete, double? total});
+
+/// The figures shown while typing; the server works them out again on save.
+SheetResult previewSheet(Map<String, dynamic> sheet, num attended, num conducted, Map<String, String> entry) {
+  final attendance = sheet['attendance'] as Map?;
+  final separate = sheet['separate'] == true;
+  final attendanceMark = attendance != null && conducted > 0 ? _round(attended / conducted * (attendance['marks'] as num)) : null;
+  final converted = <String, double?>{};
+  var sum = 0.0, complete = true;
+  for (final f in sheet['fields'] as List) {
+    final key = '${(f as Map)['key']}';
+    final needsAttendance = attendance?['field'] == key;
+    final raw = double.tryParse(entry[key] ?? '');
+    if (raw == null || (needsAttendance && attendanceMark == null)) {
+      converted[key] = null;
+      complete = false;
+      continue;
+    }
+    final value = raw * (f['to'] as num) / 100 + (needsAttendance ? attendanceMark! : 0);
+    converted[key] = _round(value);
+    sum += value;
+  }
+  return (attendanceMark: attendanceMark, converted: converted, complete: complete, total: complete && !separate ? _round(sum) : null);
+}
+
+/// A saved sheet as the exam cell and the student read it: "Internal 1 exam 48/60  •  Assignment 1 36/40".
+String viewText(Map view) => [
+      for (final c in view['columns'] as List)
+        '${(c as Map)['label']} ${showMark(c['value'] as num?)}/${(c['outOf'] as num).round()}'
+    ].join('  •  ');
+
 // ---------------- the website's CSV template and import ----------------
 
-const markColumns = ['Roll number', 'Name', 'Internal (100)', 'Assignment 1', 'Assignment 2', 'Working hours', 'Present hours'];
+List<String> sheetColumns(Map<String, dynamic> sheet) =>
+    ['Roll number', 'Name', for (final f in sheet['fields'] as List) '${(f as Map)['label']}'];
 
-// the order the columns above hold the typed values in
-const _csvKeys = ['internal100', 'assignment1', 'assignment2', 'workingHours', 'presentHours'];
+List<String> _keys(Map<String, dynamic> sheet) => [for (final f in sheet['fields'] as List) '${(f as Map)['key']}'];
 
 /// A sheet to fill in: one row per student with what is typed so far.
-String marksCsv(List<Map<String, dynamic>> students, Map<dynamic, Map<String, String>> marks) {
+String marksCsv(Map<String, dynamic> sheet, List<Map<String, dynamic>> students, Map<dynamic, Map<String, String>> marks) {
   String cell(Object? v) {
     var text = '${v ?? ''}';
     if (RegExp(r'^[=+\-@]').hasMatch(text)) text = "'$text";
@@ -52,15 +94,15 @@ String marksCsv(List<Map<String, dynamic>> students, Map<dynamic, Map<String, St
   }
 
   return '\uFEFF${[
-    markColumns,
-    for (final s in students) [s['regNo'], s['name'], for (final k in _csvKeys) marks[s['id']]?[k]],
+    sheetColumns(sheet),
+    for (final s in students) [s['regNo'], s['name'], for (final k in _keys(sheet)) marks[s['id']]?[k]],
   ].map((r) => r.map(cell).join(',')).join('\r\n')}';
 }
 
 /// Fills [marks] from a filled sheet, matched on roll number; an empty cell keeps the typed value.
 /// Nothing is changed when any row is wrong: the problems come back instead.
 ({int filled, List<String> problems}) importMarksCsv(
-    String text, List<Map<String, dynamic>> students, Map<dynamic, Map<String, String>> marks) {
+    String text, Map<String, dynamic> sheet, List<Map<String, dynamic>> students, Map<dynamic, Map<String, String>> marks) {
   // roll numbers and marks hold no commas; only the name column may be quoted
   final table = [
     for (final line in text.replaceFirst('\uFEFF', '').split(RegExp(r'\r?\n')))
@@ -68,8 +110,11 @@ String marksCsv(List<Map<String, dynamic>> students, Map<dynamic, Map<String, St
         [for (final m in RegExp(r'("(?:[^"]|"")*"|[^,]*)(,|$)').allMatches(line)) m[1]!.replaceAll(RegExp(r'^"|"$'), '').trim()],
   ];
   final headings = table.isEmpty ? <String>[] : [for (final h in table.first) h.toLowerCase()];
-  final at = [for (final c in markColumns) headings.indexOf(c.toLowerCase())];
-  if (at.first < 0) return (filled: 0, problems: ['Roll number column is missing. Use the downloaded template.']);
+  final columns = sheetColumns(sheet), keys = _keys(sheet);
+  final at = [for (final c in columns) headings.indexOf(c.toLowerCase())];
+  if (at.first < 0 || at.skip(2).every((i) => i < 0)) {
+    return (filled: 0, problems: ['The columns do not match this mark sheet. Use the downloaded template.']);
+  }
 
   final problems = <String>[];
   final changes = <dynamic, Map<String, String>>{};
@@ -81,13 +126,16 @@ String marksCsv(List<Map<String, dynamic>> students, Map<dynamic, Map<String, St
       problems.add('Row ${i + 1}: roll number "${get(0)}" is not in this class');
       continue;
     }
-    final next = {...?marks[student['id']], for (var k = 0; k < _csvKeys.length; k++) if (get(k + 2).isNotEmpty) _csvKeys[k]: get(k + 2)};
-    final problem = markProblem(next);
-    if (problem != null) {
-      problems.add('Row ${i + 1}: $problem');
-    } else {
-      changes[student['id']] = next;
+    final next = {...?marks[student['id']]};
+    for (var k = 0; k < keys.length; k++) {
+      final value = get(k + 2);
+      if (!validMark(value)) {
+        problems.add('Row ${i + 1}: ${columns[k + 2]} must be a number from 0 to 100');
+      } else if (value.isNotEmpty) {
+        next[keys[k]] = value;
+      }
     }
+    changes[student['id']] = next;
   }
   if (problems.isNotEmpty) return (filled: 0, problems: problems);
   changes.forEach((id, m) => marks[id] = m);

@@ -35,6 +35,8 @@ const codeHolder = (code, where, isLab, exceptId = 0) => models.Subject.findOne(
 // @desc      Get all subjects with filters
 // @route     GET /api/v1/admin/subjects
 // @access    Private/SuperAdmin
+const regulationOf = (value) => (['2021', '2025'].includes(String(value)) ? String(value) : null);
+
 export const getSubjects = asyncHandler(async (req, res, next) => {
   try {
     const { department_id, semester, sem_type, status, is_elective, search, academic_year, period } = req.query;
@@ -80,6 +82,7 @@ export const getSubjects = asyncHandler(async (req, res, next) => {
         name: subject.subject_name,
         short_name: subject.short_name,
         syllabus_type: subject.syllabus_type,
+        regulation: subject.regulation,
         programme: subject.programme,
         description: subject.description,
         department_id: subject.department_id,
@@ -271,6 +274,7 @@ export const createSubject = asyncHandler(async (req, res, next) => {
     const subject = await Subject.create({
       short_name: String(req.body.short_name || '').trim() || null,
       syllabus_type: syllabusType(req.body.syllabus_type),
+      regulation: regulationOf(req.body.regulation),
       subject_code: code,
       subject_name: name,
       description: description || null,
@@ -413,6 +417,7 @@ export const updateSubject = asyncHandler(async (req, res, next) => {
   // Update subject - use database column names
   subject = await subject.update({
     syllabus_type: req.body.syllabus_type ? syllabusType(req.body.syllabus_type) : subject.syllabus_type,
+    regulation: req.body.regulation !== undefined ? regulationOf(req.body.regulation) : subject.regulation,
     short_name: short_name !== undefined ? String(short_name || '').trim() || null : subject.short_name,
     subject_code: code || subject.subject_code,
     subject_name: name || subject.subject_name,
@@ -440,6 +445,8 @@ export const updateSubject = asyncHandler(async (req, res, next) => {
     max_students: max_students || subject.max_students,
     status: status || subject.status
   });
+  // the staff already given this subject enter marks by the same regulation
+  if (subject.regulation) await models.FacultySubjectAssignment.update({ regulation: subject.regulation }, { where: { subject_id: subject.id } });
 
   // Reload with associations
   const updatedSubject = await Subject.findByPk(subject.id, {
@@ -628,6 +635,7 @@ export const bulkUploadSubjects = asyncHandler(async (req, res, next) => {
           subject_code: code,
           subject_name: name,
           syllabus_type: syllabusType(subjectData.syllabus_type),
+          regulation: regulationOf(subjectData.regulation),
           description: description || null,
           ...(await placeSubject(parseInt(department_id))),
           semester: semesterNum,

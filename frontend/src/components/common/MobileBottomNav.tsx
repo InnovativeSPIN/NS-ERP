@@ -35,7 +35,14 @@ export function MobileBottomNav(_props: MobileBottomNavProps) {
     { label: 'Marks', url: '/student/academics/marks', icon: Award },
   ];
 
-  if (role === 'superadmin' || role === 'super-admin') {
+  if (role === 'leave-admin') {
+    items = [
+      { label: 'Approvals', url: '/leave-admin?tab=approvals', icon: ClipboardCheck },
+      { label: 'Records', url: '/leave-admin?tab=records', icon: BookOpen },
+      { label: 'Students', url: '/leave-admin?tab=students', icon: Users },
+      { label: 'Reports', url: '/leave-admin?tab=reports', icon: CalendarDays },
+    ];
+  } else if (role === 'superadmin' || role === 'super-admin') {
     items = [
       { label: 'Dashboard', url: '/admin/superadmin', icon: LayoutDashboard },
       { label: 'Depts', url: '/admin/superadmin/departments', icon: GraduationCap },
@@ -72,7 +79,7 @@ export function MobileBottomNav(_props: MobileBottomNavProps) {
       <div className="flex items-center justify-around max-w-lg mx-auto">
         {items.map((item) => {
           const Icon = item.icon;
-          const isActive = location.pathname === item.url;
+          const isActive = item.url.includes("?") ? location.pathname + location.search === item.url : location.pathname === item.url;
           return (
             <NavLink
               key={item.url}

@@ -7,7 +7,6 @@ import { fileURLToPath } from 'url';
 import JSZip from 'jszip';
 import { scheduleFor } from './periodTimes.js';
 import { usualBreakIds } from './hourLabels.js';
-import { headerRows } from './collegeHeader.js';
 import {
   AlignmentType, BorderStyle, Document, ImageRun, Packer, Paragraph, Table, TableCell, TableRow, TextDirection, TextRun,
   VerticalAlign, VerticalMergeType, WidthType,
@@ -15,7 +14,16 @@ import {
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
-const HEADER = path.join(path.dirname(fileURLToPath(import.meta.url)), '../assets/college-header.jpg');
+// the header box of the sheet, as on the college's form: logo, these lines, the format table, then the title
+const LOGO = path.join(path.dirname(fileURLToPath(import.meta.url)), '../assets/college-logo.jpg');
+const LETTERHEAD = [
+  'Theni Melapatti Hindu Nadargal Uravinmurai',
+  'Nadar Saraswathi College of Engineering and Technology', // printed bold and larger
+  'Approved by AICTE, New Delhi & Affiliated to Anna University, Chennai',
+  "Accredited by NAAC with 'A' Grade; An ISO 9001: 2015 Certified Institution",
+  'Vadapudupatti, Annanji (po), Theni - 625 531.',
+];
+const FORM_BOX = [['Format No.', 'NAC/TLP-06a'], ['Rev. No.', '01'], ['Date', '01-07-2024'], ['Page', '7 of 13']];
 
 // ---------- naming the hours ----------
 const fromNotes = (notes) => /^([A-Z][A-Z0-9&./ -]{0,14}?)\s+-\s+(.+)$/.exec(notes || '');
@@ -126,7 +134,7 @@ function classSheet({ master, periods, slots }) {
   };
 }
 
-function facultySheet({ faculty, academicYear, semester, slots }) {
+function facultySheet({ faculty, academicYear, semester, slots, rooms = [] }) {
   // classes of different years have their breaks at different times, so a teacher's week is by hour number,
   // drawn with the breaks and lunch of the year the teacher teaches most
   const senior = slots.filter((s) => s.semester >= 5).length > slots.filter((s) => s.semester && s.semester < 5).length;
@@ -151,7 +159,7 @@ function facultySheet({ faculty, academicYear, semester, slots }) {
     year: semesterLine(academicYear, semester),
     info: [
       [['Name', person(faculty.name, faculty.designation)], ['Department', faculty.department || '']],
-      [['Hours per week', String(new Set(slots.filter((s) => s.type !== 'break').map((s) => `${s.day}|${s.hour}`)).size)], ['', '']],
+      [['Hours per week', String(new Set(slots.filter((s) => s.type !== 'break').map((s) => `${s.day}|${s.hour}`)).size)], ['Room No.', rooms.join(', ')]],
     ],
     columns,
     rows: gridRows(columns, lessons),
@@ -161,7 +169,7 @@ function facultySheet({ faculty, academicYear, semester, slots }) {
   };
 }
 
-export const buildSheet = (kind, data) => (kind === 'class' ? classSheet(data) : facultySheet(data));
+export const buildSheet = (kind, data) => ({ ...(kind === 'class' ? classSheet(data) : facultySheet(data)), letterhead: LETTERHEAD, formBox: FORM_BOX });
 
 // ---------- Word ----------
 const WIDTH = 10466; // A4 less the margins, in twentieths of a point
@@ -235,10 +243,6 @@ function wordSubjects({ subjects: s }) {
 }
 
 export async function toDocx(sheet) {
-  const image = fs.readFileSync(HEADER);
-  const size = jpegSize(image);
-  const width = 690;
-  const quarter = Math.floor(WIDTH / 4);
   const signWidth = Math.floor(WIDTH / sheet.signs.length);
   const info = sheet.info.map(([[a, b], [c, d]]) => para(`${a ? `${a} : ${b}` : ''}          ${c ? `${c} : ${d}` : ''}`, { bold: true, size: 20 }));
   const file = new Document({
@@ -246,12 +250,7 @@ export async function toDocx(sheet) {
     sections: [{
       properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 500, bottom: 500, left: 720, right: 720 } } },
       children: [
-        new Paragraph({ alignment: AlignmentType.CENTER, children: [new ImageRun({ type: 'jpg', data: image, transformation: { width, height: (width * size.height) / size.width } })] }),
-        new Table({
-          width: { size: WIDTH, type: WidthType.DXA }, columnWidths: [quarter, quarter, quarter, quarter],
-          rows: [new TableRow({ children: ['Format No. NAC/TLP-06a', 'Rev. No. 01', 'Date 01-07-2024', 'Page 7 of 13'].map((t) => cell([t], quarter, { size: 16 })) })],
-        }),
-        para(sheet.title, { bold: true, size: 24 }),
+        wordHeader(sheet),
         para(sheet.year, { bold: true, size: 20 }),
         ...info,
         new Paragraph({ spacing: { line: 120 } }),
@@ -268,6 +267,26 @@ export async function toDocx(sheet) {
     }],
   });
   return Packer.toBuffer(file);
+}
+
+function wordHeader(sheet) {
+  const widths = [1500, WIDTH - 1500 - 2400, 1100, 1300];
+  const logo = fs.readFileSync(LOGO);
+  const size = jpegSize(logo);
+  const picture = new Paragraph({ alignment: AlignmentType.CENTER, children: [new ImageRun({ type: 'jpg', data: logo, transformation: { width: 85, height: (85 * size.height) / size.width } })] });
+  const rows = sheet.formBox.map(([label, value], i) => new TableRow({
+    cantSplit: true,
+    children: [
+      ...(i ? [] : [
+        new TableCell({ width: { size: widths[0], type: WidthType.DXA }, rowSpan: 4, verticalAlign: VerticalAlign.CENTER, children: [picture] }),
+        new TableCell({ width: { size: widths[1], type: WidthType.DXA }, rowSpan: 4, verticalAlign: VerticalAlign.CENTER, children: sheet.letterhead.map((t, k) => para(t, { bold: k === 1, size: k === 1 ? 22 : 17 })) }),
+      ]),
+      cell([label], widths[2], { size: 17, left: true }),
+      cell([value], widths[3], { size: 17, left: true }),
+    ],
+  }));
+  rows.push(new TableRow({ children: [new TableCell({ width: { size: WIDTH, type: WidthType.DXA }, columnSpan: 4, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: sheet.title, bold: true, italics: true, size: 22 })] })] })] }));
+  return new Table({ width: { size: WIDTH, type: WidthType.DXA }, columnWidths: widths, rows });
 }
 
 // ---------- Excel (written by hand so the borders, merges and vertical text are kept) ----------
@@ -309,19 +328,29 @@ export async function toXlsx(sheet) {
     if (c2 > c1) merges.push(`${letters(c1)}${r + 1}:${letters(c2)}${r + 1}`);
   };
   let r = 0;
-  for (const [line] of headerRows.filter((row) => row.length)) { box(r, 1, total, line, 5, r === 1 ? 24 : 16); r += 1; }
-  box(r, 1, total, 'Format No. NAC/TLP-06a     Rev. No. 01     Date 01-07-2024     Page 7 of 13', 6, 16); r += 1;
-  box(r, 1, total, sheet.title, 5, 22); r += 1;
+  // the header box: the college lines on the left, the format table on the last two columns, the title below
+  const textTo = total - 2;
+  sheet.letterhead.forEach((t, i) => {
+    const row = r + i;
+    box(row, 1, textTo, t, i === 1 ? 2 : 1, 18);
+    const [label, value] = sheet.formBox[i] || ['', ''];
+    put(row, total - 1, label, 3);
+    put(row, total, value, 3);
+  });
+  // the Page row also covers the fifth line
+  merges.push(`${letters(total - 1)}${r + 4}:${letters(total - 1)}${r + 5}`, `${letters(total)}${r + 4}:${letters(total)}${r + 5}`);
+  r += sheet.letterhead.length;
+  box(r, 1, total, sheet.title, 2, 22); r += 1;
   box(r, 1, total, sheet.year, 5, 18); r += 1;
   const half = Math.ceil(total / 2);
   for (const [[a, b], [c, d]] of sheet.info) {
     box(r, 1, half, a ? `${a} : ${b}` : '', 7, 16);
-    box(r, half + 1, total, c ? `${c} : ${d}` : '', 7, 16);
+    box(r, half + 1, total, c ? `${c} : ${d}` : '', 7, String(d).length > 40 ? 32 : 16);
     r += 1;
   }
   r += 1;
   // the week
-  put(r, 1, 'PERIOD / DAY', 2, 48);
+  put(r, 1, 'PERIOD / DAY', 2, 54);
   columns.forEach((c, i) => put(r, i + 2, c.gap ? '' : [c.label, ...(c.start ? [`${c.start} -`, c.end] : [])].join('\n'), 2));
   r += 1;
   const first = r;
@@ -351,10 +380,13 @@ export async function toXlsx(sheet) {
   const span = [[1, 1], [2, t1], [t1 + 1, a1], [a1 + 1, total]];
   sheet.subjects.head.forEach((h, i) => box(r, span[i][0], span[i][1], h, 2, 18));
   r += 1;
+  // Excel does not grow merged cells by itself, so a long list of names gets its lines here
+  const room = span.map(([from, to]) => { let w = 0; for (let c = from; c <= to; c += 1) w += columns[c - 2]?.gap ? 5 : 15; return w * 1.1; });
   for (const g of sheet.subjects.groups) {
     box(r, 1, total, g.title, 2, 18); r += 1;
     for (const row of g.rows) {
-      row.forEach((v, i) => box(r, span[i][0], span[i][1], v, i === 1 || i === 3 ? 3 : 1, 18));
+      const lines = Math.max(...row.map((v, i) => Math.ceil(String(v ?? '').length / room[i])), 1);
+      row.forEach((v, i) => box(r, span[i][0], span[i][1], v, i === 1 || i === 3 ? 3 : 1, 18 * lines));
       r += 1;
     }
   }

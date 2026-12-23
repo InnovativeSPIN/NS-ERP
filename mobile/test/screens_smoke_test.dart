@@ -83,6 +83,7 @@ void main() {
           final where = '$role / ${entry.$2}';
           final nav = GlobalKey<NavigatorState>();
           await tester.pumpWidget(ProviderScope(
+            key: ValueKey(role), // a new login starts with fresh state
             retry: (_, __) => null,
             child: MaterialApp(key: UniqueKey(), navigatorKey: nav, home: entry.$3()),
           ));

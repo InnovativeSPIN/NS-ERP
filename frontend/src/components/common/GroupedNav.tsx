@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
-  ArrowLeft, Award, BookMarked, BookOpen, CalendarCheck, CalendarDays, ChevronDown, FolderOpen, Megaphone, UserCog, Users,
+  ArrowLeft, Award, BookMarked, BookOpen, CalendarCheck, CalendarDays, ChevronDown, ClipboardList, FolderOpen, Megaphone, UserCog, Users,
   type LucideIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -20,7 +20,8 @@ export interface NavEntry {
 // One list for every login: a heading takes the menu entries with these names.
 const HEADINGS: [string, LucideIcon, string[]][] = [
   ['People', Users, ['Admins', 'Students', 'Faculty', 'Support Staff', 'Student Profiles', 'Faculty Directory', 'Nominal Roll', 'My Students', 'Mentorship', 'Mentorship Allocation', 'Class In-charge', 'Class Incharge', 'Placement']],
-  ['Academics', BookOpen, ['Departments', 'Classes', 'Subjects', 'Subject Allocation', 'Academics', 'Time Table', 'Timetable', 'Timetable Master', 'Timetable Mgmt', 'Activity Planner', 'Holidays', 'Promotion', 'Assessments']],
+  ['Academics', BookOpen, ['Departments', 'Classes', 'Subjects', 'Subject Allocation', 'Academics', 'Time Table', 'Timetable', 'Timetable Master', 'Timetable Mgmt', 'Activity Planner', 'Holidays', 'Promotion']],
+  ['Assessments', ClipboardList, ['Assessments']],
   ['Course Plans', BookMarked, ['My Course Plan', 'My Course Plans', 'Course Plans', 'Course Plan Report', 'Faculty Course Plans', 'Course Plan Approvals']],
   ['Attendance', CalendarCheck, ['Daily Attendance', 'Department Attendance', 'Attendance', 'Hour Alteration']],
   ['Leave Management', CalendarDays, ['Casual Leave Form', 'On-Duty Form', 'Permission Form', 'Form Approvals', 'Leave', 'Leave Application', 'Leave Management', 'Leave & Alteration', 'Leave Requests', 'Approve Alterations']],

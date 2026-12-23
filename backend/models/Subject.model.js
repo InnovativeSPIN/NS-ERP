@@ -15,6 +15,8 @@ const Subject = (sequelize) => {
     short_name: { type: DataTypes.STRING(20), allowNull: true },
     // 'syllabus': the course plan is submitted once filled; 'non-syllabus': it can be submitted empty
     syllabus_type: { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'syllabus' },
+    // '2021' | '2025': decides how its internal marks are worked out; empty until the Super Admin sets it
+    regulation: { type: DataTypes.STRING(4), allowNull: true },
     subject_code: {
       type: DataTypes.STRING(20),
       allowNull: false,

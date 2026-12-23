@@ -8,7 +8,8 @@ import { buildSheet, toDocx, toXlsx } from '../../utils/timetableSheet.js';
 
 const select = (sql, replacements) => sequelize.query(sql, { replacements, type: sequelize.QueryTypes.SELECT });
 
-const masterColumns = `tm.id, tm.academic_year AS academicYear, tm.room_no AS room, tm.effective_from AS effectiveFrom,
+// the timetable's own room, else the room allocated to the class; empty prints as a blank to fill in
+const masterColumns = `tm.id, tm.academic_year AS academicYear, COALESCE(NULLIF(TRIM(tm.room_no), ''), NULLIF(TRIM(c.room), '')) AS room, tm.effective_from AS effectiveFrom,
   tm.revision_no AS revision, tm.break_period_ids AS breakIds, c.name AS className, c.semester,
   d.short_name AS department,
   cc.Name AS coordinator, cc.designation AS coordinatorDesignation, ac.Name AS assistant, ac.designation AS assistantDesignation`;
@@ -61,6 +62,7 @@ const facultyData = async (param, user) => {
     faculty,
     academicYear: masters.map((m) => m.academicYear).sort().at(-1),
     semester: masters[0]?.semester,
+    rooms: [...new Set(masters.map((m) => m.room).filter(Boolean))].sort(),
     slots: slots.map((s) => ({ ...s, className: byId.get(s.masterId)?.className, semester: byId.get(s.masterId)?.semester, hour: hourOf(usualBreakIds(byId.get(s.masterId)?.semester), s.period) })),
   };
 };

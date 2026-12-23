@@ -2,8 +2,105 @@ import asyncHandler from '../../middleware/async.js';
 import ErrorResponse from '../../utils/errorResponse.js';
 import { models } from '../../models/index.js';
 import { seesPast } from '../../utils/pastRecords.js';
+import { Op } from 'sequelize';
+import { ATTENDED } from '../../utils/attendanceRules.js';
+import { compute, hoursFor, schemeKey, sheetOf, sheetsOf } from '../../utils/markSchemes.js';
 
-const { Student, StudentInternalMark, ExamCellSubmission, ExamCellNotification, Subject, Class } = models;
+const { Student, StudentInternalMark, ExamCellSubmission, ExamCellNotification, Subject, Class, FacultySubjectAssignment } = models;
+
+const LOCKED = ['submitted', 'under_review', 'verified', 'published'];
+
+// The rule set of one of the signed-in staff member's subject allocations
+const allocationScheme = async (req, { classId, subjectId, academicYear }) => {
+  const allocation = await FacultySubjectAssignment.findOne({
+    where: { faculty_id: req.user.faculty_id || 0, class_id: classId, subject_id: subjectId, academic_year: academicYear },
+    include: [{ model: Subject, as: 'subject', attributes: ['type'] }],
+    order: [['status', 'ASC']], // 'active' first
+  });
+  return allocation && { allocation, key: schemeKey(allocation.regulation, allocation.subject?.type) };
+};
+
+// Attended and conducted hours of each student for this subject, from the attendance register
+const attendanceOf = async ({ classId, subjectId, semester, academicYear }) => {
+  const rows = await models.User.sequelize.query(
+    `SELECT student_id, COUNT(*) AS conducted, SUM(status IN (:attended)) AS attended FROM student_attendance
+      WHERE class_id = :classId AND subject_id = :subjectId AND semester = :semester AND academic_year = :academicYear
+      GROUP BY student_id`,
+    { replacements: { attended: ATTENDED, classId, subjectId, semester, academicYear }, type: 'SELECT' }
+  );
+  return new Map(rows.map((r) => [Number(r.student_id), { attended: Number(r.attended), conducted: Number(r.conducted) }]));
+};
+
+const classRoll = (classId) => Student.findAll({
+  where: { classId, status: 'active' },
+  attributes: ['id', 'studentId', 'firstName', 'lastName', 'email', 'status'],
+  order: [['studentId', 'ASC']]
+});
+
+// @desc   Regulation and mark sheets of one allocated subject
+// @route  GET /api/v1/faculty/academics/assessment/scheme
+export const getAssessmentScheme = asyncHandler(async (req, res, next) => {
+  const found = await allocationScheme(req, req.query);
+  if (!found) return next(new ErrorResponse('You are not assigned to this subject for this class', 403));
+  res.json({ success: true, regulation: found.key.slice(0, 4), scheme: found.key, sheets: sheetsOf(found.key) });
+});
+
+// Saving a sheet: marks are entered out of 100 and everything else is worked out here
+const saveSheet = async (req, res, next) => {
+  const { subjectId, classId, semester, academicYear, internalNumber, marks } = req.body;
+  const found = await allocationScheme(req, req.body);
+  const sheet = found && sheetOf(found.key, internalNumber);
+  if (!sheet) return next(new ErrorResponse('You are not assigned to this mark sheet', 403));
+
+  const [roll, attendance] = await Promise.all([classRoll(classId), attendanceOf(req.body)]);
+  const inClass = new Map(roll.map((s) => [s.id, s.studentId]));
+  const records = [];
+  for (const entry of marks) {
+    const studentId = Number(entry.studentId);
+    if (!inClass.has(studentId)) return next(new ErrorResponse('A student in the list is not in this class', 400));
+    let { attended = 0, conducted = 0 } = attendance.get(studentId) || {};
+    // hours the staff typed in replace the register's: 2025 is always out of 45
+    const manual = entry.attended !== undefined && entry.attended !== null && entry.attended !== '';
+    if (manual) {
+      attended = Number(entry.attended);
+      conducted = found.key.startsWith('2025') ? 45 : Number(req.body.totalHours);
+      if (!Number.isInteger(conducted) || conducted < 1 || conducted > 999) return next(new ErrorResponse('Enter the total number of hours taken (a whole number)', 400));
+      if (!Number.isInteger(attended) || attended < 0 || attended > conducted) return next(new ErrorResponse(`${inClass.get(studentId)}: hours attended must be a whole number from 0 to ${conducted}`, 400));
+    }
+    let result;
+    try { result = compute(sheet, entry.parts, attended, conducted); }
+    catch (error) { return next(new ErrorResponse(`${inClass.get(studentId)}: ${error.message}`, 400)); }
+    const [first, second, ...more] = sheet.fields.map((f) => result.converted[f.key]);
+    const two = sheet.fields.length === 2 && !more.length;
+    records.push({
+      where: { studentId, subjectId, semester, academicYear, internalNumber },
+      values: {
+        classId,
+        scheme: found.key,
+        parts: manual ? { ...result.parts, manualHours: 1 } : result.parts,
+        internal100: result.parts[sheet.fields[0].key] ?? null,
+        internalScore: two ? first : result.total,
+        assessmentScore: two ? second : null,
+        assignment1: null,
+        assignment2: null,
+        totalScore: result.total,
+        workHours: conducted,
+        presentHours: attended,
+        attendancePercentage: hoursFor(found.key, attended, conducted).percentage,
+        status: 'draft',
+      },
+    });
+  }
+  // everything is valid: write it
+  await models.User.sequelize.transaction(async (transaction) => {
+    for (const { where, values } of records) {
+      const record = await StudentInternalMark.findOne({ where, transaction });
+      if (record) await record.update(values, { transaction });
+      else await StudentInternalMark.create({ ...where, ...values }, { transaction });
+    }
+  });
+  res.status(200).json({ success: true, message: 'Draft marks saved successfully', count: records.length });
+};
 
 // @desc   Get students list and existing marks for assessment
 // @route  GET /api/v1/faculty/academics/assessment/students
@@ -27,11 +124,10 @@ export const getAssessmentStudents = asyncHandler(async (req, res, next) => {
     }
 
     // 2. Fetch all active students in the class
-    const students = await Student.findAll({
-      where: { classId, status: 'active' },
-      attributes: ['id', 'studentId', 'firstName', 'lastName', 'email', 'status'],
-      order: [['studentId', 'ASC']]
-    });
+    const students = await classRoll(classId);
+    const found = await allocationScheme(req, req.query);
+    const sheet = found && sheetOf(found.key, internalNumber);
+    const attendance = sheet ? await attendanceOf(req.query) : new Map();
 
     // 3. Fetch existing marks for this batch/internalNumber
     const marks = await StudentInternalMark.findAll({
@@ -64,7 +160,19 @@ export const getAssessmentStudents = asyncHandler(async (req, res, next) => {
     // Combine students and marks
     const data = students.map(student => {
       const mark = marksMap[student.id];
+      const saved = mark && sheet && mark.scheme === found.key;
+      const parts = saved ? (typeof mark.parts === 'string' ? JSON.parse(mark.parts) : mark.parts) || {} : {};
+      const { attended = 0, conducted = 0 } = parts.manualHours
+        ? { attended: mark.presentHours, conducted: mark.workHours }
+        : attendance.get(student.id) || {};
       return {
+        parts,
+        manualHours: Boolean(parts.manualHours),
+        attended,
+        conducted,
+        hours: sheet ? hoursFor(found.key, attended, conducted) : null,
+        // a total saved before the regulation sheets existed
+        earlierTotal: mark && !mark.scheme && mark.totalScore != null ? Number(mark.totalScore) : null,
         id: student.id,
         regNo: student.studentId,
         name: `${student.firstName} ${student.lastName || ''}`.trim(),
@@ -105,6 +213,8 @@ export const getAssessmentStudents = asyncHandler(async (req, res, next) => {
     res.status(200).json({
       success: true,
       count: data.length,
+      regulation: found ? found.key.slice(0, 4) : null,
+      sheet: sheet || null,
       status: submission ? submission.status : 'draft',
       rejectionReason: submission ? submission.rejectionReason : null,
       data
@@ -136,8 +246,19 @@ export const saveAssessmentMarks = asyncHandler(async (req, res, next) => {
       }
     });
 
-    if (submission && ['submitted', 'under_review', 'verified', 'published'].includes(submission.status)) {
+    if (submission && LOCKED.includes(submission.status)) {
       return next(new ErrorResponse(`Cannot save drafts. Marks for this batch are already ${submission.status}.`, 400));
+    }
+
+    if (marks.some((m) => m.parts)) return await saveSheet(req, res, next);
+
+    // Entry without `parts` is the earlier format (the phone app). It must not overwrite a regulation sheet.
+    const found = await allocationScheme(req, req.body);
+    const onSheet = await StudentInternalMark.count({
+      where: { subjectId, classId, semester, academicYear, internalNumber, scheme: { [Op.ne]: null } }
+    });
+    if (onSheet || found?.allocation.regulation === '2025') {
+      return next(new ErrorResponse('These marks are entered in the web ERP. Please use the website.', 400));
     }
 
     const savedRecords = [];
@@ -244,7 +365,12 @@ export const submitAssessmentMarks = asyncHandler(async (req, res, next) => {
       return next(new ErrorResponse('No marks records found to submit. Please save draft marks first.', 400));
     }
 
-    const incomplete = marks.some(m => m.internal100 === null || m.internalScore === null || m.totalScore === null);
+    const incomplete = marks.some((m) => {
+      const sheet = m.scheme && sheetOf(m.scheme, m.internalNumber);
+      if (!sheet) return m.internal100 === null || m.internalScore === null || m.totalScore === null;
+      const parts = typeof m.parts === 'string' ? JSON.parse(m.parts) : m.parts;
+      return !compute(sheet, parts, m.presentHours, m.workHours).complete;
+    });
     if (incomplete) {
       return next(new ErrorResponse('Please fill all student internal and assessment scores before submitting to the Exam Cell.', 400));
     }

@@ -48,7 +48,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
           </div>
           <div className="flex flex-col">
             <span className="font-serif font-bold text-lg leading-tight">NSCET</span>
-            <span className="text-[10px] uppercase tracking-widest text-white/60 font-black">Super Admin</span>
+            <span className="text-[10px] uppercase tracking-widest text-white/60 font-black">{user.role === 'leave-admin' ? 'Leave Admin' : 'Super Admin'}</span>
           </div>
         </div>
         <div className="flex items-center gap-2">

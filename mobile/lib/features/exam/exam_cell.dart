@@ -19,7 +19,7 @@ import '../faculty/marks.dart';
 typedef Row_ = Map<String, dynamic>;
 List<Row_> _rows(dynamic v) => [for (final e in (v as List? ?? [])) Map<String, dynamic>.from(e as Map)];
 
-const _exams = {'1': 'Internal I', '2': 'Internal II', '3': 'Model Exam'};
+const _exams = {'1': 'Internal I', '2': 'Internal II', '3': 'Model / Lab'};
 const _statuses = {'': 'All', 'submitted': 'Pending', 'under_review': 'Under review', 'published': 'Published', 'rejected': 'Returned'};
 
 final _stats = FutureProvider.autoDispose<Row_>(
@@ -299,21 +299,29 @@ class _ReviewState extends State<_Review> {
                         '${(b['faculty'] as Map?)?['Name'] ?? ''}',
                     child: StatusChip(_statuses[status] ?? status),
                   ),
+                  if (open)
+                    Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: Text(
+                          _marks.any((m) => m['view'] != null)
+                              ? 'Calculated from the staff entry. Return the batch to have a mark corrected.'
+                              : 'Tap a student to correct their marks.',
+                          style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+                    ),
                   for (final m in _marks)
                     Card(
                       child: ListTile(
                         title: Text('${m['name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                        subtitle: Text('${m['regNo']}\nExam ${_num(m['internal100'])}/100  •  Asg ${_num(m['assignmentTotal'])}/40  •  Att ${_num(m['attendancePercentage'])}'),
+                        subtitle: Text(m['view'] is Map
+                            ? '${m['regNo']}\n${viewText(m['view'] as Map)}  •  Hours ${m['presentHours']}/${m['workingHours']}'
+                            : '${m['regNo']}\nExam ${_num(m['internal100'])}/100  •  Asg ${_num(m['assignmentTotal'])}/40  •  Att ${_num(m['attendancePercentage'])}'),
                         isThreeLine: true,
-                        trailing: Text('${_num(m['totalMarks'])}\n${m['status']}',
+                        trailing: Text(m['view'] is Map && m['view']['total'] == null ? '' : '${_num(m['totalMarks'])}\n${m['status']}',
                             textAlign: TextAlign.right, style: const TextStyle(fontWeight: FontWeight.w800)),
-                        onTap: open ? () => _edit(m) : null,
+                        // calculated sheets are corrected by returning the batch
+                        onTap: open && m['view'] == null ? () => _edit(m) : null,
                       ),
                     ),
-                  if (open) const Padding(
-                    padding: EdgeInsets.all(8),
-                    child: Text('Tap a student to correct their marks.', style: TextStyle(color: AppColors.muted, fontSize: 12)),
-                  ),
                 ]),
       bottomNavigationBar: !open
           ? null
@@ -369,10 +377,13 @@ class _ResultsState extends ConsumerState<_Results> {
   static List<Object?> _line(Row_ r) {
     final s = r['student'] as Map? ?? {}, sub = r['subject'] as Map? ?? {};
     final total = double.tryParse('${r['totalScore']}') ?? 0;
+    final view = r['view'] as Map?;
     return [
       s['studentId'], '${s['firstName'] ?? ''} ${s['lastName'] ?? ''}'.trim(), sub['code'] ?? sub['subject_code'],
-      sub['name'] ?? sub['subject_name'], r['internalNumber'], r['internalScore'], r['assessmentScore'], r['totalScore'],
-      total >= 50 ? 'PASS' : 'FAIL',
+      sub['name'] ?? sub['subject_name'], r['internalNumber'], view == null ? r['internalScore'] : '',
+      view == null ? r['assessmentScore'] : '', view == null ? r['totalScore'] : view['total'],
+      view != null && view['total'] == null ? '' : (total >= 50 ? 'PASS' : 'FAIL'),
+      view == null ? '' : viewText(view),
     ];
   }
 
@@ -383,7 +394,7 @@ class _ResultsState extends ConsumerState<_Results> {
       return '"${t.replaceAll('"', '""')}"';
     }
 
-    const head = ['Reg No', 'Student Name', 'Subject Code', 'Subject', 'IA', 'Internal (60)', 'Assignment (40)', 'Total (100)', 'Result'];
+    const head = ['Reg No', 'Student Name', 'Subject Code', 'Subject', 'IA', 'Internal (60)', 'Assignment (40)', 'Total (100)', 'Result', 'Marks'];
     final file = File('${(await getTemporaryDirectory()).path}/results-ledger.csv');
     await file.writeAsString(withCollegeHeader([head, ...rows.map(_line)].map((r) => r.map(cell).join(',')).join('\r\n')));
     final r = await OpenFilex.open(file.path);
@@ -457,7 +468,7 @@ class _ResultsState extends ConsumerState<_Results> {
                     Card(
                       child: ListTile(
                         title: Text('${r[1]}'),
-                        subtitle: Text('${r[0]}  •  ${r[2]}  •  ${_exams['${r[4]}'] ?? r[4]}'),
+                        subtitle: Text('${r[0]}  •  ${r[2]}  •  ${_exams['${r[4]}'] ?? r[4]}${r[9] == '' ? '' : '\n${r[9]}'}'),
                         trailing: Text('${_num(r[7])}\n${r[8]}', textAlign: TextAlign.right, style: const TextStyle(fontWeight: FontWeight.w800)),
                       ),
                     ),

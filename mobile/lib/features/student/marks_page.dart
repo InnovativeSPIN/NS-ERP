@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../faculty/marks.dart';
 import 'data.dart';
 
 double _n(dynamic v) => double.tryParse('$v') ?? 0;
@@ -68,9 +69,12 @@ class MarksPage extends ConsumerWidget {
                       dense: true,
                       title: Text('${(m['subject'] as Map?)?['subject_name'] ?? 'Subject'}',
                           style: const TextStyle(fontWeight: FontWeight.w600)),
-                      subtitle: Text('Sem ${m['semester']}  •  Internal ${m['internalNumber']}  •  '
-                          'Exam ${_n(m['internalScore']).toStringAsFixed(0)}  Assessment ${_n(m['assessmentScore']).toStringAsFixed(0)}'),
-                      trailing: Text(_n(m['totalScore']).toStringAsFixed(0),
+                      subtitle: Text(m['view'] is Map
+                          ? 'Sem ${m['semester']}  •  ${m['view']['sheetLabel']}\n${viewText(m['view'] as Map)}'
+                          : 'Sem ${m['semester']}  •  Internal ${m['internalNumber']}  •  '
+                              'Exam ${_n(m['internalScore']).toStringAsFixed(0)}  Assessment ${_n(m['assessmentScore']).toStringAsFixed(0)}'),
+                      // 2025 keeps exam and assignment separate: no total
+                      trailing: Text(m['view'] is Map ? showMark(m['view']['total'] as num?) : _n(m['totalScore']).toStringAsFixed(0),
                           style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.maroon)),
                     ),
                 ]),

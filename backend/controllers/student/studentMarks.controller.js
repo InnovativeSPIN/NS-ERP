@@ -3,6 +3,7 @@ import asyncHandler from '../../middleware/async.js';
 import ErrorResponse from '../../utils/errorResponse.js';
 import { models } from '../../models/index.js';
 import { latestAttempts, gpaOf, cgpaOf } from '../../services/performance.js';
+import { viewOf } from '../../utils/markSchemes.js';
 const { StudentMarks, StudentInternalMark, Subject, Student } = models;
 
 // ─── Helper ────────────────────────────────────────────────────────────────
@@ -54,7 +55,7 @@ export const getMyInternalMarks = asyncHandler(async (req, res, next) => {
         order: [['semester', 'ASC'], ['internalNumber', 'ASC']]
     });
 
-    res.status(200).json({ success: true, count: internalMarks.length, data: internalMarks });
+    res.status(200).json({ success: true, count: internalMarks.length, data: internalMarks.map((m) => ({ ...m.toJSON(), view: viewOf(m) })) });
 });
 
 // @desc   Create/update marks (admin/faculty only)

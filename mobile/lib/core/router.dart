@@ -78,6 +78,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (at.startsWith('/exam')) return '/';
       if (user.isSuperAdmin) return at == '/super' || at.startsWith('/account') ? null : '/super';
       if (at == '/super') return '/';
+      if (user.isLeaveAdmin) return at == '/leave-admin' || at.startsWith('/account') ? null : '/leave-admin';
+      if (at == '/leave-admin') return '/';
       // A role the website has no pages for either
       if (!user.isStudent && !staff && !admin) return at == '/no-screens' ? null : '/no-screens';
       final home = user.isStudent
@@ -119,6 +121,9 @@ final routerProvider = Provider<GoRouter>((ref) {
                 ),
               )),
       GoRoute(path: '/super', builder: (_, __) => const SuperHome()),
+      GoRoute(
+          path: '/leave-admin',
+          builder: (_, __) => LeaveOfficePage(leaveAdmin: true, onLogout: () => ref.read(sessionProvider.notifier).logout())),
       GoRoute(path: '/force-password', builder: (_, __) => const ChangePasswordPage(forced: true)),
       StatefulShellRoute.indexedStack(
         builder: (_, __, shell) => StudentShell(shell: shell),

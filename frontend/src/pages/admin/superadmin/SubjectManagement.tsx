@@ -34,6 +34,7 @@ interface Subject {
   credits: number;
   type: string;
   syllabus_type?: 'syllabus' | 'non-syllabus';
+  regulation?: string | null;
   is_elective: boolean;
   is_laboratory: boolean;
   subject_category?: 'academic' | 'library' | 'sports' | 'placement';
@@ -111,6 +112,7 @@ export default function SuperAdminSubjectManagement() {
     credits: 4,
     type: 'Theory',
     syllabus_type: 'syllabus',
+    regulation: '',
     subject_category: 'academic', // 'academic', 'library', 'sports', 'placement'
     is_elective: false,
     is_laboratory: false,
@@ -190,6 +192,7 @@ export default function SuperAdminSubjectManagement() {
       credits: 4,
       type: 'Theory',
       syllabus_type: 'syllabus',
+      regulation: '',
       subject_category: 'academic',
       is_elective: false,
       is_laboratory: false,
@@ -213,6 +216,7 @@ export default function SuperAdminSubjectManagement() {
       credits: subject.credits,
       type: subject.type,
       syllabus_type: subject.syllabus_type || 'syllabus',
+      regulation: subject.regulation || '',
       subject_category: subject.code === 'LIB' || subject.name?.includes('Library') ? 'library' : 
                         subject.code === 'SPT' || subject.name?.includes('Sports') ? 'sports' :
                         subject.code === 'PLC' || subject.name?.includes('Placement') ? 'placement' : 'academic',
@@ -258,6 +262,7 @@ export default function SuperAdminSubjectManagement() {
         credits: isSpecialSubject ? 0 : parseFloat(formData.credits.toString()),
         type: formData.type,
         syllabus_type: formData.syllabus_type,
+        regulation: formData.regulation,
         subject_category: formData.subject_category,
         is_elective: formData.is_elective,
         is_laboratory: formData.is_laboratory,
@@ -383,6 +388,9 @@ export default function SuperAdminSubjectManagement() {
     });
   };
 
+  // for rows of the file that have no "regulation" of their own
+  const [bulkRegulation, setBulkRegulation] = useState('');
+
   const handleBulkUpload = async () => {
     if (!bulkUploadModal.file) {
       toast.error('Please select a file');
@@ -464,7 +472,7 @@ export default function SuperAdminSubjectManagement() {
       const response = await fetch('/api/v1/admin/subjects/bulk', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ subjects: validRows }),
+        body: JSON.stringify({ subjects: validRows.map((s) => ({ ...s, regulation: s.regulation || bulkRegulation })) }),
       });
 
       const result = await response.json();
@@ -959,6 +967,18 @@ export default function SuperAdminSubjectManagement() {
                 </div>
 
                 <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Regulation</label>
+                  <Select value={formData.regulation || 'none'} onValueChange={(value) => setFormData({ ...formData, regulation: value === 'none' ? '' : value })}>
+                    <SelectTrigger aria-label="Regulation"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">Not set</SelectItem>
+                      <SelectItem value="2021">Regulation 2021</SelectItem>
+                      <SelectItem value="2025">Regulation 2025</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Semester</label>
                   <Select value={formData.semester || 'none'} onValueChange={(value) => setFormData({ ...formData, semester: value === 'none' ? '' : value })}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
@@ -1155,6 +1175,15 @@ export default function SuperAdminSubjectManagement() {
                     </div>
                   )}
 
+                  <label className="block text-sm font-medium text-gray-700">
+                    Regulation of these subjects
+                    <select value={bulkRegulation} onChange={(e) => setBulkRegulation(e.target.value)} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm">
+                      <option value="">Not set</option>
+                      <option value="2021">Regulation 2021</option>
+                      <option value="2025">Regulation 2025</option>
+                    </select>
+                  </label>
+
                   <div className="bg-yellow-50 border border-yellow-200 rounded p-4">
                     <p className="text-sm font-semibold text-yellow-900 mb-2">✓ Required CSV Columns:</p>
                     <ul className="text-xs text-yellow-800 space-y-1 list-disc list-inside">
@@ -1165,6 +1194,7 @@ export default function SuperAdminSubjectManagement() {
                     </ul>
                     <p className="text-xs text-yellow-800 mt-3 font-semibold mb-2">Optional Columns:</p>
                     <ul className="text-xs text-yellow-800 space-y-1 list-disc list-inside">
+                      <li><span className="font-semibold">regulation</span> - 2021 or 2025 (empty: the choice above)</li>
                       <li><span className="font-semibold">semester</span> - 1 to 8 (optional)</li>
                       <li><span className="font-semibold">type</span> - "Theory", "Practical", "Theory+Practical", "Project", "Seminar", "Internship" (optional)</li>
                       <li><span className="font-semibold">syllabus type</span> - "Syllabus" or "Non-Syllabus" (empty: Syllabus)</li>

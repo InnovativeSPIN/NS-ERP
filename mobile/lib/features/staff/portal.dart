@@ -612,6 +612,7 @@ class SubjectAllocationPage extends StatelessWidget {
           Field('staff', 'Faculty', kind: FieldKind.choice, options: byStaff.keys.toList(), required: true),
           const Field('periods', 'Periods a week'),
           const Field('hours', 'Total hours'),
+          const Field('regulation', 'Regulation', kind: FieldKind.choice, options: ['2021', '2025'], required: true),
         ],
         onSave: (v, _) async {
           final subject = subjects.firstWhere((s) => s['id'] == bySubject[v['subject']]);
@@ -625,6 +626,7 @@ class SubjectAllocationPage extends StatelessWidget {
             'year': ((semester + 1) ~/ 2).clamp(1, 4),
             'total_hours': int.tryParse(v['hours']!) ?? 45,
             'no_of_periods': int.tryParse(v['periods']!) ?? 3,
+            'regulation': v['regulation'],
             if ('${subject['batch'] ?? ''}'.isNotEmpty) 'batch': subject['batch'],
           });
         },
@@ -657,11 +659,12 @@ class SubjectAllocationPage extends StatelessWidget {
                   context,
                   FormPage(
                     title: '${s['name'] ?? 'Allocation'}',
-                    initial: {'class': (a['class'] as Map?)?['name'] ?? '', 'periods': a['no_of_periods'] ?? '', 'hours': a['total_hours'] ?? ''},
+                    initial: {'class': (a['class'] as Map?)?['name'] ?? '', 'periods': a['no_of_periods'] ?? '', 'hours': a['total_hours'] ?? '', 'regulation': a['regulation'] ?? '2021'},
                     fields: [
                       Field('class', 'Class', kind: FieldKind.choice, options: byClass.keys.toList()),
                       const Field('periods', 'Periods a week'),
                       const Field('hours', 'Total hours'),
+                      const Field('regulation', 'Regulation', kind: FieldKind.choice, options: ['2021', '2025']),
                       const Field('status', 'Status', kind: FieldKind.choice, options: ['active', 'inactive']),
                     ],
                     onSave: (v, _) => Api.instance.put('$_allocPath/${a['id']}', data: {
@@ -669,13 +672,14 @@ class SubjectAllocationPage extends StatelessWidget {
                       if (int.tryParse(v['periods']!) != null) 'no_of_periods': int.parse(v['periods']!),
                       if (int.tryParse(v['hours']!) != null) 'total_hours': int.parse(v['hours']!),
                       if (v['status']!.isNotEmpty) 'status': v['status'],
+                      if (v['regulation']!.isNotEmpty) 'regulation': v['regulation'],
                     }),
                   ),
                 );
                 if (saved) ref.invalidate(_allocations);
               },
               title: Text('${s['code'] ?? ''}  ${s['name'] ?? ''}', style: _bold),
-              subtitle: Text('${(a['class'] as Map?)?['name'] ?? ''}  •  Sem ${a['semester']}\n${(a['faculty'] as Map?)?['Name'] ?? 'No faculty'}'),
+              subtitle: Text('${(a['class'] as Map?)?['name'] ?? ''}  •  Sem ${a['semester']}  •  R${a['regulation'] ?? '2021'}\n${(a['faculty'] as Map?)?['Name'] ?? 'No faculty'}'),
               isThreeLine: true,
               trailing: IconButton(
                 tooltip: 'Remove allocation',

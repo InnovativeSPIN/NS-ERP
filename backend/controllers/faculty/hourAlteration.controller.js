@@ -7,6 +7,7 @@ import { Op } from 'sequelize';
 import { limit, alterationSql } from '../../utils/pastRecords.js';
 import { parseDateOnly, todayLocal, weekdayOf } from '../../utils/dates.js';
 import { substituteAnswered } from './staffLeaveForm.controller.js';
+import { handlersOf, staffFor } from '../../utils/leaveSubstitutes.js';
 
 const {
   HourAlteration,
@@ -24,13 +25,12 @@ const {
 export const getMyAlterationSlots = asyncHandler(async (req, res, next) => {
   const { date } = req.params;
   const facultyId = req.user.faculty_id || req.user.facultyId || req.user.id;
-  const departmentId = req.user.department_id || req.user.departmentId;
 
   const dateStr = parseDateOnly(date);
   if (!dateStr) return next(new ErrorResponse('A valid date (YYYY-MM-DD) is required', 400));
   const dayName = weekdayOf(dateStr);
 
-  const [slots, substitutes] = await Promise.all([
+  const slots = await (
     TimetableMasterSlots.findAll({
       where: { faculty_id: facultyId, day: dayName },
       include: [
@@ -45,18 +45,11 @@ export const getMyAlterationSlots = asyncHandler(async (req, res, next) => {
         { model: PeriodSlot, as: 'period', attributes: ['id', 'period_label', 'start_time', 'end_time'] },
       ],
       order: [['period_slot_id', 'ASC']],
-    }),
-    Faculty.findAll({
-      where: {
-        department_id: departmentId,
-        status: 'active',
-        faculty_id: { [Op.ne]: facultyId },
-      },
-      attributes: ['faculty_id', 'Name', 'faculty_college_code', 'designation'],
-      order: [['Name', 'ASC']],
-      raw: true,
-    }),
-  ]);
+    })
+  );
+  // own department, and other departments' staff who teach one of the classes of the day
+  const substitutes = (await staffFor(facultyId, slots.map((s) => ({ key: String(s.id), date: dateStr, day: dayName, periodSlotId: s.period_slot_id, classId: s.master.class_id }))))
+    .map((s) => ({ faculty_id: s.id, Name: s.name, own: s.own, classes: s.classes }));
 
   res.status(200).json({
     success: true,
@@ -112,10 +105,12 @@ export const createHourAlteration = asyncHandler(async (req, res, next) => {
   if (!ownSlot) return next(new ErrorResponse('You can only alter an hour that is allotted to you', 403));
 
   const substitute = await Faculty.findOne({
-    where: { faculty_id: substituteFacultyId, status: 'active', department_id: classRow.department_id },
-    attributes: ['faculty_id'],
+    where: { faculty_id: substituteFacultyId, status: 'active' },
+    attributes: ['faculty_id', 'department_id'],
   });
-  if (!substitute) return next(new ErrorResponse('The substitute must be an active faculty member of this department', 400));
+  const allowed = substitute && ([classRow.department_id, req.user.department_id].includes(substitute.department_id)
+    || (await handlersOf([classRow.id])).has(substitute.faculty_id));
+  if (!allowed) return next(new ErrorResponse('The substitute must be from your department or teach this class', 400));
 
   const open = await HourAlteration.findOne({
     where: { master_id: masterId, period_slot_id: periodSlotId, alteration_date: dateStr, substitute_status: { [Op.ne]: 'rejected' }, hod_status: { [Op.ne]: 'rejected' } },

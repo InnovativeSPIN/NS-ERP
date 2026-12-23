@@ -12,6 +12,7 @@ export type UserRole =
 	| 'department-admin'
 	| 'faculty'
 	| 'principal'
+	| 'leave-admin'
 	| 'vice-principal'
 	| 'secretary'
 	| 'student';

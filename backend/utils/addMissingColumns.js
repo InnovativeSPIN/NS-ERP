@@ -12,6 +12,11 @@ const ADDED = [
   ['timetable_master', 'name', { type: DataTypes.STRING(100), allowNull: true }], // empty: shown as class - academic year
   ['users', 'designation', { type: DataTypes.STRING(100), allowNull: true }],
   ['faculty_events', 'end_date', { type: DataTypes.DATE, allowNull: true }], // event_date is the From date
+  ['faculty_subject_assignments', 'regulation', { type: DataTypes.STRING(4), allowNull: false, defaultValue: '2021' }],
+  ['subjects', 'regulation', { type: DataTypes.STRING(4), allowNull: true }], // set with the subject; empty: chosen at allocation
+  // internal marks by regulation: which rule set, and the marks as entered (empty: a row saved before)
+  ['student_internal_marks', 'scheme', { type: DataTypes.STRING(20), allowNull: true }],
+  ['student_internal_marks', 'parts', { type: DataTypes.JSON, allowNull: true }],
   ['principal_events', 'owner_key', { type: DataTypes.STRING(60), allowNull: true }], // empty: a college event; otherwise one person's own
   ['faculty_research', 'end_date', { type: DataTypes.STRING(50), allowNull: true }], // publication_date is the From date
 ];

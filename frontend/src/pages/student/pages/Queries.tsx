@@ -4,8 +4,8 @@ import PageHeader from '@/pages/student/components/layout/PageHeader';
 import { useToast } from '@/pages/student/hooks/use-toast';
 import { api } from '@/hooks/useLiveData';
 
-type Staff = { id: number; name: string; role: string };
-type Query = { id: string; subject: string; message: string; reply?: string; status: 'pending' | 'replied'; date: string; to: string };
+type Staff = { id: number; name: string; role: string; subject: string };
+type Query = { id: string; subject: string; message: string; reply?: string; status: 'pending' | 'replied'; date: string; to: string; toSubject?: string };
 
 const field = 'w-full rounded-lg border bg-background px-3 py-2 text-sm';
 
@@ -43,13 +43,13 @@ export default function Queries() {
         <form onSubmit={send} className="rounded-2xl border bg-card p-5 space-y-4 h-fit">
           <h2 className="font-semibold">Ask a query</h2>
           <label className="block text-xs font-medium space-y-1">Send to
-            <select className={field} required value={form.facultyId} onChange={(e) => setForm({ ...form, facultyId: e.target.value })}>
+            <select className={field} required value={form.facultyId} onChange={(e) => setForm({ ...form, facultyId: e.target.value, subject: staff.find((p) => String(p.id) === e.target.value)?.subject || '' })}>
               <option value="">Choose your HOD, mentor, class in-charge or a teacher</option>
               {staff.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.role})</option>)}
             </select>
           </label>
           <label className="block text-xs font-medium space-y-1">Subject
-            <input className={field} required maxLength={200} value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} />
+            <input className={field + ' cursor-not-allowed'} required readOnly placeholder="Choose who to send to first" value={form.subject} />
           </label>
           <label className="block text-xs font-medium space-y-1">Your question
             <textarea className={field + ' min-h-32'} required maxLength={2000} value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} />
@@ -66,7 +66,7 @@ export default function Queries() {
                 <h3 className="font-semibold text-sm break-words min-w-0">{q.subject}</h3>
                 <span className={'rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ' + (q.status === 'replied' ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700')}>{q.status}</span>
               </div>
-              <p className="text-xs text-muted-foreground">To {q.to || 'staff'} on {q.date}</p>
+              <p className="text-xs text-muted-foreground">To {q.to || 'staff'} ({q.toSubject || 'Nil'}) on {q.date}</p>
               <p className="text-sm whitespace-pre-wrap break-words">{q.message}</p>
               {q.reply && <div className="rounded-lg bg-muted p-3"><p className="text-[11px] font-semibold mb-1">Reply</p><p className="text-sm whitespace-pre-wrap break-words">{q.reply}</p></div>}
             </article>

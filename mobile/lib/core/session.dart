@@ -40,6 +40,7 @@ class AppUser {
   bool get isSuperAdmin => RegExp(r'^super[-_ ]?admin$').hasMatch(role) || role == 'placement_cell_admin' || role == 'research_development_admin';
   bool get isFaculty => role == 'faculty';
   bool get isHod => role == 'department-admin';
+  bool get isLeaveAdmin => role == 'leave-admin';
   bool get isPrincipal => const ['executiveadmin', 'executive-admin', 'executive', 'principal', 'vice-principal', 'secretary'].contains(role);
   /// The vice principal's office looks but does not change anything.
   bool get isReadOnlyPrincipal => role == 'vice-principal' || role == 'secretary';

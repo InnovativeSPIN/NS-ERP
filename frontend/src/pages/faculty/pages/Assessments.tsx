@@ -1,3 +1,4 @@
+import { useSearchParams } from "react-router-dom";
 import { useState, useEffect } from "react";
 import { Fragment } from "react";
 import { IntegratedNotificationBell } from "@/components/common/IntegratedNotificationBell";
@@ -31,6 +32,7 @@ interface InvigilationDuty {
 }
 
 export default function Assessments() {
+  const [params, setParams] = useSearchParams();
   const [currentTime, setCurrentTime] = useState(new Date());
   const [{ duties: invigilationDuties, papers: questionPapers }, reload] = useLiveData<{ duties: InvigilationDuty[]; papers: Paper[] }>('/insights/assessments', { duties: [], papers: [] });
 
@@ -75,7 +77,7 @@ export default function Assessments() {
         </div>
       </motion.div>
 
-      <Tabs defaultValue="invigilation" className="w-full">
+      <Tabs value={params.get('tab') || 'invigilation'} onValueChange={(tab) => setParams({ tab }, { replace: true })} className="w-full">
         <TabsList className="mb-6">
           <TabsTrigger value="invigilation" className="flex items-center gap-2">
             <Eye className="w-4 h-4" />

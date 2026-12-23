@@ -6,6 +6,7 @@ import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../faculty/data.dart';
+import '../staff/leave_forms.dart' show leaveFormQueueProvider;
 import 'data.dart';
 
 class HodDashboardPage extends ConsumerWidget {
@@ -17,6 +18,7 @@ class HodDashboardPage extends ConsumerWidget {
     final students = ref.watch(hodStudentsProvider);
     final faculty = ref.watch(hodFacultyProvider);
     final leaves = ref.watch(pendingLeavesProvider);
+    final forms = ref.watch(leaveFormQueueProvider);
     final monitor = ref.watch(dayMonitorProvider);
     final live = ref.watch(liveClassesProvider);
     final unread = ref.watch(facultyUnreadProvider);
@@ -43,6 +45,7 @@ class HodDashboardPage extends ConsumerWidget {
           ref.reload(hodStudentsProvider),
           ref.reload(hodFacultyProvider),
           ref.reload(pendingLeavesProvider),
+          ref.reload(leaveFormQueueProvider),
           ref.reload(dayMonitorProvider),
           ref.reload(liveClassesProvider),
         ]),
@@ -65,7 +68,7 @@ class HodDashboardPage extends ConsumerWidget {
               const SizedBox(width: 10),
               Expanded(child: StatTile(label: 'Staff', value: count(faculty), icon: Icons.badge_outlined)),
               const SizedBox(width: 10),
-              Expanded(child: StatTile(label: 'Leave pending', value: count(leaves), icon: Icons.event_busy_outlined)),
+              Expanded(child: StatTile(label: 'Leave pending', value: leaves.value == null || forms.value == null ? '–' : '${leaves.value!.length + forms.value!.length}', icon: Icons.event_busy_outlined)),
             ]),
           ),
           const SizedBox(height: 16),

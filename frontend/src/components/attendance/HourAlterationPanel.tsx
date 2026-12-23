@@ -123,7 +123,7 @@ export function HourAlterationPanel({ authToken, currentFacultyId }: Props) {
           </div>
           <div className="space-y-1.5">
             <Label>Scheduled Hour</Label>
-            <Select value={selectedSlotKey} onValueChange={setSelectedSlotKey}>
+            <Select value={selectedSlotKey} onValueChange={v => { setSelectedSlotKey(v); setSubstituteId(""); }}>
               <SelectTrigger>
                 <SelectValue placeholder={slots.length ? "Select hour" : "No scheduled hours"} />
               </SelectTrigger>
@@ -143,9 +143,9 @@ export function HourAlterationPanel({ authToken, currentFacultyId }: Props) {
                 <SelectValue placeholder="Choose substitute" />
               </SelectTrigger>
               <SelectContent>
-                {substitutes.map(f => (
+                {substitutes.filter(f => { const slot = slots.find(s => String(s.slotId) === selectedSlotKey); return slot && (f.own || f.classes.includes(slot.classId)); }).map(f => (
                   <SelectItem key={f.faculty_id} value={String(f.faculty_id)}>
-                    {f.Name} ({f.faculty_college_code})
+                    {f.Name}
                   </SelectItem>
                 ))}
               </SelectContent>

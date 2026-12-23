@@ -156,6 +156,7 @@ const AppRoutes = () => (
         <Route path="/admin/superadmin/past-records" element={guard(SUPER, <SuperAdminPastRecords />)} />
         <Route path="/admin/superadmin/access-requests" element={guard(SUPER, <SuperAdminAccessRequests />)} />
         <Route path="/admin/superadmin/leave" element={guard(['super-admin', 'superadmin'], <SuperAdminLeave />)} />
+        <Route path="/leave-admin" element={guard(['leave-admin'], <SuperAdminLeave leaveAdmin />)} />
         <Route path="/admin/superadmin/holidays" element={guard(SUPER, <SuperAdminHolidays />)} />
         <Route path="/admin/superadmin/settings" element={guard(SUPER, <SuperAdminSettings />)} />
         <Route path="/admin/superadmin/reports" element={guard(SUPER, <SuperAdminReports />)} />

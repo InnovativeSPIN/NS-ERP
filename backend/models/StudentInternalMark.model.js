@@ -53,6 +53,8 @@ const StudentInternalMark = (sequelize) => {
             allowNull: true,
             field: 'exam_cell_remarks'
         },
+        scheme: { type: DataTypes.STRING(20), allowNull: true },
+        parts: { type: DataTypes.JSON, allowNull: true },
         workHours: {
             type: DataTypes.INTEGER,
             allowNull: true,

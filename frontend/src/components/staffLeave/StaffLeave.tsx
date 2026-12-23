@@ -4,17 +4,19 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Calendar } from '@/components/ui/calendar';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Download, Printer, Trash2, Check, X, Plus, CalendarDays } from 'lucide-react';
+import { Download, Printer, Trash2, Check, X, Plus, CalendarDays, Paperclip } from 'lucide-react';
 import { downloadStaffForm } from '@/utils/staffLeaveFormPdf';
 import { ask, askText } from '@/utils/dialog';
 
 type Kind = 'cl' | 'od' | 'permission';
 type Summary = { clThisMonth: number; overallCl: number; lopThisMonth: number; lopYear: number; clYear: number; odThisMonth: number; odYear: number; permissionThisMonth: number };
-type Hour = { id: number; periodSlotId: number; masterId: number; date: string; periodLabel: string; className: string; subject: string; substitute: string; substituteId: number; status: 'pending' | 'accepted' | 'rejected' };
+type Hour = { id: number; periodSlotId: number; masterId: number; date: string; periodLabel: string; className: string; subject: string; substitute: string; substituteId: number; classId: number; status: 'pending' | 'accepted' | 'rejected' };
 type Split = { cl: { days: number; dates: string[] }; lop: { days: number; dates: string[] } };
-type Form = { split?: Split; id: number; kind: Kind; from_date: string; to_date: string; status: string; remarks: string | null; details: any; hours: Hour[]; name?: string; department?: string };
-type Period = { key: string; date: string; periodLabel: string; start: string; end: string; className: string; subject: string };
-type Staff = { id: number; name: string; busy: string[] };
+type Form = { split?: Split; id: number; kind: Kind; from_date: string; to_date: string; status: string; remarks: string | null; details: any; hours: Hour[]; hasProof?: boolean; name?: string; department?: string };
+type Period = { key: string; classId: number; date: string; periodLabel: string; start: string; end: string; className: string; subject: string };
+type Staff = { id: number; name: string; busy: string[]; own: boolean; classes: number[] };
+// a colleague of one's own department, or one who teaches that class
+const canCover = (s: Staff, classId: number) => s.own || s.classes.includes(classId);
 type Work = { name: string; description: string; facultyId: string };
 type Older = { id: number; leaveType: string; status: string; reason: string | null; from: string; to: string };
 type Mine = { clUsed?: string | null; older?: Older[]; me: { code: string; name: string; designation: string; department: string; phone: string }; today: string; summary: Summary; forms: Form[]; byPrincipal?: boolean };
@@ -26,6 +28,23 @@ const api = async (path: string, method = 'GET', body?: unknown) => {
   return json.data;
 };
 const problem = (e: unknown) => window.alert(e instanceof Error ? e.message : 'Something went wrong. Try again.');
+
+export async function downloadProof(id: number) {
+  const { name, mime, data } = await api(`/forms/${id}/proof`);
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))], { type: mime }));
+  link.download = name;
+  link.click();
+  URL.revokeObjectURL(link.href);
+}
+
+/** The picked file as a data URL, with its name. */
+const readFile = (file: File) => new Promise<{ name: string; data: string }>((resolve, reject) => {
+  const reader = new FileReader();
+  reader.onload = () => resolve({ name: file.name, data: String(reader.result) });
+  reader.onerror = () => reject(new Error('The file could not be read'));
+  reader.readAsDataURL(file);
+});
 
 const NAMES: Record<Kind, string> = { cl: 'Casual Leave', od: 'On-Duty', permission: 'One Hour Permission' };
 const STATUS: Record<string, [string, string]> = {
@@ -181,6 +200,7 @@ export function StaffLeaveForm({ kind }: { kind: Kind }) {
   const [hours, setHours] = useState<{ periods: Period[]; staff: Staff[]; clUsed?: string | null; split?: Split | null; slotsPassed?: string[] } | null>(null);
   const [chosen, setChosen] = useState<Record<string, string>>({});
   const [works, setWorks] = useState<Work[]>([]);
+  const [proof, setProof] = useState<File | null>(null);
   const load = useCallback(() => api('/me').then(setData).catch((e) => setError(e.message)), []);
   useEffect(() => { load(); }, [load]);
 
@@ -208,10 +228,13 @@ export function StaffLeaveForm({ kind }: { kind: Kind }) {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!f.from) { setError('Choose the date.'); return; }
+    if (proof && proof.size > 5 * 1024 * 1024) { setError('The proof file must be 5 MB or less.'); return; }
     setBusy(true);
     setError('');
     try {
-      await api('/forms', 'POST', { kind, ...f, to, half, substitutes: chosen, departmentWork: works });
+      await api('/forms', 'POST', { kind, ...f, to, half, substitutes: chosen, departmentWork: works, proof: proof ? await readFile(proof) : undefined });
+      setProof(null);
+      (e.target as HTMLFormElement).reset();
       const asked = hours?.periods.length;
       setF(empty);
       setWorks([]);
@@ -272,6 +295,8 @@ export function StaffLeaveForm({ kind }: { kind: Kind }) {
           {kind === 'od' && field('Place', <input required className={input} value={f.place} onChange={set('place')} />, true)}
           {field(kind === 'cl' ? 'Reason for leave' : 'Purpose', <textarea required rows={2} className={input} value={f.purpose} onChange={set('purpose')} />, true)}
           {kind === 'cl' && field('Address with phone no. while on leave', <textarea rows={2} className={input} placeholder={data.me.phone || ''} value={f.address} onChange={set('address')} />, true)}
+          {field(kind === 'od' ? 'Supporting proof (required): PDF, PNG or JPG, up to 5 MB' : 'Supporting proof (optional): PDF, PNG or JPG, up to 5 MB',
+            <input type="file" required={kind === 'od'} accept="application/pdf,image/png,image/jpeg" className={input} onChange={(e) => setProof(e.target.files?.[0] || null)} />, true)}
         </div>
 
         <h3 className="mb-2 mt-5 text-sm font-bold">Your classes and who takes them</h3>
@@ -281,8 +306,8 @@ export function StaffLeaveForm({ kind }: { kind: Kind }) {
           {hours?.periods.map((p) => (
             <li key={p.key} className="grid gap-2 py-2 md:grid-cols-2 md:items-center">
               <p className="text-sm"><span className="font-semibold">{day(p.date)} · Period {p.periodLabel}</span> <span className="text-gray-500">({p.start} to {p.end})</span><span className="block text-xs text-gray-600">{p.className} · {p.subject}</span></p>
-              <Pick label={`Staff to take period ${p.periodLabel} on ${day(p.date)}`} placeholder="Choose a staff member of your department" value={chosen[p.key] || ''} onChange={(id) => setChosen({ ...chosen, [p.key]: id })}
-                options={hours.staff.map((s) => [String(s.id), `${s.name}${s.busy.includes(p.key) ? ' (not free)' : ''}`, s.busy.includes(p.key)])} />
+              <Pick label={`Staff to take period ${p.periodLabel} on ${day(p.date)}`} placeholder="Choose a staff member" value={chosen[p.key] || ''} onChange={(id) => setChosen({ ...chosen, [p.key]: id })}
+                options={hours.staff.filter((s) => canCover(s, p.classId)).map((s) => [String(s.id), `${s.name}${s.busy.includes(p.key) ? ' (not free)' : ''}`, s.busy.includes(p.key)])} />
             </li>
           ))}
         </ul>
@@ -294,7 +319,7 @@ export function StaffLeaveForm({ kind }: { kind: Kind }) {
             {field('Work name', <input className={input} maxLength={200} required value={w.name} onChange={(e) => setWork(i, { name: e.target.value })} />)}
             {field('Allocated staff', (
               <Pick label={`Staff for work ${i + 1}`} placeholder="Choose a staff member of your department" value={w.facultyId} onChange={(facultyId) => setWork(i, { facultyId })}
-                options={(hours?.staff || []).map((s) => [String(s.id), s.name])} />
+                options={(hours?.staff || []).filter((s) => s.own).map((s) => [String(s.id), s.name])} />
             ))}
             {field('Work description', <textarea rows={2} maxLength={1000} className={input} value={w.description} onChange={(e) => setWork(i, { description: e.target.value })} />, true)}
             <button type="button" onClick={() => setWorks(works.filter((_, n) => n !== i))} className={`${no} w-fit`}><Trash2 className="h-4 w-4" /> Remove</button>
@@ -325,7 +350,7 @@ function Reassign({ form, hour, done }: { form: Form; hour: Hour; done: () => vo
   }, [form.kind, hour.date]);
   return (
     <Pick label="Give this class to someone else" placeholder="Give it to someone else" className="mt-1 max-w-xs" value="" onChange={(id) => api(`/hours/${hour.id}`, 'PUT', { facultyId: Number(id) }).then(done).catch(problem)}
-      options={staff.filter((s) => s.id !== hour.substituteId).map((s) => [String(s.id), `${s.name}${s.busy.includes(key) ? ' (not free)' : ''}`, s.busy.includes(key)])} />
+      options={staff.filter((s) => s.id !== hour.substituteId && canCover(s, hour.classId)).map((s) => [String(s.id), `${s.name}${s.busy.includes(key) ? ' (not free)' : ''}`, s.busy.includes(key)])} />
   );
 }
 
@@ -336,11 +361,11 @@ function ReassignWork({ form, index, current, done }: { form: Form; index: numbe
   }, [form.kind, form.from_date]);
   return (
     <Pick label="Give this work to someone else" placeholder="Give it to someone else" className="mt-1 max-w-xs" value="" onChange={(id) => api(`/forms/${form.id}/work/${index}`, 'PUT', { facultyId: Number(id) }).then(done).catch(problem)}
-      options={staff.filter((s) => s.id !== current).map((s) => [String(s.id), s.name])} />
+      options={staff.filter((s) => s.own && s.id !== current).map((s) => [String(s.id), s.name])} />
   );
 }
 
-function FormRow({ x, reload, others, canPrint, children }: { x: Form; reload: () => void; others?: boolean; canPrint?: boolean; children?: ReactNode }) {
+function FormRow({ x, reload, others, children }: { x: Form; reload: () => void; others?: boolean; children?: ReactNode }) {
   return (
     <li className="py-3">
       <div className="flex flex-wrap items-center gap-3">
@@ -350,8 +375,9 @@ function FormRow({ x, reload, others, canPrint, children }: { x: Form; reload: (
           {!!x.split?.lop.days && <p className="text-xs font-medium text-amber-700">{splitText(x.split)}</p>}
         </div>
         <Badge status={x.status} />
-        <button type="button" onClick={() => downloadStaffForm(x.id).catch(problem)} className={small}><Download className="h-4 w-4" /> Download</button>
-        {(IN_FORCE.includes(x.status) || (canPrint && !DEAD.includes(x.status))) && <button type="button" onClick={() => downloadStaffForm(x.id, true).catch(problem)} className={small}><Printer className="h-4 w-4" /> Print</button>}
+        {x.hasProof && <button type="button" onClick={() => downloadProof(x.id).catch(problem)} className={small}><Paperclip className="h-4 w-4" /> Proof</button>}
+        {IN_FORCE.includes(x.status) && <button type="button" onClick={() => downloadStaffForm(x.id).catch(problem)} className={small}><Download className="h-4 w-4" /> Download</button>}
+        {IN_FORCE.includes(x.status) && <button type="button" onClick={() => downloadStaffForm(x.id, true).catch(problem)} className={small}><Printer className="h-4 w-4" /> Print</button>}
         {children}
       </div>
       {!!x.details.departmentWork?.length && (
@@ -496,7 +522,7 @@ export function LeaveApplication({ role }: { role: 'faculty' | 'hod' | 'office' 
   const list = (rows: Form[] | undefined, none: string, others: boolean, actions?: (x: Form) => ReactNode) => (
     <section className={card}>
       {rows && !rows.length && <p className="text-sm text-gray-500">{none}</p>}
-      <ul className="divide-y">{rows?.map((x) => <FormRow key={x.id} x={x} others={others} canPrint={!others && mine?.byPrincipal} reload={load}>{actions?.(x)}</FormRow>)}</ul>
+      <ul className="divide-y">{rows?.map((x) => <FormRow key={x.id} x={x} others={others} reload={load}>{actions?.(x)}</FormRow>)}</ul>
     </section>
   );
   const tabs = [

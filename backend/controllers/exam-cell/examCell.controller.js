@@ -1,3 +1,4 @@
+import { viewOf } from '../../utils/markSchemes.js';
 import asyncHandler from '../../middleware/async.js';
 import ErrorResponse from '../../utils/errorResponse.js';
 import { models } from '../../models/index.js';
@@ -126,6 +127,7 @@ export const getSubmissionDetails = asyncHandler(async (req, res, next) => {
     // Format output
     const formattedMarks = marks.map(m => ({
       markId: m.id,
+      view: viewOf(m),
       regNo: m.student?.studentId || 'N/A',
       name: m.student ? `${m.student.firstName} ${m.student.lastName || ''}`.trim() : 'Unknown',
       internal100: m.internal100 != null ? m.internal100.toString() : "",
@@ -212,6 +214,9 @@ export const updateStudentMark = asyncHandler(async (req, res, next) => {
     if (mark.status === 'published') {
       return next(new ErrorResponse('Cannot modify marks that are already published.', 400));
     }
+    if (mark.scheme) {
+      return next(new ErrorResponse('These marks are calculated from the staff entry. Reject the batch to have them corrected.', 400));
+    }
 
     await mark.update({
       internal100: internal100 !== undefined ? (internal100 !== "" ? parseFloat(internal100) : null) : mark.internal100,
@@ -280,7 +285,8 @@ export const publishSubmission = asyncHandler(async (req, res, next) => {
     for (const m of marks) {
       const int60 = parseFloat(m.internalScore) || 0;
       const assTotal = parseFloat(m.assessmentScore) || 0;
-      const totalScore = int60 + assTotal;
+      // a regulation sheet's total is already worked out (2025 keeps the marks separate: none)
+      const totalScore = m.scheme ? m.totalScore : int60 + assTotal;
 
       await m.update({
         status: 'published',
@@ -418,7 +424,7 @@ export const getPublishedClassResults = asyncHandler(async (req, res, next) => {
     res.status(200).json({
       success: true,
       count: marks.length,
-      data: marks
+      data: marks.map((m) => ({ ...m.toJSON(), view: viewOf(m) }))
     });
   } catch (error) {
     return next(new ErrorResponse(`Error fetching published results: ${error.message}`, 500));

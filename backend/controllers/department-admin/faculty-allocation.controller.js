@@ -4,6 +4,7 @@ import { models, sequelize } from '../../models/index.js';
 import { Op } from 'sequelize';
 import { oldSubjectSql } from '../../utils/pastRecords.js';
 import { pgDepartments, isPgClass, programmeOf } from '../../utils/pgDepartments.js';
+import { REGULATIONS } from '../../utils/markSchemes.js';
 
 const { FacultySubjectAssignment, Subject, Faculty, Class: ClassModel, Department, SubjectClassMapping } = models;
 
@@ -21,7 +22,8 @@ export const allocateSubjectToFaculty = asyncHandler(async (req, res, next) => {
     total_hours,
     no_of_periods,
     year, // optionally submitted from frontend
-    batch
+    batch,
+    regulation // '2021' | '2025'
   } = req.body;
 
   console.log('[ALLOC] Request payload:', { faculty_id, subject_id, class_id, academic_year, semester, batch });
@@ -29,6 +31,10 @@ export const allocateSubjectToFaculty = asyncHandler(async (req, res, next) => {
   // Validate required fields (class now mandatory)
   if (!faculty_id || !subject_id || !class_id || !academic_year || !semester) {
     return next(new ErrorResponse('Please provide faculty_id, subject_id, class_id, academic_year, and semester', 400));
+  }
+
+  if (regulation && !REGULATIONS.includes(regulation)) {
+    return next(new ErrorResponse('Regulation must be 2021 or 2025', 400));
   }
 
   // Ensure year is within expected range (1-4)
@@ -101,6 +107,7 @@ export const allocateSubjectToFaculty = asyncHandler(async (req, res, next) => {
         total_hours: total_hours ? parseInt(total_hours) : existingExact.total_hours,
         no_of_periods: no_of_periods ? parseInt(no_of_periods) : existingExact.no_of_periods,
         batch: batch || existingExact.batch,
+        regulation: subject.regulation || regulation || existingExact.regulation,
         assigned_by: req.user.id,
         assigned_at: new Date(),
         status: 'active'
@@ -118,6 +125,7 @@ export const allocateSubjectToFaculty = asyncHandler(async (req, res, next) => {
         total_hours: total_hours ? parseInt(total_hours) : 0,
         no_of_periods: no_of_periods ? parseInt(no_of_periods) : 0,
         batch: batch || null,
+        regulation: subject.regulation || regulation || '2021',
         assigned_by: req.user.id,
         assigned_at: new Date(),
         status: 'active'
@@ -389,7 +397,10 @@ export const updateAllocation = asyncHandler(async (req, res, next) => {
     return next(new ErrorResponse('Unauthorized', 403));
   }
 
-  const { class_id, status, total_hours, no_of_periods } = req.body;
+  const { class_id, status, total_hours, no_of_periods, regulation } = req.body;
+  if (regulation && !REGULATIONS.includes(regulation)) {
+    return next(new ErrorResponse('Regulation must be 2021 or 2025', 400));
+  }
 
   // If class_id is being updated, verify it exists
   if (class_id) {
@@ -405,6 +416,7 @@ export const updateAllocation = asyncHandler(async (req, res, next) => {
   allocation = await allocation.update({
     class_id: class_id !== undefined ? class_id : allocation.class_id,
     status: status || allocation.status,
+    regulation: subject.regulation || regulation || allocation.regulation,
     total_hours: total_hours !== undefined ? parseInt(total_hours) : allocation.total_hours,
     no_of_periods: no_of_periods !== undefined ? parseInt(no_of_periods) : allocation.no_of_periods
   });
@@ -491,7 +503,7 @@ export const getAllocationSubjects = asyncHandler(async (req, res, next) => {
 
     const subjects = await Subject.findAll({
       where,
-      attributes: ['id', 'subject_code', 'subject_name', 'programme', 'semester', 'sem_type', 'type', 'credits', 'batch'],
+      attributes: ['id', 'subject_code', 'subject_name', 'programme', 'semester', 'sem_type', 'type', 'credits', 'batch', 'regulation'],
       order: [['semester', 'ASC'], ['subject_code', 'ASC']]
     });
 
@@ -505,7 +517,8 @@ export const getAllocationSubjects = asyncHandler(async (req, res, next) => {
       sem_type: subject.sem_type,
       type: subject.type,
       credits: subject.credits,
-      batch: subject.batch
+      batch: subject.batch,
+      regulation: subject.regulation
     }));
 
     console.log('[GET SUBJECTS] Found subjects (including cross-dept):', mappedSubjects.length);

@@ -1,14 +1,15 @@
 import ErrorResponse from '../../utils/errorResponse.js';
 import asyncHandler from '../../middleware/async.js';
 import { models, sequelize } from '../../models/index.js';
-import { StaffLeaveForm, Signature, StaffLeaveAdjustment } from '../../models/StaffLeaveForm.model.js';
+import { StaffLeaveForm, Signature, StaffLeaveAdjustment, StaffLeaveProof } from '../../models/StaffLeaveForm.model.js';
 import { STAFF_RECORD_OF } from '../../utils/teachingView.js';
 import { summarise, workingDates, clLeft, splitCl, passedSlots, SLOTS, DEAD, IN_FORCE } from '../../utils/staffLeaveRules.js';
 import { todayLocal } from '../../utils/dates.js';
-import { periodsFor, staffFor } from '../../utils/leaveSubstitutes.js';
+import { periodsFor, staffFor, canCover } from '../../utils/leaveSubstitutes.js';
 import { hourNames } from '../../utils/hourLabels.js';
 import { staffRecipient } from '../../utils/attendanceHours.js';
 import { applyToTimetable } from './hourAlteration.controller.js';
+import { readProof, appendProof, insertProofs } from '../../utils/leaveProof.js';
 import { Op } from 'sequelize';
 
 const select = (sql, replacements = {}) => sequelize.query(sql, { replacements, type: sequelize.QueryTypes.SELECT });
@@ -20,7 +21,7 @@ const role = (req) => String(req.user.role).toLowerCase().replace(/-/g, '');
 const isFinal = (req) => ['executiveadmin', 'viceprincipal', 'principal'].includes(role(req));
 // substitutes -> pending (HOD) -> hod_approved (Vice Principal) -> vp_approved (Principal) -> approved
 const stageOf = (req) => (isHod(req) ? ['pending', 'hod_approved'] : role(req) === 'viceprincipal' ? ['hod_approved', 'vp_approved'] : isFinal(req) ? ['vp_approved', 'approved'] : null);
-const seesAll = (req) => isFinal(req) || ['superadmin', 'secretary'].includes(role(req));
+const seesAll = (req) => isFinal(req) || ['superadmin', 'secretary', 'leaveadmin'].includes(role(req));
 const isHod = (req) => role(req) === 'departmentadmin';
 const staffId = (req) => (['faculty', 'departmentadmin'].includes(role(req)) ? req.user.faculty_id : null);
 
@@ -160,17 +161,20 @@ const isDate = (value) => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Dat
 async function withHours(forms) {
   const rows = forms.length ? await select(
     `SELECT h.id, h.form_id, DATE_FORMAT(h.alteration_date, '%Y-%m-%d') date, h.period_slot_id periodSlotId, h.master_id masterId,
-            h.substitute_faculty_id substituteId, h.substitute_status status, f.Name substitute,
+            h.substitute_faculty_id substituteId, h.class_id classId, h.substitute_status status, f.Name substitute,
             CONCAT_WS(' ', c.name, c.section) className, s.subject_name subject
        FROM hour_alterations h JOIN faculty_profiles f ON f.faculty_id = h.substitute_faculty_id
        JOIN classes c ON c.id = h.class_id JOIN subjects s ON s.id = h.subject_id
       WHERE h.form_id IN (:ids) ORDER BY h.alteration_date, h.period_slot_id`, { ids: forms.map((f) => f.id) }) : [];
+  const proofs = forms.length ? await StaffLeaveProof.findAll({ where: { form_id: forms.map((f) => f.id) }, attributes: ['form_id'], raw: true }) : [];
+  const proved = new Set(proofs.map((p) => p.form_id));
   const names = await hourNames();
   const parsed = forms.map((f) => ({ ...f, details: detailsOf(f) }));
   const splits = await splitsOf(parsed);
   return parsed.map((f) => ({
     ...f,
     ...(splits.has(f.id) ? { split: splits.get(f.id) } : {}),
+    hasProof: proved.has(f.id),
     hours: rows.filter((r) => r.form_id === f.id).map((r) => ({ ...r, periodLabel: names.ofMaster(r.masterId, r.periodSlotId) })),
   }));
 }
@@ -278,8 +282,14 @@ async function moveUpIfAgreed(form) {
 export async function substituteAnswered(alt, accepted, byName) {
   const form = await StaffLeaveForm.findByPk(alt.form_id);
   if (!form) return;
-  if (!accepted) await tellDeclined(form, alt.department_id, byName, `your class on ${alt.alteration_date}`);
-  else await moveUpIfAgreed(form);
+  if (!accepted) return tellDeclined(form, alt.department_id, byName, `your class on ${alt.alteration_date}`);
+  // the time each colleague signed, printed under the signature; locked so two answers at once both stay
+  await sequelize.transaction(async (transaction) => {
+    await form.reload({ transaction, lock: true });
+    const details = detailsOf(form);
+    await form.update({ details: { ...details, accepted: { ...details.accepted, [alt.id]: new Date().toISOString() } } }, { transaction });
+  });
+  await moveUpIfAgreed(form);
 }
 
 /** Department work: the colleague answers `{ accept }`; after a refusal the applicant names another with `{ facultyId }`. */
@@ -299,7 +309,7 @@ export const answerWork = asyncHandler(async (req, res, next) => {
     if (!me || !work || (reassigning ? form.faculty_id : work.facultyId) !== me) return [404, 'Work not found'];
     if (DEAD.includes(form.status)) return [400, `This form is already ${form.status}`];
     if (reassigning) {
-      const person = staff.find((s) => s.id === Number(req.body.facultyId) && s.id !== work.facultyId);
+      const person = staff.find((s) => s.own && s.id === Number(req.body.facultyId) && s.id !== work.facultyId);
       if (work.status !== 'rejected') return [400, 'This work does not need a new staff member'];
       if (!person) return [400, 'Choose another staff member of your department'];
       Object.assign(work, { facultyId: person.id, faculty: person.name, status: 'pending' });
@@ -327,9 +337,9 @@ export const reassign = asyncHandler(async (req, res, next) => {
   if (row.substitute_status !== 'rejected' || row.hod_status !== 'pending') return next(new ErrorResponse('This hour does not need a new staff member', 400));
   const date = String(row.alteration_date);
   const [{ day }] = await select('SELECT DAYNAME(:date) day', { date });
-  const staff = await staffFor(row.requesting_faculty_id, [{ key: 'k', date, day, periodSlotId: row.period_slot_id }]);
+  const staff = await staffFor(row.requesting_faculty_id, [{ key: 'k', date, day, periodSlotId: row.period_slot_id, classId: row.class_id }]);
   const next_ = staff.find((s) => s.id === Number(req.body?.facultyId));
-  if (!next_ || next_.busy.length) return next(new ErrorResponse('Choose a free staff member of your department', 400));
+  if (!next_ || next_.busy.length || !canCover(next_, row.class_id)) return next(new ErrorResponse('Choose a free staff member of your department or of that class', 400));
   await row.update({ substitute_faculty_id: next_.id, substitute_status: 'pending' });
   await tell({
     recipient_type: 'faculty', recipient_id: next_.id, department_id: row.department_id, reference_id: row.id,
@@ -388,22 +398,25 @@ export const createForm = asyncHandler(async (req, res, next) => {
     if (used) return next(new ErrorResponse(`You have already used your casual leave for ${used}. Choose Loss Of Pay (LOP) instead.`, 400));
   }
 
-  // every class hour in the time asked for must be handed to a free colleague of the same department
+  // every class hour goes to a free colleague of the department, or to someone of another department who teaches that class
   const { periods, staff } = await periodsFor(id, window);
   const chosen = body.substitutes || {};
-  const given = periods.map((p) => ({ ...p, to: staff.find((s) => s.id === Number(chosen[p.key]) && !s.busy.includes(p.key)) }));
-  if (given.some((p) => !p.to)) return next(new ErrorResponse('Give every listed class to a free staff member of your department', 400));
+  const given = periods.map((p) => ({ ...p, to: staff.find((s) => s.id === Number(chosen[p.key]) && !s.busy.includes(p.key) && canCover(s, p.classId)) }));
+  if (given.some((p) => !p.to)) return next(new ErrorResponse('Give every listed class to a free staff member of your department or of that class', 400));
   details.alternates = given.map((p) => ({ date: p.date, period: p.periodLabel, className: p.className, subject: p.subject, faculty: p.to.name }));
 
   // optional: other department work handed to colleagues for the days away
   const asked = Array.isArray(body.departmentWork) ? body.departmentWork : [];
   if (asked.length > 50) return next(new ErrorResponse('That is too many works for one form', 400));
   const work = asked.map((w) => {
-    const person = staff.find((s) => s.id === Number(w?.facultyId));
+    const person = staff.find((s) => s.own && s.id === Number(w?.facultyId));
     return { name: text(w?.name, 200), description: text(w?.description, 1000), facultyId: person?.id, faculty: person?.name, status: 'pending' };
   });
   if (work.some((w) => !w.name || !w.facultyId)) return next(new ErrorResponse('Give each department work a name and a staff member of your department', 400));
   if (work.length) details.departmentWork = work;
+
+  if (kind === 'od' && !body.proof?.data) return next(new ErrorResponse('Attach the supporting proof for on duty', 400));
+  const proof = body.proof?.data ? await readProof(body.proof) : null;
 
   const [me] = await select('SELECT department_id FROM faculty_profiles WHERE faculty_id = :id', { id });
   const start = await firstStage(id);
@@ -411,6 +424,7 @@ export const createForm = asyncHandler(async (req, res, next) => {
     const form = await StaffLeaveForm.create(
       { faculty_id: id, kind, from_date: from, to_date: to, details, status: given.length || work.length ? 'substitutes' : start },
       { transaction });
+    if (proof) await StaffLeaveProof.create({ form_id: form.id, ...proof }, { transaction });
     for (const p of given) {
       await models.HourAlteration.create({
         form_id: form.id, department_id: me.department_id, class_id: p.classId, master_id: p.masterId, subject_id: p.subjectId,
@@ -553,23 +567,72 @@ const applicantOf = async (row) => (await select(
   `SELECT f.faculty_college_code code, f.Name name, f.designation, f.department_id departmentId, COALESCE(d.short_name, d.full_name) department
      FROM faculty_profiles f LEFT JOIN departments d ON d.id = f.department_id WHERE f.faculty_id = :id`, { id: row.faculty_id }))[0];
 
-/** Everything the printed form needs. The HOD, Vice Principal and Principal sign only once it is approved. */
-export const getForm = asyncHandler(async (req, res, next) => {
+/** The form, if this login may see it. */
+async function formFor(req) {
   const row = await StaffLeaveForm.findByPk(Number(req.params.id) || 0);
-  if (!row) return next(new ErrorResponse('Form not found', 404));
+  if (!row) throw new ErrorResponse('Form not found', 404);
   const applicant = await applicantOf(row);
   const allowed = row.faculty_id === staffId(req) || seesAll(req) || (isHod(req) && applicant?.departmentId === req.user.department_id);
-  if (!allowed) return next(new ErrorResponse('Form not found', 404));
+  if (!allowed) throw new ErrorResponse('Form not found', 404);
+  return { row, applicant };
+}
+const approvedOnly = (row) => {
+  if (!IN_FORCE.includes(row.status)) throw new ErrorResponse('The form can be downloaded only after every approval', 403);
+};
+// "22-12-2026, 10:05 am", India time
+const stamp = (at) => (at ? new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }).format(new Date(at)).replace(/\//g, '-') : null);
+
+export const getProof = asyncHandler(async (req, res, next) => {
+  const { row } = await formFor(req);
+  const proof = await StaffLeaveProof.findOne({ where: { form_id: row.id }, raw: true });
+  if (!proof) return next(new ErrorResponse('No proof was attached to this form', 404));
+  res.set('Cache-Control', 'no-store');
+  res.json({ success: true, data: { name: proof.name, mime: proof.mime, data: proof.data } });
+});
+
+/** The PDF the screen drew of this form, given back with the proof joined after it. */
+export const withProof = asyncHandler(async (req, res, next) => {
+  const { row } = await formFor(req);
+  approvedOnly(row);
+  const proof = await StaffLeaveProof.findOne({ where: { form_id: row.id }, raw: true });
+  if (!proof || !Buffer.isBuffer(req.body)) return next(new ErrorResponse('No proof was attached to this form', 404));
+  res.set('Cache-Control', 'no-store');
+  res.type('application/pdf').send(await appendProof(req.body, proof));
+});
+
+/** The leave office's one file of many forms. ?forms=12:1,15:2 lists each form and how many pages it was drawn on. */
+export const withProofs = asyncHandler(async (req, res, next) => {
+  const wanted = String(req.query.forms || '').split(',').map((f) => f.split(':').map(Number));
+  if (!Buffer.isBuffer(req.body) || wanted.some(([id, pages]) => !(id > 0) || !(pages > 0))) return next(new ErrorResponse('No forms were sent', 400));
+  const ids = wanted.map(([id]) => id);
+  const rows = await StaffLeaveForm.findAll({ where: { id: ids } });
+  if (rows.length !== new Set(ids).size) return next(new ErrorResponse('Form not found', 404));
+  rows.forEach(approvedOnly);
+  const proofs = new Map((await StaffLeaveProof.findAll({ where: { form_id: ids }, raw: true })).map((p) => [p.form_id, p]));
+  res.set('Cache-Control', 'no-store');
+  res.type('application/pdf').send(await insertProofs(req.body, wanted.map(([id, pages]) => ({ pages, proof: proofs.get(id) }))));
+});
+
+/** Everything the printed form needs, once every approval is in. */
+export const getForm = asyncHandler(async (req, res) => {
+  const { row, applicant } = await formFor(req);
+  approvedOnly(row);
   const all = (await entriesOf([row.faculty_id])).get(row.faculty_id) || [];
   // the Principal's own form prints signed without anyone's approval; the Secretary signs it by hand
   const own = await isPrincipal(row.faculty_id);
-  const hodSigned = !own && ['hod_approved', 'vp_approved', ...IN_FORCE].includes(row.status);
-  const officers = !own && ['vp_approved', ...IN_FORCE].includes(row.status) ? await officerSignatures() : {};
+  // the leave office approved in their place: only those who really signed appear on the form
+  const office = detailsOf(row).office;
+  const seat = (who, statuses) => !own && (office ? Boolean(detailsOf(row).signed?.[who]) : statuses.includes(row.status));
+  const hodSigned = seat('hod', ['hod_approved', 'vp_approved', ...IN_FORCE]);
+  const viceSigned = seat('vice', ['vp_approved', ...IN_FORCE]);
+  const principalSigned = seat('principal', IN_FORCE);
+  const officers = viceSigned || principalSigned ? await officerSignatures() : {};
   // the covering staff sign their lines once they have accepted
   const [{ hours, split }] = await withHours([row.get({ plain: true })]);
   const alternates = await Promise.all(hours.map(async (h) => ({
     date: h.date, period: h.periodLabel, className: h.className, subject: h.subject, faculty: h.substitute,
     signature: h.status === 'accepted' ? await signatureOf('faculty', h.substituteId) : null,
+    signedAt: stamp(detailsOf(row).accepted?.[h.id]),
   })));
   const form = row.get({ plain: true });
   const details = detailsOf(form);
@@ -578,17 +641,39 @@ export const getForm = asyncHandler(async (req, res, next) => {
   // the Vice Principal's signature may be saved under the office login
   const applicantSign = await signatureOf('faculty', row.faculty_id) || (isVice ? (await officerSignatures()).vice : null);
   const hodOwn = !own && !isVice && who?.role_id === 7;
+  // when each signature was given; the applicant's own seat was signed when the form was made
+  const sent = { at: stamp(form.createdAt), by: applicant.name };
+  // forms approved before the time was stored: the alert sent at that very moment has it
+  const alerts = await select("SELECT recipient_type type, title, createdAt at FROM push_notifications WHERE category = 'leave' AND reference_id = :id ORDER BY id", { id: row.id });
+  const alerted = {
+    hod: alerts.find((a) => a.type === 'vice-principal'),
+    vice: alerts.find((a) => a.type === 'executiveadmin' && a.title === 'Leave form to approve'),
+    principal: alerts.find((a) => / approved$/.test(a.title)),
+  };
+  const sat = { hod: hodSigned, vice: viceSigned, principal: principalSigned };
+  const given = (k) => {
+    if (details.signed?.[k]) return { at: stamp(details.signed[k].at), by: details.signed[k].by };
+    return sat[k] && alerted[k] ? { at: stamp(alerted[k].at), by: '' } : null;
+  };
   res.set('Cache-Control', 'no-store');
   res.json({
     success: true,
     data: {
+      hasProof: Boolean(await StaffLeaveProof.count({ where: { form_id: row.id } })),
+      signed: {
+        applicant: sent,
+        hod: hodOwn ? sent : given('hod'),
+        vice: isVice ? sent : given('vice'),
+        principal: own ? sent : given('principal'),
+      },
       form: { ...form, split, details: alternates.length ? { ...details, alternates } : details }, applicant, summary: summarise(all, today()),
+      office: office ? { by: office.by, at: stamp(office.at) } : null,
       byPrincipal: own,
       signatures: {
         applicant: applicantSign,
         hod: hodOwn ? applicantSign : hodSigned ? await signatureOf('faculty', row.hod_id) : null,
-        vice: isVice ? applicantSign : officers.vice || null,
-        principal: own ? applicantSign : IN_FORCE.includes(row.status) ? officers.principal || null : null,
+        vice: isVice ? applicantSign : viceSigned ? officers.vice || null : null,
+        principal: own ? applicantSign : principalSigned ? officers.principal || null : null,
       },
     },
   });
@@ -636,7 +721,11 @@ export const getApprovals = asyncHandler(async (req, res, next) => {
   res.json({ success: true, data: { works, waiting, approved, classes: classes.map((c) => ({ ...c, periodLabel: names.ofMaster(c.masterId, c.periodSlotId) })) } });
 });
 
+// waiting for someone higher up; a form still waiting for substitutes is not among these
+export const AT_APPROVERS = ['pending', 'hod_approved', 'vp_approved'];
+
 export const decide = asyncHandler(async (req, res, next) => {
+  if (role(req) === 'leaveadmin') return officeDecide(req, res, next);
   const stage = stageOf(req);
   if (!stage) return next(new ErrorResponse('Not authorized to access this route', 403));
   const row = await StaffLeaveForm.findByPk(Number(req.params.id) || 0);
@@ -647,9 +736,12 @@ export const decide = asyncHandler(async (req, res, next) => {
   }
   if (row.status !== stage[0]) return next(new ErrorResponse('This form is not waiting for you', 400));
   const approve = req.body?.approve === true;
+  if (!approve && !text(req.body?.remarks, 500)) return next(new ErrorResponse('Write why the form is rejected', 400));
   const by = req.user.Name || req.user.name || req.user.email || 'Approver';
   await sequelize.transaction(async (transaction) => {
+    const who = isHod(req) ? 'hod' : role(req) === 'viceprincipal' ? 'vice' : 'principal';
     await row.update({
+      ...(approve ? { details: { ...detailsOf(row), signed: { ...detailsOf(row).signed, [who]: { at: new Date().toISOString(), by } } } } : {}),
       status: approve ? stage[1] : 'rejected', decided_by: by, remarks: text(req.body?.remarks, 500) || null,
       ...(isHod(req) ? { hod_id: req.user.faculty_id } : {}),
     }, { transaction });
@@ -660,3 +752,26 @@ export const decide = asyncHandler(async (req, res, next) => {
   await announce(row);
   res.json({ success: true, data: row });
 });
+
+/** The Leave Admin gives the final answer for whoever the form is waiting for. */
+async function officeDecide(req, res, next) {
+  const row = await StaffLeaveForm.findByPk(Number(req.params.id) || 0);
+  if (!row) return next(new ErrorResponse('Form not found', 404));
+  if (row.status === 'substitutes') return next(new ErrorResponse('The substitute staff have not all accepted yet', 400));
+  if (!AT_APPROVERS.includes(row.status)) return next(new ErrorResponse('This form is not waiting for approval', 400));
+  const approve = req.body?.approve === true;
+  const remarks = text(req.body?.remarks, 500) || null;
+  if (!approve && !remarks) return next(new ErrorResponse('Write why the form is rejected', 400));
+  const by = nameOf(req);
+  await sequelize.transaction(async (transaction) => {
+    await row.update({
+      status: approve ? 'approved' : 'rejected', decided_by: `${by} (Leave Admin)`, remarks,
+      ...(approve ? { details: { ...detailsOf(row), office: { by, at: new Date().toISOString(), waitingFor: row.status } } } : {}),
+    }, { transaction });
+    const hours = await models.HourAlteration.findAll({ where: { form_id: row.id }, transaction });
+    if (!approve) for (const alt of hours) await alt.update({ hod_status: 'rejected' }, { transaction });
+    else await applyHours(hours, row.faculty_id, transaction);
+  });
+  await announce(row);
+  res.json({ success: true, data: row });
+}

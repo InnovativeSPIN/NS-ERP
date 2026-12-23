@@ -19,9 +19,11 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { toast } from '@/pages/faculty/hooks/use-toast';
 import { ask } from '@/utils/dialog';
+import type { MarkView } from '@/utils/markView';
 
 interface StudentMark {
   markId: number;
+  view: MarkView | null;
   regNo: string;
   name: string;
   internal100: string;
@@ -514,9 +516,41 @@ export default function ReviewMarks() {
       <Card className="border border-border/60 shadow-sm overflow-hidden">
         <CardHeader className="border-b bg-muted/20">
           <CardTitle className="text-lg font-serif">Audit Spreadsheet</CardTitle>
-          <CardDescription>Double click or click the edit icon on any row to override marks.</CardDescription>
+          <CardDescription>
+            {marks.some((m) => m.view)
+              ? `Calculated from the staff entry (Regulation ${marks.find((m) => m.view)!.view!.regulation}). Reject the batch to have a mark corrected.`
+              : 'Double click or click the edit icon on any row to override marks.'}
+          </CardDescription>
         </CardHeader>
         <CardContent className="p-0">
+          {marks.some((m) => m.view) ? (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm text-left">
+                <thead className="bg-muted/50 text-muted-foreground font-medium text-xs border-b">
+                  <tr>
+                    <th className="px-4 py-3 whitespace-nowrap">Reg No</th>
+                    <th className="px-4 py-3 whitespace-nowrap">Name</th>
+                    <th className="px-2 py-3 text-center">Attended / held</th>
+                    {marks.find((m) => m.view)!.view!.columns.map((c) => (
+                      <th key={c.label} className="px-2 py-3 text-center">{c.label}<br /><span className="text-[10px]">({Math.round(c.outOf)})</span></th>
+                    ))}
+                    {marks.some((m) => m.view?.total != null) && <th className="px-2 py-3 text-center font-bold">Total<br /><span className="text-[10px]">(100)</span></th>}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border bg-card">
+                  {marks.map((student) => (
+                    <tr key={student.markId} className="hover:bg-muted/20 transition-colors">
+                      <td className="px-4 py-3 font-mono text-xs font-medium">{student.regNo}</td>
+                      <td className="px-4 py-3 font-medium text-foreground">{student.name}</td>
+                      <td className="px-2 py-3 text-center">{student.presentHours} / {student.workingHours}</td>
+                      {student.view?.columns.map((c) => <td key={c.label} className="px-2 py-3 text-center">{c.value ?? '—'}</td>)}
+                      {marks.some((m) => m.view?.total != null) && <td className="px-2 py-3 text-center font-black text-green-800">{student.view?.total ?? '—'}</td>}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm text-left">
               <thead className="bg-muted/50 text-muted-foreground font-medium text-xs border-b">
@@ -691,6 +725,7 @@ export default function ReviewMarks() {
               </tbody>
             </table>
           </div>
+          )}
         </CardContent>
       </Card>
 

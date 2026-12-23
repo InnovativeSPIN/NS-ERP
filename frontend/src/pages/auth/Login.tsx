@@ -23,6 +23,7 @@ import {
 
 const roleRoutes: Record<string, string> = {
   secretary: '/admin/secretary',
+  'leave-admin': '/leave-admin',
   student: '/student/dashboard',
   faculty: '/faculty/dashboard',
   'department-admin': '/admin/department-admin/dashboard',

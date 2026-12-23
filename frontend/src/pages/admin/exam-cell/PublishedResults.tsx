@@ -1,3 +1,4 @@
+import { markText, type MarkView } from '@/utils/markView';
 import { useState, useEffect } from 'react';
 import { downloadCsv } from '@/hooks/useLiveData';
 import { motion } from 'framer-motion';
@@ -23,6 +24,7 @@ interface ClassItem {
 }
 
 interface PublishedMark {
+  view?: MarkView | null;
   id: number;
   studentId: number;
   subjectId: number;
@@ -288,8 +290,9 @@ export default function PublishedResults() {
             <Button variant="outline" size="sm" className="gap-2" onClick={() => downloadCsv('results-ledger.csv', results.map((r) => ({
               'Reg No': r.student?.studentId, 'Student Name': `${r.student?.firstName || ''} ${r.student?.lastName || ''}`.trim(),
               'Subject Code': r.subject?.subject_code, Subject: r.subject?.subject_name, IA: r.internalNumber,
-              'Internal (60)': r.internalScore, 'Assignment (40)': r.assessmentScore, 'Total (100)': r.totalScore,
-              Result: parseFloat(r.totalScore) >= 50 ? 'PASS' : 'FAIL',
+              'Internal (60)': r.view ? '' : r.internalScore, 'Assignment (40)': r.view ? '' : r.assessmentScore, 'Total (100)': r.view ? r.view.total ?? '' : r.totalScore,
+              Marks: r.view ? markText(r.view) : '',
+              Result: r.view && r.view.total == null ? '' : parseFloat(r.totalScore) >= 50 ? 'PASS' : 'FAIL',
             })))}>
               <Download className="h-4 w-4" /> Export Ledger
             </Button>
@@ -323,17 +326,23 @@ export default function PublishedResults() {
                       <td className="px-4 py-3.5 text-center text-xs font-semibold text-muted-foreground">
                         IA #{r.internalNumber}
                       </td>
-                      <td className="px-4 py-3.5 text-center font-mono font-medium text-foreground">{r.internalScore}</td>
-                      <td className="px-4 py-3.5 text-center font-mono font-medium text-foreground">{r.assessmentScore}</td>
-                      <td className="px-4 py-3.5 text-center font-mono font-bold text-primary">{r.totalScore}</td>
+                      {r.view ? (
+                        <td colSpan={2} className="px-4 py-3.5 text-center text-xs text-foreground">{markText(r.view)}</td>
+                      ) : (
+                        <>
+                          <td className="px-4 py-3.5 text-center font-mono font-medium text-foreground">{r.internalScore}</td>
+                          <td className="px-4 py-3.5 text-center font-mono font-medium text-foreground">{r.assessmentScore}</td>
+                        </>
+                      )}
+                      <td className="px-4 py-3.5 text-center font-mono font-bold text-primary">{r.view ? r.view.total ?? '—' : r.totalScore}</td>
                       <td className="px-4 py-3.5 text-center">
-                        <span className={`inline-block font-bold px-2 py-0.5 rounded text-[10px] uppercase ${
+                        {r.view && r.view.total == null ? '—' : <span className={`inline-block font-bold px-2 py-0.5 rounded text-[10px] uppercase ${
                           parseFloat(r.totalScore) >= 50 
                             ? 'bg-green-100 text-green-700' 
                             : 'bg-red-100 text-red-700'
                         }`}>
                           {parseFloat(r.totalScore) >= 50 ? 'PASS' : 'FAIL'}
-                        </span>
+                        </span>}
                       </td>
                     </tr>
                   ))}

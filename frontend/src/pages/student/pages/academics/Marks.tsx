@@ -4,6 +4,7 @@ import SectionCard from '@/pages/student/components/common/SectionCard';
 import Badge from '@/pages/student/components/common/Badge';
 import { SEMESTERS } from '@/pages/student/utils/constants';
 import { Award, TrendingUp, BookOpen, Loader2 } from 'lucide-react';
+import { markText } from '@/utils/markView';
 import { getMyMarks, getMyInternalMarks, getMarksSummary } from '@/pages/student/services/studentApi';
 
 function getGradeVariant(grade: string): 'success' | 'warning' | 'danger' | 'info' {
@@ -19,6 +20,7 @@ export default function Marks({ showHeader = true }: { showHeader?: boolean }) {
   const [subjects, setSubjects] = useState<any[]>([]);
   const [internal1, setInternal1] = useState<any[]>([]);
   const [internal2, setInternal2] = useState<any[]>([]);
+  const [finals, setFinals] = useState<any[]>([]); // lab and project sheets
   const [cgpa, setCgpa] = useState<number>(0);
   const [semGpa, setSemGpa] = useState<number>(0);
 
@@ -26,16 +28,21 @@ export default function Marks({ showHeader = true }: { showHeader?: boolean }) {
     setLoading(true);
     Promise.allSettled([
       getMyMarks({ semester: selectedSemester }),
-      getMyInternalMarks({ semester: selectedSemester, internalNumber: 1 }),
-      getMyInternalMarks({ semester: selectedSemester, internalNumber: 2 }),
+      getMyInternalMarks({ semester: selectedSemester }),
       getMarksSummary(),
-    ]).then(([marksRes, int1Res, int2Res, summaryRes]) => {
+    ]).then(([marksRes, internalRes, summaryRes]) => {
       if (marksRes.status === 'fulfilled') {
         const data = (marksRes.value as any).data || [];
         setSubjects(data);
       }
-      if (int1Res.status === 'fulfilled') setInternal1((int1Res.value as any).data || []);
-      if (int2Res.status === 'fulfilled') setInternal2((int2Res.value as any).data || []);
+      if (internalRes.status === 'fulfilled') {
+        const rows: any[] = (internalRes.value as any).data || [];
+        // lab and project marks are one sheet of their own, not Internal 1 or 2
+        const own = (r: any) => r.view && ['Lab', 'Project reviews'].includes(r.view.sheetLabel);
+        setInternal1(rows.filter((r) => !own(r) && r.internalNumber === 1));
+        setInternal2(rows.filter((r) => !own(r) && r.internalNumber === 2));
+        setFinals(rows.filter(own));
+      }
       if (summaryRes.status === 'fulfilled') {
         const summary = (summaryRes.value as any).data;
         setCgpa(summary?.cgpa || 0);
@@ -189,6 +196,7 @@ export default function Marks({ showHeader = true }: { showHeader?: boolean }) {
           {[
             { label: 'Internal 1', data: internal1 },
             { label: 'Internal 2', data: internal2 },
+            ...(finals.length ? [{ label: 'Lab & Project', data: finals }] : []),
           ].map(({ label, data }) => (
             <SectionCard key={label} title={label} subtitle="Test scores">
               {loading ? (
@@ -210,9 +218,15 @@ export default function Marks({ showHeader = true }: { showHeader?: boolean }) {
                       {data.map((row: any, i: number) => (
                         <tr key={row.id || i} className="border-b border-border last:border-0">
                           <td className="py-2 px-3">{row.subject?.subject_name || row.subjectId}</td>
-                          <td className="text-center py-2 px-3">{row.internalScore}</td>
-                          <td className="text-center py-2 px-3">{row.assessmentScore}</td>
-                          <td className="text-center py-2 px-3 font-semibold">{row.totalScore}</td>
+                          {row.view ? (
+                            <td colSpan={2} className="text-center py-2 px-3 text-xs">{markText(row.view)}</td>
+                          ) : (
+                            <>
+                              <td className="text-center py-2 px-3">{row.internalScore}</td>
+                              <td className="text-center py-2 px-3">{row.assessmentScore}</td>
+                            </>
+                          )}
+                          <td className="text-center py-2 px-3 font-semibold">{row.view ? row.view.total ?? '—' : row.totalScore}</td>
                         </tr>
                       ))}
                     </tbody>

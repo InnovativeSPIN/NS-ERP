@@ -34,27 +34,50 @@ pw.Widget _grid(List<List<dynamic>> rows, {List<double>? widths, bool Function(i
       ],
     );
 
+/// The signature picture with the date and time it was given below it; without a picture, who signed.
+pw.Widget _signed(dynamic image, dynamic at, dynamic by) => pw.Column(mainAxisSize: pw.MainAxisSize.min, children: [
+      if (_image(image) case final picture?)
+        pw.SizedBox(height: 22, child: pw.Image(picture, fit: pw.BoxFit.contain))
+      else if (at != null)
+        pw.Text('${by ?? ''}'.isEmpty ? 'Digitally signed' : 'Digitally signed by ${_t(by)}', textAlign: pw.TextAlign.center, style: const pw.TextStyle(fontSize: 6.5)),
+      if (at != null) pw.Text(_t(at), style: const pw.TextStyle(fontSize: 6.5)),
+    ]);
+
 pw.Widget _heading(String text) => pw.Container(
     decoration: pw.BoxDecoration(border: pw.Border.all(color: _blue, width: 0.7)), alignment: pw.Alignment.center, child: _cell(text, bold: true));
 
 /// Signature boxes, three in a row: the picture above its label.
-pw.Widget _signs(List<List<(String, dynamic)>> rows) => _grid([
+pw.Widget _signs(List<List<(String, dynamic, dynamic)>> rows) => _grid([
       for (final row in rows)
         [
-          for (final (label, sign) in row)
+          for (final (label, sign, signed) in row)
             pw.Container(
-              height: 52,
+              height: 58,
               padding: const pw.EdgeInsets.all(3),
               child: pw.Column(mainAxisAlignment: pw.MainAxisAlignment.end, children: [
-                if (_image(sign) case final picture?) pw.Expanded(child: pw.Image(picture, fit: pw.BoxFit.contain)),
+                _signed(sign, signed?['at'], signed?['by']),
                 pw.Text(label, style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold, color: _blue)),
               ]),
             ),
         ],
-    ], widths: [1, 1, 1]);
+    ], widths: [for (var i = 0; i < rows.first.length; i++) 1]);
 
 /// [data] is what `/staff-leave/forms/:id` returns.
-Future<Uint8List> staffFormPdf(Map data) async {
+Future<Uint8List> staffFormPdf(Map data) => staffFormsPdf([data]);
+
+/// Several forms in one file, each starting on its own page. [pages] is filled with how many each one took.
+Future<Uint8List> staffFormsPdf(List<Map> forms, [List<int>? pages]) async {
+  final doc = pw.Document();
+  for (final data in forms) {
+    final before = doc.document.pdfPageList.pages.length;
+    await _addForm(doc, data);
+    pages?.add(doc.document.pdfPageList.pages.length - before);
+  }
+  return doc.save();
+}
+
+Future<void> _addForm(pw.Document doc, Map data) async {
+  final t = data['signed'] as Map? ?? const {};
   final form = data['form'] as Map, who = data['applicant'] as Map, sum = data['summary'] as Map, s = data['signatures'] as Map;
   final d = form['details'] as Map, split = form['split'] as Map?, kind = '${form['kind']}';
   final alternates = d['alternates'] as List? ?? const [], works = d['departmentWork'] as List? ?? const [];
@@ -62,10 +85,10 @@ Future<Uint8List> staffFormPdf(Map data) async {
   final made = DateTime.parse('${form['createdAt']}').toLocal();
   String two(int n) => '$n'.padLeft(2, '0');
   final header = pw.MemoryImage((await rootBundle.load('assets/college-header.jpg')).buffer.asUint8List());
-  final principalRow = [('Signature of the Applicant', s['applicant']), ('Principal', s['principal']), ('Secretary', null)];
+  final principalRow = [('Signature of the Applicant', s['applicant'], t['applicant']), ('Principal', s['principal'], t['principal']), ('Secretary', null, null)];
   String need(String type) => d['leaveType'] == type ? '${_n(d['days'])} day${d['days'] > 1 ? 's' : ''}: $dates' : '';
 
-  final doc = pw.Document();
+  final office = data['office'] as Map?;
   doc.addPage(pw.MultiPage(
     pageFormat: PdfPageFormat.a4,
     margin: const pw.EdgeInsets.all(28),
@@ -122,7 +145,7 @@ Future<Uint8List> staffFormPdf(Map data) async {
           for (final a in alternates)
             [
               _day(a['date']), a['period'], a['className'], a['faculty'],
-              _image(a['signature']) == null ? '' : pw.Container(height: 22, padding: const pw.EdgeInsets.all(2), child: pw.Image(_image(a['signature'])!, fit: pw.BoxFit.contain)),
+              pw.Padding(padding: const pw.EdgeInsets.all(2), child: _signed(a['signature'], a['signedAt'], a['faculty'])),
             ],
           if (alternates.isEmpty) ['', '', '', '', ''],
         ], widths: [2, 1, 2, 3, 3], bold: (r, c) => r == 0),
@@ -134,15 +157,23 @@ Future<Uint8List> staffFormPdf(Map data) async {
           for (final w in works) [w['name'], w['description'], w['faculty']],
         ], bold: (r, c) => r == 0),
       ],
+      if (kind == 'permission')
+        for (final a in alternates)
+          if (a['signedAt'] != null) pw.Text(_t('${a['faculty']} signed ${a['signedAt']} for period ${a['period']}'), style: const pw.TextStyle(fontSize: 7)),
       _signs(data['byPrincipal'] == true
           ? [principalRow]
           : kind == 'permission'
-              ? [[('Staff Signature', s['applicant']), ('HOD', s['hod']), ('Principal', s['principal'])]]
+              ? [[('Staff Signature', s['applicant'], t['applicant']), ('HOD', s['hod'], t['hod']), if (t['vice'] != null) ('Vice Principal', s['vice'], t['vice']), ('Principal', s['principal'], t['principal'])]]
               : [
-                  [('Signature of the Applicant', s['applicant']), ('HOD', s['hod']), ('Vice Principal', s['vice'])],
-                  [('Principal', s['principal']), ('Joint Secretary', null), ('Secretary', null)],
+                  [('Signature of the Applicant', s['applicant'], t['applicant']), ('HOD', s['hod'], t['hod']), ('Vice Principal', s['vice'], t['vice'])],
+                  [('Principal', s['principal'], t['principal']), ('Joint Secretary', null, null), ('Secretary', null, null)],
                 ]),
+      // approved by the leave office for whoever had not signed yet
+      if (office != null)
+        pw.Padding(
+          padding: const pw.EdgeInsets.only(top: 6),
+          child: pw.Text(_t('Approved by the Leave Office: ${office['by']}, ${office['at']}'), style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold)),
+        ),
     ],
   ));
-  return doc.save();
 }

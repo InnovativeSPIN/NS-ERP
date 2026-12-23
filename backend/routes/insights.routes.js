@@ -143,15 +143,18 @@ const queryView = (q) => ({
 });
 const withStudent = [{ model: models.Student, as: 'student', attributes: ['firstName', 'lastName', 'rollNumber'] }];
 
+// A query shows only to the staff member it was sent to (the HOD does not see the department's queries)
+const ownQueries = (user) => ({ facultyId: user.faculty_id });
+
 router.get('/queries', authorize('faculty', 'department-admin'), asyncHandler(async (req, res) => {
-  const rows = await models.StudentQuery.findAll({ where: await queryScope(req.user), include: withStudent, order: [['createdAt', 'DESC']] });
+  const rows = await models.StudentQuery.findAll({ where: ownQueries(req.user), include: withStudent, order: [['createdAt', 'DESC']] });
   res.json({ success: true, data: rows.map(queryView) });
 }));
 
 router.put('/queries/:id/reply', authorize('faculty', 'department-admin'), asyncHandler(async (req, res, next) => {
   const reply = String(req.body.reply || '').trim();
   if (!reply || reply.length > 2000) return next(new ErrorResponse('A reply of 1 to 2000 characters is required', 400));
-  const query = await models.StudentQuery.findOne({ where: { id: req.params.id, ...(await queryScope(req.user)) }, include: withStudent });
+  const query = await models.StudentQuery.findOne({ where: { id: req.params.id, ...ownQueries(req.user) }, include: withStudent });
   if (!query) return next(new ErrorResponse('Query not found', 404));
   await query.update({ reply, status: 'replied', repliedAt: new Date() });
   await models.StudentNotification.create({ studentId: query.studentId, type: 'academic', title: `Reply to your ${query.subject} query`, message: reply, priority: 'medium', referenceId: query.id, referenceType: 'student_query' });
@@ -170,7 +173,13 @@ const staffFor = async (student) => {
       UNION ALL SELECT faculty_id, 'Subject teacher', 4 FROM faculty_subject_assignments WHERE class_id = :c AND status = 'active'
       UNION ALL SELECT s.faculty_id, 'Subject teacher', 4 FROM timetable_master_slots s JOIN timetable_master m ON m.id = s.master_id WHERE m.class_id = :c AND m.status = 'active'
     ) x JOIN faculty_profiles f ON f.faculty_id = x.id AND f.status <> 'retired' ORDER BY x.ord, f.Name`, { d: student.departmentId || 0, c: student.classId || 0, s: student.id });
-  return rows.filter((r, i) => rows.findIndex((o) => o.id === r.id) === i);
+  const subjects = await run(`
+    SELECT x.fid, GROUP_CONCAT(DISTINCT sub.subject_name ORDER BY sub.subject_name SEPARATOR ', ') names FROM (
+      SELECT faculty_id fid, subject_id FROM faculty_subject_assignments WHERE class_id = :c AND status = 'active'
+      UNION SELECT s.faculty_id, s.subject_id FROM timetable_master_slots s JOIN timetable_master m ON m.id = s.master_id WHERE m.class_id = :c AND m.status = 'active'
+    ) x JOIN subjects sub ON sub.id = x.subject_id GROUP BY x.fid`, { c: student.classId || 0 });
+  const byFaculty = new Map(subjects.map((r) => [r.fid, r.names]));
+  return rows.filter((r, i) => rows.findIndex((o) => o.id === r.id) === i).map((r) => ({ ...r, subject: byFaculty.get(r.id) || 'Nil' }));
 };
 
 router.get('/my-queries', authorize('student'), asyncHandler(async (req, res) => {
@@ -178,18 +187,18 @@ router.get('/my-queries', authorize('student'), asyncHandler(async (req, res) =>
     staffFor(req.user),
     models.StudentQuery.findAll({ where: { studentId: req.user.id }, order: [['createdAt', 'DESC']] }),
   ]);
+  const names = new Map(staff.map((p) => [p.id, p]));
   const people = rows.length ? await models.Faculty.findAll({ where: { faculty_id: rows.map((q) => q.facultyId) }, attributes: ['faculty_id', 'Name'] }) : [];
-  const names = new Map(people.map((p) => [p.faculty_id, p.Name]));
-  res.json({ success: true, data: { staff, queries: rows.map((q) => ({ ...queryView(q), to: names.get(q.facultyId) || '' })) } });
+  const called = new Map(people.map((p) => [p.faculty_id, p.Name]));
+  res.json({ success: true, data: { staff, queries: rows.map((q) => ({ ...queryView(q), to: called.get(q.facultyId) || '', toSubject: names.get(q.facultyId)?.subject || 'Nil' })) } });
 }));
 
 router.post('/my-queries', authorize('student'), asyncHandler(async (req, res) => {
-  const subject = String(req.body.subject || '').trim();
   const message = String(req.body.message || '').trim();
-  if (!subject || subject.length > 200) throw new ErrorResponse('A subject of 1 to 200 characters is required', 400);
   if (!message || message.length > 2000) throw new ErrorResponse('A message of 1 to 2000 characters is required', 400);
   const to = (await staffFor(req.user)).find((p) => p.id === Number(req.body.facultyId));
   if (!to) throw new ErrorResponse('Choose your HOD, mentor, class in-charge or one of your teachers', 400);
+  const subject = to.subject; // the subject is the chosen staff member's, it is not typed
   const query = await models.StudentQuery.create({ studentId: req.user.id, facultyId: to.id, subject, message });
   const hod = (await models.Faculty.findByPk(to.id, { attributes: ['role_id'] }))?.role_id === 7;
   await notify({

@@ -42,21 +42,31 @@ Future<void> askHourCover(BuildContext context) async {
   }
   if (!context.mounted) return;
   final slots = {for (final s in _rows(data['slots'])) 'P${s['periodLabel']}: ${s['subjectCode']} (${s['className']})': s};
-  final staff = {for (final f in _rows(data['substitutes'])) '${f['name'] ?? f['Name']}': f['facultyId'] ?? f['faculty_id'] ?? f['id']};
   if (slots.isEmpty) return showSnack(context, 'You have no hours on $day', error: true);
+  // the hour first: who can take it depends on its class
+  final hour = await showDialog<String>(
+    context: context,
+    builder: (c) => SimpleDialog(title: const Text('Which hour?'), children: [
+      for (final k in slots.keys) SimpleDialogOption(onPressed: () => Navigator.pop(c, k), child: Text(k)),
+    ]),
+  );
+  if (hour == null || !context.mounted) return;
+  final staff = {
+    for (final f in _rows(data['substitutes']))
+      if (f['own'] == true || (f['classes'] as List).contains(slots[hour]!['classId'])) '${f['Name']}': f['faculty_id'],
+  };
   await FormPage.open(
     context,
     FormPage(
-      title: 'Hour cover for $day',
+      title: 'Hour cover for $day, $hour',
       initial: const {'type': 'Leave'},
       fields: [
-        Field('slot', 'Hour', kind: FieldKind.choice, options: slots.keys.toList(), required: true),
         Field('who', 'Colleague', kind: FieldKind.choice, options: staff.keys.toList(), required: true),
         const Field('type', 'Reason type', kind: FieldKind.choice, options: _reasons, required: true),
         const Field('reason', 'Reason', kind: FieldKind.multiline, required: true),
       ],
       onSave: (v, _) {
-        final s = slots[v['slot']]!;
+        final s = slots[hour]!;
         return Api.instance.post('/hour-alterations', data: {
           'classId': s['classId'],
           'masterId': s['masterId'],

@@ -84,6 +84,7 @@ interface AllocationFormState {
   total_hours: string;
   no_of_periods: string;
   batch: string;           // batch year
+  regulation: string;      // '2021' | '2025': decides the internal mark sheet
 }
 
 const SUBJECT_TYPES = [
@@ -142,10 +143,21 @@ export default function SubjectAllocation() {
     total_hours: '45',
     no_of_periods: '3',
     batch: new Date().getFullYear().toString(),
+    regulation: '2021',
   });
   const [facultyDeptFilter, setFacultyDeptFilter] = useState('all');
   const [replacingId, setReplacingId] = useState<number | null>(null); // allocation being edited
   const [saving, setSaving] = useState(false);
+
+  // the Super Admin's regulation for the subject, when set, is the one used
+  const subjectRegulation = (subjects as any[]).find(s => String(s.id) === allocForm.subject_id)?.regulation as string | undefined;
+
+  // otherwise an existing allocation keeps its regulation unless the HOD changes it
+  useEffect(() => {
+    if (!showAllocModal) return;
+    const existing = allocations.find(a => String(a.subject_id) === allocForm.subject_id && String(a.class_id) === allocForm.class_id);
+    if (existing?.regulation) setAllocForm(f => ({ ...f, regulation: existing.regulation }));
+  }, [showAllocModal, allocForm.subject_id, allocForm.class_id, allocations]);
 
   // ── Fetch helpers ──────────────────────────────────────────────────────────
 
@@ -366,6 +378,7 @@ export default function SubjectAllocation() {
       total_hours: '45',
       no_of_periods: '3',
       batch: subjectData.batch || '',
+      regulation: '2021',
     });
 
     // Fetch classes - if semester exists, filter by it; otherwise fetch all
@@ -427,6 +440,7 @@ export default function SubjectAllocation() {
         year: yearValue,
         total_hours: parseInt(allocForm.total_hours) || 45,
         no_of_periods: parseInt(allocForm.no_of_periods) || 3,
+        regulation: allocForm.regulation,
       };
 
       // Include batch only if it exists on the subject
@@ -1154,6 +1168,7 @@ export default function SubjectAllocation() {
                                         total_hours: (allocation?.total_hours || '45').toString(),
                                         no_of_periods: (allocation?.no_of_periods || '3').toString(),
                                         batch: '',
+                                        regulation: allocation?.regulation || '2021',
                                       });
                                       setAllocatingSubject({
                                         id: mapping.subject_id,
@@ -1263,7 +1278,7 @@ export default function SubjectAllocation() {
                             </td>
                             <td className="px-5 py-3 text-gray-500">{alloc.semester}</td>
                             <td className="px-5 py-3 text-gray-500">{alloc.academic_year}</td>
-                            <td className="px-5 py-3 text-gray-500">{alloc.total_hours}h / {alloc.no_of_periods}p</td>
+                            <td className="px-5 py-3 text-gray-500">{alloc.total_hours}h / {alloc.no_of_periods}p<div className="text-xs text-gray-400">R{alloc.regulation || '2021'}</div></td>
                             <td className="px-5 py-3">
                               <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${
                                 alloc.status === 'active' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'
@@ -1459,6 +1474,21 @@ export default function SubjectAllocation() {
                       className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#511414]/30"
                     />
                   </div>
+                </div>
+
+                <div>
+                  <label htmlFor="alloc-regulation" className="block text-sm font-semibold text-gray-700 mb-2">Regulation *</label>
+                  <select
+                    id="alloc-regulation"
+                    value={subjectRegulation || allocForm.regulation}
+                    disabled={!!subjectRegulation}
+                    onChange={e => setAllocForm(f => ({ ...f, regulation: e.target.value }))}
+                    className="w-full border rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#511414]/30"
+                  >
+                    <option value="2021">Regulation 2021</option>
+                    <option value="2025">Regulation 2025</option>
+                  </select>
+                  <p className="text-xs text-gray-400 mt-1">{subjectRegulation ? 'Set for this subject by the Super Admin.' : 'Decides how the staff member enters internal marks.'}</p>
                 </div>
 
                 {/* Batch Year */}

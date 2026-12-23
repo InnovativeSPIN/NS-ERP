@@ -67,7 +67,8 @@ const menuItems = [
   { title: "On-Duty Form", url: "/admin/department-admin/leave-forms/od", icon: Contact },
   { title: "Permission Form", url: "/admin/department-admin/leave-forms/permission", icon: Clock },
   { title: "Leave Application", url: "/admin/department-admin/leave", icon: CalendarDays },
-  { title: "Assessments", url: "/admin/department-admin/assessments", icon: FileText },
+  ...([['invigilation', 'Invigilation Schedule'], ['papers', 'Question Papers'], ['marks', 'Internal Marks'], ['evaluation', 'Evaluation']]
+    .map(([tab, title]) => ({ title, url: `/admin/department-admin/assessments?tab=${tab}`, icon: FileText, group: 'Assessments' }))),
   { title: "Class In-charge", url: "/admin/department-admin/class-incharge", icon: Users },
   { title: "Mentorship", url: "/admin/department-admin/mentor", icon: GraduationCap },
   { title: "Mentorship Allocation", url: "/admin/department-admin/mentorship-allocation", icon: UserPlus },

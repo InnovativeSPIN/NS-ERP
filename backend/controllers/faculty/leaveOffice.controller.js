@@ -12,8 +12,11 @@ import { entriesOf, adjustmentsOf } from './staffLeaveForm.controller.js';
 const select = (sql, replacements = {}) => sequelize.query(sql, { replacements, type: sequelize.QueryTypes.SELECT });
 const today = () => String(todayLocal()).slice(0, 10);
 
-export const superAdminOnly = (req, res, next) => (String(req.user.role).toLowerCase().replace(/[-_]/g, '') === 'superadmin'
-  ? next() : next(new ErrorResponse('Only the Super Admin can open this', 403)));
+const only = (roles, who) => (req, res, next) => (roles.includes(String(req.user.role).toLowerCase().replace(/[-_]/g, ''))
+  ? next() : next(new ErrorResponse(`Only the ${who} can open this`, 403)));
+// changing anything is the Super Admin's; the Leave Admin only reads and prints
+export const superAdminOnly = only(['superadmin'], 'Super Admin');
+export const leaveOffice = only(['superadmin', 'leaveadmin'], 'leave office');
 
 const KIND = { cl: 'Casual leave', od: 'On duty', permission: 'Permission' };
 const STATUS = {
@@ -22,6 +25,9 @@ const STATUS = {
   cancel_requested: 'Cancellation requested', reversed: 'Reversed',
 };
 const FIELD = { cl: 'CL of the month', overall_cl: 'Overall CL balance', lop: 'Loss of pay', od: 'On duty', permission: 'Permission' };
+
+const SEAT = { hod: 'HOD', vice: 'Vice Principal', principal: 'Principal' };
+const when = (at) => new Date(at).toLocaleString('en-GB', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
 
 const staffList = (where = '', values = {}) => select(
   `SELECT f.faculty_id id, f.faculty_college_code code, f.Name name, f.designation, f.department_id departmentId,
@@ -42,15 +48,18 @@ async function records(facultyId = 0) {
             COALESCE(d.short_name, d.full_name, '-') department
        FROM leaves l JOIN faculty_profiles f ON f.faculty_id = l.applicantId LEFT JOIN departments d ON d.id = f.department_id
       WHERE l.applicantType = 'faculty' ${facultyId ? 'AND l.applicantId = :facultyId' : ''}`, { facultyId });
+  const proved = new Set((await select('SELECT form_id id FROM staff_leave_proofs')).map((p) => p.id));
   const day = (v) => String(v instanceof Date ? v.toISOString() : v || '').slice(0, 10);
   return [
     ...forms.map((r) => {
       const details = typeof r.details === 'string' ? JSON.parse(r.details) : r.details || {};
       const approval = [r.decided_by && `By ${r.decided_by}`, r.remarks,
+        ...Object.entries(details.signed || {}).map(([seat, x]) => `${SEAT[seat]} signed ${when(x.at)}`),
+        details.office && `Leave office approved ${when(details.office.at)}`,
         details.cancel && `Cancel reason: ${details.cancel.reason}`,
         details.reversal && `${details.reversal.approved ? 'Reversed' : 'Reversal refused'} by ${details.reversal.by} on ${day(details.reversal.at)}${details.reversal.remarks ? `: ${details.reversal.remarks}` : ''}`];
       return {
-        key: `F${r.id}`, formId: r.id, facultyId: r.faculty_id, name: r.name, code: r.code, department: r.department,
+        key: `F${r.id}`, hasProof: proved.has(r.id), formId: r.id, facultyId: r.faculty_id, name: r.name, code: r.code, department: r.department,
         type: r.kind === 'cl' && details.leaveType !== 'CL' ? `Leave (${details.leaveType})` : KIND[r.kind] || r.kind,
         from: r.from_date, to: r.to_date, days: r.kind === 'permission' ? 0 : details.days ?? 1, reason: details.purpose || '',
         status: r.status, statusText: STATUS[r.status] || r.status, approval: approval.filter(Boolean).join(' · '), applied: day(r.created_at),
@@ -63,6 +72,23 @@ async function records(facultyId = 0) {
     })),
   ].sort((a, b) => b.applied.localeCompare(a.applied) || b.from.localeCompare(a.from));
 }
+
+/** Every student leave request, newest first. */
+const studentRecords = () => select(
+  `SELECT l.id, CONCAT_WS(' ', p.firstName, p.lastName) name, p.rollNumber code, COALESCE(d.short_name, d.full_name, '-') department,
+          CONCAT_WS(' ', c.name, c.section) className, l.leaveType type, DATE_FORMAT(l.startDate, '%Y-%m-%d') \`from\`,
+          DATE_FORMAT(l.endDate, '%Y-%m-%d') \`to\`, l.totalDays days, l.reason, l.overall_status status, DATE_FORMAT(l.createdAt, '%Y-%m-%d') applied
+     FROM student_leaves l JOIN student_profile p ON p.id = l.studentId
+     LEFT JOIN departments d ON d.id = p.departmentId LEFT JOIN classes c ON c.id = l.classId
+    ORDER BY l.startDate DESC, l.id DESC`);
+
+export const getStudentRecords = asyncHandler(async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json({ success: true, data: await studentRecords() });
+});
+
+/** Leave falling anywhere inside the two dates (either may be empty). */
+const within = (from, to) => (r) => (!to || r.from <= to) && (!from || r.to >= from);
 
 async function balances(staff) {
   const ids = staff.map((s) => s.id);
@@ -108,16 +134,22 @@ const RECORD_HEAD = ['Staff', 'Code', 'Department', 'Type', 'From', 'To', 'Days'
 const recordCells = (r) => [r.name, r.code || '', r.department, r.type, r.from, r.to, r.days ?? '', r.reason, r.statusText, r.approval, r.applied];
 const CHANGE_HEAD = ['Date', 'Staff', 'Code', 'Department', 'Change', 'Days', 'Month', 'Why', 'By'];
 
-/** `type`: statement | departments | balances | transactions | cancellations | institution. `format=xlsx` downloads a workbook. */
+/** `type`: register (by dates; staff and students) | statement | departments | balances | transactions | cancellations | institution. `format=xlsx` downloads a workbook. */
 export const getReport = asyncHandler(async (req, res, next) => {
   const type = String(req.query.type || 'institution');
   const departmentId = Number(req.query.department) || 0;
+  const [from, to] = [req.query.from, req.query.to].map((v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : ''));
+  const departmentName = String(req.query.departmentName || '');
+  if (from && to && to < from) return next(new ErrorResponse('The To date is before the From date', 400));
   const staff = type === 'statement'
     ? [await oneStaff(req.query.faculty)].filter(Boolean)
     : await staffList(departmentId ? 'AND f.department_id = :departmentId' : '', { departmentId });
   if (type === 'statement' && !staff.length) return next(new ErrorResponse('Choose a staff member', 400));
   const ids = new Set(staff.map((s) => s.id));
-  const all = (await records(type === 'statement' ? staff[0].id : 0)).filter((r) => ids.has(r.facultyId));
+  const all = (await records(type === 'statement' ? staff[0].id : 0)).filter((r) => ids.has(r.facultyId)).filter(within(from, to));
+  const chosen = (r) => !departmentName || r.department === departmentName;
+  const byDepartment = (rows) => rows.filter(chosen).sort((a, b) => a.department.localeCompare(b.department) || a.from.localeCompare(b.from));
+  const students = type === 'register' ? byDepartment((await studentRecords()).filter(within(from, to))) : [];
   const accounts = await balances(staff);
   const changes = (await StaffLeaveAdjustment.findAll({ order: [['id', 'DESC']], raw: true })).filter((a) => ids.has(a.faculty_id));
   const who = new Map(staff.map((s) => [s.id, s]));
@@ -127,6 +159,11 @@ export const getReport = asyncHandler(async (req, res, next) => {
   const moves = all.filter((r) => r.formId && ['approved', 'cancel_requested', 'reversed'].includes(r.status))
     .map((r) => [r.applied, r.name, r.code || '', r.department, r.status === 'reversed' ? `${r.type} reversed (restored)` : `${r.type} taken`, r.days, r.from.slice(0, 7), r.reason, r.approval]);
   const table = {
+    register: { heading: 'Staff leave, on duty and permission', head: RECORD_HEAD, rows: byDepartment(all).map(recordCells) },
+    students: {
+      heading: 'Student leave', head: ['Student', 'Roll number', 'Department', 'Class', 'Type', 'From', 'To', 'Days', 'Reason', 'Status', 'Applied on'],
+      rows: students.map((r) => [r.name, r.code || '', r.department, r.className, r.type, r.from, r.to, Number(r.days), r.reason, r.status, r.applied]),
+    },
     records: { heading: 'Leave records', head: RECORD_HEAD, rows: all.map(recordCells) },
     balances: { heading: 'Leave balances', head: ['Staff', 'Code', 'Department', ...BALANCE_HEAD], rows: accounts.map((r) => [r.name, r.code || '', r.department, ...balanceCells(r)]) },
     departments: {
@@ -141,7 +178,9 @@ export const getReport = asyncHandler(async (req, res, next) => {
     transactions: { heading: 'Transaction history', head: CHANGE_HEAD.map((h) => (h === 'By' ? 'Approved or changed by' : h)), rows: [...changeRows, ...moves].sort((a, b) => String(b[0]).localeCompare(String(a[0]))) },
     cancellations: { heading: 'Cancellations and reversals', head: RECORD_HEAD, rows: all.filter((r) => ['cancelled', 'cancel_requested', 'reversed'].includes(r.status) || r.approval.includes('Reversal refused')).map(recordCells) },
   };
+  const period = from && from === to ? `Daily leave report: ${from}` : `Leave report${from ? ` from ${from}` : ''}${to ? ` to ${to}` : ''}`;
   const REPORTS = {
+    register: [departmentName ? `${period} (${departmentName})` : period, [table.register, table.students]],
     statement: [`Leave statement: ${staff[0]?.name}`, [table.balances, table.records, table.transactions]],
     departments: ['Department-wise leave summary', [table.departments]],
     balances: ['Leave balance details', [table.balances]],

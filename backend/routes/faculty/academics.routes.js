@@ -36,6 +36,7 @@ import {
 
 import {
   getAssessmentStudents,
+  getAssessmentScheme,
   saveAssessmentMarks,
   submitAssessmentMarks,
   getFacultySubmissions
@@ -115,6 +116,7 @@ router.get('/course-files/:id/download', downloadCourseFile);
 router.post('/coverage-tracking', recordCoverageTracking);
 
 // ==================== INTERNAL ASSESSMENT ROUTES ====================
+router.get('/assessment/scheme', getAssessmentScheme);
 router.get('/assessment/students', getAssessmentStudents);
 router.post('/assessment/marks/save', saveAssessmentMarks);
 router.post('/assessment/marks/submit', submitAssessmentMarks);

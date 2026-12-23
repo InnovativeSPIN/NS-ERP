@@ -1,7 +1,7 @@
 // The college timetable sheet (NAC/TLP-06a) as a PDF, drawn from the sheet the server builds.
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { addCollegeHeader } from '@/utils/collegeHeader';
+import logoUrl from '@/assets/college-logo.jpg';
 
 export type Sheet = {
   kind: 'class' | 'faculty'; fileName: string; title: string; year: string;
@@ -10,32 +10,66 @@ export type Sheet = {
   rows: { day: string; cells: { text?: string; span: number; gap?: boolean }[] }[];
   subjects: { head: string[]; groups: { title: string; rows: string[][] }[] };
   notes: string[]; signs: string[];
+  letterhead: string[]; formBox: [string, string][];
 };
 
 const M = 10; // margin, mm
 const W = 210 - 2 * M;
 const line = 0.25;
 
+const loadLogo = () => new Promise<HTMLImageElement>((resolve, reject) => {
+  const img = new Image();
+  img.onload = () => resolve(img);
+  img.onerror = () => reject(new Error('The college logo could not be loaded'));
+  img.src = logoUrl;
+});
+
+/** The header box of the college form. Returns where the content below it starts. */
+async function headerBox(doc: jsPDF, sheet: Sheet, top: number) {
+  const logoW = 30; const tableW = 46; const h = 28; const titleH = 7;
+  const centre = M + logoW + (W - logoW - tableW) / 2;
+  doc.rect(M, top, W, h + titleH);
+  doc.line(M, top + h, M + W, top + h);
+  doc.line(M + W - tableW, top, M + W - tableW, top + h);
+  const img = await loadLogo();
+  const w = logoW - 4;
+  const lh = (img.naturalHeight * w) / img.naturalWidth;
+  doc.addImage(img, 'JPEG', M + 2, top + (h - lh) / 2, w, lh);
+  sheet.letterhead.forEach((t, i) => {
+    doc.setFont('times', i === 1 ? 'bold' : 'normal');
+    doc.setFontSize(i === 1 ? 12 : 9);
+    // never wider than its box
+    while (doc.getTextWidth(t) > W - logoW - tableW - 2 && doc.getFontSize() > 6) doc.setFontSize(doc.getFontSize() - 0.25);
+    doc.text(t, centre, top + 5 + i * 5, { align: 'center' });
+  });
+  doc.setFont('times', 'normal'); doc.setFontSize(9);
+  sheet.formBox.forEach(([label, value], i) => {
+    const y = top + (i * h) / 4;
+    doc.rect(M + W - tableW, y, 20, h / 4);
+    doc.rect(M + W - tableW + 20, y, tableW - 20, h / 4);
+    doc.text(label, M + W - tableW + 1.5, y + 4.7);
+    doc.text(value, M + W - tableW + 21.5, y + 4.7);
+  });
+  doc.setFont('times', 'bolditalic'); doc.setFontSize(11);
+  doc.text(sheet.title, 105, top + h + 4.8, { align: 'center' });
+  return top + h + titleH;
+}
+
 export async function sheetPdf(sheet: Sheet): Promise<jsPDF> {
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   doc.setFont('times', 'normal');
   doc.setLineWidth(line);
-  let y = (await addCollegeHeader(doc, 6)) - 2;
-
-  // Format No. / Rev. No. / Date / Page
-  const parts = ['Format No. NAC/TLP-06a', 'Rev. No. 01', 'Date 01-07-2024', 'Page 7 of 13'];
-  doc.setFontSize(8);
-  parts.forEach((t, i) => { doc.rect(M + (i * W) / 4, y, W / 4, 6); doc.text(t, M + (i * W) / 4 + W / 8, y + 4, { align: 'center' }); });
-  y += 11;
+  let y = (await headerBox(doc, sheet, 8)) + 5;
 
   doc.setFont('times', 'bold');
-  doc.setFontSize(13); doc.text(sheet.title, 105, y, { align: 'center' }); y += 6;
-  doc.setFontSize(10.5); doc.text(sheet.year, 105, y, { align: 'center' }); y += 6;
+  doc.setFontSize(10.5); doc.text(sheet.year, 105, y, { align: 'center' }); y += 7;
   doc.setFontSize(10);
   for (const [[a, b], [c, d]] of sheet.info) {
     if (a) doc.text(`${a} : ${b}`, M + 4, y);
-    if (c) doc.text(`${c} : ${d}`, 105 + 8, y);
-    y += 5.5;
+    // a teacher's list of rooms can need a second line
+    const right = c ? doc.splitTextToSize(`${c} : ${d}`, W / 2 - 10) as string[] : [];
+    doc.text(right, 105 + 8, y);
+    y += Math.max(1, right.length) * 5.5;
   }
   y += 2;
 

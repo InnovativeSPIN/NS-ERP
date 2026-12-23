@@ -48,7 +48,7 @@ class StudentQueriesPage extends ConsumerWidget {
                 final q = rows[i];
                 return SectionCard(
                   title: '${q['subject']}',
-                  subtitle: 'To ${(q['to'] ?? '').toString().isEmpty ? 'staff' : q['to']}  •  ${q['date']}',
+                  subtitle: 'To ${(q['to'] ?? '').toString().isEmpty ? 'staff' : q['to']} (${q['toSubject'] ?? 'Nil'})  •  ${q['date']}',
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     StatusChip('${q['status']}'),
                     const SizedBox(height: 8),
@@ -126,10 +126,14 @@ class _AskState extends State<_AskSheet> {
               initialValue: _to,
               decoration: const InputDecoration(labelText: 'Send to'),
               items: [for (final s in widget.staff) DropdownMenuItem(value: s['id'], child: Text('${s['name']} (${s['role']})', overflow: TextOverflow.ellipsis))],
-              onChanged: (v) => setState(() => _to = v),
+              onChanged: (v) => setState(() {
+                _to = v;
+                // the chosen staff member's subject goes into the Subject box
+                _subject.text = '${widget.staff.firstWhere((s) => s['id'] == v, orElse: () => const {})['subject'] ?? ''}';
+              }),
             ),
             const SizedBox(height: 12),
-            TextField(controller: _subject, maxLength: 200, decoration: const InputDecoration(labelText: 'Subject')),
+            TextField(controller: _subject, readOnly: true, decoration: const InputDecoration(labelText: 'Subject', hintText: 'Choose who to send to first')),
             TextField(controller: _message, maxLength: 2000, minLines: 4, maxLines: 8, decoration: const InputDecoration(labelText: 'Your question')),
             const SizedBox(height: 8),
             SizedBox(width: double.infinity, child: FilledButton(onPressed: _busy ? null : _send, child: Text(_busy ? 'Sending...' : 'Send query'))),

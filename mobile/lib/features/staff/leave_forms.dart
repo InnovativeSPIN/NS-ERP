@@ -1,8 +1,10 @@
 // Leave on the app, the same as the website: the Casual Leave, On-Duty and Permission forms, the approvals,
 // and the Super Admin's leave office. Everything here talks to /staff-leave.
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -30,6 +32,9 @@ String _day(dynamic iso) => '$iso'.length < 10 ? '$iso' : '$iso'.substring(0, 10
 String _dates(_Row f) => f['from_date'] == f['to_date'] ? _day(f['from_date']) : '${_day(f['from_date'])} to ${_day(f['to_date'])}';
 List<_Row> _rows(dynamic v) => [for (final e in v as List? ?? const []) Map<String, dynamic>.from(e as Map)];
 const _muted = TextStyle(color: AppColors.muted, fontSize: 13);
+
+/// A colleague of one's own department, or one who teaches that class.
+bool _canCover(Map s, dynamic classId) => s['own'] == true || (s['classes'] as List).contains(classId);
 
 final myLeaveFormsProvider = FutureProvider.autoDispose<_Row>((ref) async => Map<String, dynamic>.from(await Api.instance.data('/staff-leave/me') as Map));
 final leaveFormQueueProvider = FutureProvider.autoDispose<List<_Row>>((ref) async => _rows((await Api.instance.data('/staff-leave/approvals') as Map)['waiting']));
@@ -66,7 +71,8 @@ class ApprovedByMe extends ConsumerWidget {
                   const SizedBox(height: 6),
                   ..._formLines(f),
                   for (final h in f['hours'] as List? ?? const []) Text('${_day(h['date'])}, period ${h['periodLabel']}: ${h['substitute']}', style: _muted),
-                  TextButton.icon(icon: const Icon(Icons.download_outlined, size: 18), label: const Text('Download'), onPressed: () => _download(context, f)),
+                  if (f['hasProof'] == true) TextButton.icon(icon: const Icon(Icons.attach_file, size: 18), label: const Text('Proof'), onPressed: () => _proof(context, f)),
+                  if (_inForce(f)) TextButton.icon(icon: const Icon(Icons.download_outlined, size: 18), label: const Text('Download'), onPressed: () => _download(context, f)),
                 ]),
               ),
             for (final s in students)
@@ -119,11 +125,31 @@ String _splitText(dynamic split) => [
     ].join(' · ');
 
 /// The college form as the website prints it, saved where the person chooses.
+/// The server joins each proof after its form, the same file the website gives.
+Future<Uint8List> _joined(String path, Uint8List bytes) async {
+  try {
+    final res = await Api.instance.dio.post<List<int>>('/staff-leave/forms/$path',
+        data: Stream.value(bytes),
+        options: Options(contentType: 'application/pdf', headers: {Headers.contentLengthHeader: bytes.length}, responseType: ResponseType.bytes));
+    return Uint8List.fromList(res.data!);
+  } on DioException {
+    throw ApiException('The proof could not be added to the form');
+  }
+}
+
 Future<void> _download(BuildContext context, _Row f) => _send(context, () async {
       final data = await Api.instance.data('/staff-leave/forms/${f['id']}') as Map;
-      final bytes = await staffFormPdf(data);
+      var bytes = await staffFormPdf(data);
+      if (data['hasProof'] == true) bytes = await _joined('${f['id']}/pdf', bytes);
       if (context.mounted) await saveFileAs(context, '${f['kind']}-form-${f['from_date']}.pdf', bytes);
     });
+
+Future<void> _proof(BuildContext context, _Row f) => _send(context, () async {
+      final p = await Api.instance.data('/staff-leave/forms/${f['id']}/proof') as Map;
+      if (context.mounted) await saveFileAs(context, '${p['name']}', base64Decode('${p['data']}'));
+    });
+
+bool _inForce(_Row f) => f['status'] == 'approved' || f['status'] == 'cancel_requested';
 
 List<Widget> _formLines(_Row f) {
   final details = f['details'] as Map? ?? const {};
@@ -158,7 +184,7 @@ class LeaveFormsPage extends ConsumerWidget {
       context: context,
       builder: (c) => SimpleDialog(title: const Text('Give this class to'), children: [
         for (final s in staff)
-          if (s['id'] != hour['substituteId'])
+          if (s['id'] != hour['substituteId'] && _canCover(s, hour['classId']))
             (s['busy'] as List).contains(key)
                 ? SimpleDialogOption(child: Text('${s['name']} (not free)', style: _muted))
                 : SimpleDialogOption(onPressed: () => Navigator.pop(c, s['id']), child: Text('${s['name']}')),
@@ -177,7 +203,7 @@ class LeaveFormsPage extends ConsumerWidget {
       context: context,
       builder: (c) => SimpleDialog(title: const Text('Give this work to'), children: [
         for (final s in staff)
-          if (s['id'] != work['facultyId']) SimpleDialogOption(onPressed: () => Navigator.pop(c, s['id']), child: Text('${s['name']}')),
+          if (s['own'] == true && s['id'] != work['facultyId']) SimpleDialogOption(onPressed: () => Navigator.pop(c, s['id']), child: Text('${s['name']}')),
       ]),
     );
     if (id == null || !context.mounted) return;
@@ -229,10 +255,8 @@ class LeaveFormsPage extends ConsumerWidget {
                       if (w['status'] == 'rejected' && !_dead.contains(f['status']))
                         TextButton(onPressed: () => _reassignWork(context, ref, f, i, w as Map), child: Text('Give "${w['name']}" to someone else')),
                     Wrap(spacing: 4, children: [
-                      TextButton.icon(
-                          icon: const Icon(Icons.download_outlined, size: 18),
-                          label: const Text('Download'),
-                          onPressed: () => _download(context, f)),
+                      if (f['hasProof'] == true) TextButton.icon(icon: const Icon(Icons.attach_file, size: 18), label: const Text('Proof'), onPressed: () => _proof(context, f)),
+                      if (_inForce(f)) TextButton.icon(icon: const Icon(Icons.download_outlined, size: 18), label: const Text('Download'), onPressed: () => _download(context, f)),
                       if (!_dead.contains(f['status']) && f['status'] != 'cancel_requested')
                         TextButton(onPressed: () => _cancel(context, ref, f), child: Text(f['status'] == 'approved' ? 'Request cancellation' : 'Cancel')),
                     ]),
@@ -266,6 +290,7 @@ class _ApplyState extends State<_ApplyPage> {
   DateTime? _from, _to;
   final _purpose = TextEditingController(), _place = TextEditingController(), _address = TextEditingController();
   List<_Row> _periods = [], _staff = [];
+  Map<String, String>? _proofFile;
   final Map<String, dynamic> _chosen = {};
   final List<_Row> _works = [];
   String? _clUsed, _usedNow, _error;
@@ -349,6 +374,18 @@ class _ApplyState extends State<_ApplyPage> {
     _load();
   }
 
+  Future<void> _pickProof() async {
+    final r = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['pdf', 'png', 'jpg', 'jpeg']);
+    if (r.isEmpty || !mounted) return;
+    final file = r.first;
+    final bytes = await file.readAsBytes();
+    if (!mounted) return;
+    if (bytes.length > 5 * 1024 * 1024) return showSnack(context, 'The proof file must be 5 MB or less', error: true);
+    final ext = file.name.split('.').last.toLowerCase();
+    final mime = ext == 'pdf' ? 'application/pdf' : ext == 'png' ? 'image/png' : 'image/jpeg';
+    setState(() => _proofFile = {'name': file.name, 'data': 'data:$mime;base64,${base64Encode(bytes)}'});
+  }
+
   Future<void> _submit() async {
     setState(() => _busy = true);
     final ok = await _send(context, () => Api.instance.post('/staff-leave/forms', data: {
@@ -359,6 +396,7 @@ class _ApplyState extends State<_ApplyPage> {
           'address': _address.text.trim(),
           'substitutes': _chosen,
           'departmentWork': _works,
+          if (_proofFile != null) 'proof': _proofFile,
         }), _periods.isEmpty ? 'Form submitted for approval' : 'Sent to the staff you chose');
     if (!mounted) return;
     ok ? Navigator.pop(context) : setState(() => _busy = false);
@@ -399,7 +437,7 @@ class _ApplyState extends State<_ApplyPage> {
     final ready = _loaded &&
         (_kind != 'cl' || leaveType != null) &&
         _purpose.text.trim().isNotEmpty &&
-        (_kind != 'od' || _place.text.trim().isNotEmpty) &&
+        (_kind != 'od' || (_place.text.trim().isNotEmpty && _proofFile != null)) &&
         _periods.every((p) => _chosen[p['key']] != null) &&
         _works.every((w) => '${w['name'] ?? ''}'.trim().isNotEmpty && w['facultyId'] != null);
     return Scaffold(
@@ -431,6 +469,13 @@ class _ApplyState extends State<_ApplyPage> {
         if (_kind == 'od') _text(_place, 'Place'),
         _text(_purpose, _kind == 'cl' ? 'Reason for leave' : 'Purpose', 2),
         if (_kind == 'cl') _text(_address, 'Address with phone no. while on leave', 2),
+        OutlinedButton.icon(
+          icon: const Icon(Icons.attach_file),
+          label: Text(_proofFile?['name'] ?? (_kind == 'od' ? 'Attach proof (required)' : 'Attach proof (optional)'), overflow: TextOverflow.ellipsis),
+          onPressed: _pickProof,
+        ),
+        const Text('PDF, PNG or JPG, up to 5 MB', style: _muted),
+        const SizedBox(height: 12),
         const Text('Your classes and who takes them', style: TextStyle(fontWeight: FontWeight.w800)),
         if (_from == null) const Text('Choose the date to see your class hours.', style: _muted),
         if (_loaded && _periods.isEmpty) const Text('You have no class hours then. You can submit the form.', style: _muted),
@@ -438,7 +483,7 @@ class _ApplyState extends State<_ApplyPage> {
         for (final p in _periods)
           _pick<dynamic>('${_day(p['date'])}, period ${p['periodLabel']}, ${p['className']}', _chosen[p['key']], {
             for (final s in _staff)
-              if (!(s['busy'] as List).contains(p['key'])) s['id']: '${s['name']}',
+              if (!(s['busy'] as List).contains(p['key']) && _canCover(s, p['classId'])) s['id']: '${s['name']}',
           }, (v) => _chosen['${p['key']}'] = v, reload: false),
         if (_loaded) ...[
           const Text('Department work alteration (optional)', style: TextStyle(fontWeight: FontWeight.w800)),
@@ -453,7 +498,7 @@ class _ApplyState extends State<_ApplyPage> {
                   const SizedBox(height: 8),
                   TextFormField(initialValue: _works[i]['description'] as String?, decoration: const InputDecoration(labelText: 'Work description'), onChanged: (v) => _works[i]['description'] = v),
                   const SizedBox(height: 8),
-                  _pick<dynamic>('Allocated staff', _works[i]['facultyId'], {for (final s in _staff) s['id']: '${s['name']}'}, (v) => _works[i]['facultyId'] = v, reload: false),
+                  _pick<dynamic>('Allocated staff', _works[i]['facultyId'], {for (final s in _staff) if (s['own'] == true) s['id']: '${s['name']}'}, (v) => _works[i]['facultyId'] = v, reload: false),
                   TextButton(onPressed: () => setState(() => _works.removeAt(i)), child: const Text('Remove')),
                 ]),
               ),
@@ -477,7 +522,7 @@ class LeaveFormDecision extends ConsumerWidget {
   const LeaveFormDecision(this.form, {super.key});
 
   Future<void> _decide(BuildContext context, WidgetRef ref, bool approve) async {
-    final remarks = await _ask(context, '${approve ? 'Approve' : 'Reject'} the ${_kinds[form['kind']]} form of ${form['name']}?', label: approve ? null : 'Reason');
+    final remarks = await _ask(context, '${approve ? 'Approve' : 'Reject'} the ${_kinds[form['kind']]} form of ${form['name']}?', label: approve ? null : 'Reason', required: !approve);
     if (remarks == null || !context.mounted) return;
     await _send(context, () => Api.instance.put('/staff-leave/forms/${form['id']}/decision', data: {'approve': approve, 'remarks': remarks}), approve ? 'Approved' : 'Rejected');
     ref.invalidate(leaveFormQueueProvider);
@@ -491,6 +536,7 @@ class LeaveFormDecision extends ConsumerWidget {
           ..._formLines(form),
           for (final h in form['hours'] as List? ?? const []) Text('${_day(h['date'])}, period ${h['periodLabel']}: ${h['substitute']}', style: _muted),
           Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+              if (form['hasProof'] == true) TextButton.icon(icon: const Icon(Icons.attach_file, size: 18), label: const Text('Proof'), onPressed: () => _proof(context, form)),
               TextButton(onPressed: () => _decide(context, ref, false), child: const Text('Reject', style: TextStyle(color: AppColors.danger))),
               TextButton(onPressed: () => _decide(context, ref, true), child: const Text('Approve')),
             ]),
@@ -502,25 +548,31 @@ class LeaveFormDecision extends ConsumerWidget {
 
 /// Cancellation requests, every record, each staff member's account, and the reports.
 class LeaveOfficePage extends StatelessWidget {
-  const LeaveOfficePage({super.key});
+  /// The Leave Admin's own login: approves waiting forms, prints approved ones and makes reports.
+  final bool leaveAdmin;
+  final VoidCallback? onLogout;
+  const LeaveOfficePage({super.key, this.leaveAdmin = false, this.onLogout});
 
   @override
-  Widget build(BuildContext context) => const DefaultTabController(
-        length: 4,
-        child: _Office(),
+  Widget build(BuildContext context) => DefaultTabController(
+        length: leaveAdmin ? 5 : 4,
+        child: _Office(leaveAdmin, onLogout),
       );
 }
 
 class _Office extends StatefulWidget {
-  const _Office();
+  final bool leaveAdmin;
+  final VoidCallback? onLogout;
+  const _Office(this.leaveAdmin, this.onLogout);
   @override
   State<_Office> createState() => _OfficeState();
 }
 
 class _OfficeState extends State<_Office> {
-  List<_Row> _records = [], _staff = [];
+  List<_Row> _records = [], _staff = [], _students = [];
   bool _loading = true;
-  String _search = '', _type = 'institution';
+  String _search = '', _type = 'register', _department = '';
+  DateTime _from = DateTime.now(), _to = DateTime.now();
   dynamic _faculty;
 
   @override
@@ -533,6 +585,7 @@ class _OfficeState extends State<_Office> {
     await _send(context, () async {
       final records = _rows(await Api.instance.data('/staff-leave/records'));
       final staff = _rows(await Api.instance.data('/staff-leave/overview'));
+      if (widget.leaveAdmin) _students = _rows(await Api.instance.data('/staff-leave/student-records'));
       _records = records;
       _staff = staff;
     });
@@ -547,12 +600,58 @@ class _OfficeState extends State<_Office> {
     await _load();
   }
 
+  /// The Leave Admin answers for an HOD, the Vice Principal or the Principal.
+  Future<void> _decideForm(_Row r, bool approve) async {
+    final remarks = await _ask(context, approve ? 'Approve the ${r['type']} of ${r['name']}? This is the final approval.' : 'Why are you rejecting this form?',
+        label: approve ? null : 'Reason', required: !approve);
+    if (remarks == null || !mounted) return;
+    await _send(context, () => Api.instance.put('/staff-leave/forms/${r['formId']}/decision', data: {'approve': approve, 'remarks': remarks}), approve ? 'Approved' : 'Rejected');
+    await _load();
+  }
+
+  Widget _approvals() {
+    final rows = _records.where((r) => r['formId'] != null && const ['pending', 'hod_approved', 'vp_approved'].contains(r['status'])).toList();
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(padding: const EdgeInsets.all(16), children: [
+        const Text('A form appears here once every substitute staff member has accepted.', style: _muted),
+        if (rows.isEmpty) const Text('No form is waiting.'),
+        for (final r in rows)
+          SectionCard(
+            title: '${r['name']}',
+            subtitle: '${r['department']}  •  ${r['type']}  •  ${_day(r['from'])} to ${_day(r['to'])}',
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('${r['statusText']}. ${r['reason']}. ${r['approval']}'),
+              Wrap(spacing: 4, children: [
+                TextButton(onPressed: () => _decideForm(r, true), child: const Text('Approve')),
+                TextButton(onPressed: () => _decideForm(r, false), child: const Text('Reject', style: TextStyle(color: AppColors.danger))),
+              ]),
+            ]),
+          ),
+      ]),
+    );
+  }
+
+  /// Every approved form in the list in one PDF, each on its own page and followed by its proof.
+  Future<void> _printAll(List<_Row> rows) => _send(context, () async {
+        final forms = [for (final r in rows) await Api.instance.data('/staff-leave/forms/${r['formId']}') as Map];
+        final pages = <int>[];
+        var bytes = await staffFormsPdf(forms, pages);
+        if (forms.any((f) => f['hasProof'] == true)) {
+          bytes = await _joined('pdf?forms=${[for (var i = 0; i < rows.length; i++) '${rows[i]['formId']}:${pages[i]}'].join(',')}', bytes);
+        }
+        if (mounted) await saveFileAs(context, 'approved-leave-forms.pdf', bytes);
+      });
+
   bool _has(_Row r) => '${r['name']} ${r['code']} ${r['department']} ${r['type'] ?? ''} ${r['statusText'] ?? ''}'.toLowerCase().contains(_search.toLowerCase());
 
   Widget _searchBox() => TextField(decoration: const InputDecoration(labelText: 'Search', prefixIcon: Icon(Icons.search)), onChanged: (v) => setState(() => _search = v));
 
   Future<void> _report(bool excel) async {
-    final query = {'type': _type, 'faculty': _faculty, 'format': excel ? 'xlsx' : 'pdf'};
+    final query = {
+      'type': _type, 'faculty': _faculty, 'format': excel ? 'xlsx' : 'pdf',
+      if (_type == 'register') ...{'from': DateFormat('yyyy-MM-dd').format(_from), 'to': DateFormat('yyyy-MM-dd').format(_to), 'departmentName': _department},
+    };
     await _send(context, () async {
       if (excel) {
         try {
@@ -582,6 +681,13 @@ class _OfficeState extends State<_Office> {
               headerStyle: pw.TextStyle(fontSize: 7, fontWeight: pw.FontWeight.bold),
             ),
           ],
+          // room to sign before it goes to the office
+          if (_type == 'register') ...[
+            pw.SizedBox(height: 40),
+            pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceAround, children: [
+              for (final s in const ['Leave Admin', 'Principal', 'Joint Secretary', 'Secretary']) pw.Text(s, style: const pw.TextStyle(fontSize: 10)),
+            ]),
+          ],
         ],
       ));
       final bytes = await doc.save();
@@ -589,20 +695,64 @@ class _OfficeState extends State<_Office> {
     });
   }
 
+  Future<void> _pickDay(bool from) async {
+    final d = await showDatePicker(context: context, initialDate: from ? _from : _to, firstDate: DateTime(2024), lastDate: DateTime.now().add(const Duration(days: 365)));
+    if (d == null) return;
+    setState(() {
+      if (from) {
+        _from = d;
+        if (_to.isBefore(d)) _to = d;
+      } else {
+        _to = d;
+        if (_from.isAfter(d)) _from = d;
+      }
+    });
+  }
+
+  Widget _studentList() {
+    final rows = _students.where((r) => '${r['name']} ${r['code']} ${r['department']} ${r['className']} ${r['type']} ${r['status']}'.toLowerCase().contains(_search.toLowerCase())).take(300).toList();
+    return ListView.builder(
+      padding: const EdgeInsets.all(16),
+      itemCount: rows.length + 1,
+      itemBuilder: (_, i) {
+        if (i == 0) return _searchBox();
+        final r = rows[i - 1];
+        return SectionCard(
+          title: '${r['name']} (${r['code'] ?? '-'})',
+          subtitle: '${r['department']} ${r['className']}  •  ${r['type']}',
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            StatusChip('${r['status']}'),
+            Text('${_day(r['from'])} to ${_day(r['to'])}  •  ${r['days']} day(s)', style: _muted),
+            Text('${r['reason'] ?? ''}'),
+          ]),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final waiting = _records.where((r) => r['status'] == 'cancel_requested').toList();
     final records = _records.where(_has).take(300).toList();
+    final approved = _records.where(_has).where((r) => r['formId'] != null && const ['approved', 'cancel_requested'].contains(r['status'])).toList();
     final staff = _staff.where(_has).toList();
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Leave Management'),
-        bottom: const TabBar(labelPadding: EdgeInsets.zero, tabs: [Tab(text: 'Requests'), Tab(text: 'Records'), Tab(text: 'Accounts'), Tab(text: 'Reports')]),
+        title: Text(widget.leaveAdmin ? 'Leave Admin' : 'Leave Management'),
+        actions: [if (widget.onLogout != null) IconButton(tooltip: 'Log out', icon: const Icon(Icons.logout), onPressed: widget.onLogout)],
+        bottom: TabBar(labelPadding: EdgeInsets.zero, isScrollable: widget.leaveAdmin, tabs: [
+          if (widget.leaveAdmin) const Tab(child: Padding(padding: EdgeInsets.symmetric(horizontal: 12), child: Text('Approvals'))),
+          Tab(text: widget.leaveAdmin ? 'Records' : 'Requests'),
+          Tab(text: widget.leaveAdmin ? 'Students' : 'Records'),
+          const Tab(text: 'Accounts'),
+          const Tab(text: 'Reports'),
+        ]),
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : TabBarView(children: [
-              RefreshIndicator(
+              if (widget.leaveAdmin) _approvals(),
+              if (!widget.leaveAdmin) RefreshIndicator(
                 onRefresh: _load,
                 child: ListView(padding: const EdgeInsets.all(16), children: [
                   if (waiting.isEmpty) const Text('No cancellation is waiting for you.'),
@@ -623,8 +773,19 @@ class _OfficeState extends State<_Office> {
               ListView.builder(
                 padding: const EdgeInsets.all(16),
                 itemCount: records.length + 1,
-                itemBuilder: (_, i) => i == 0 ? _searchBox() : _RecordCard(records[i - 1]),
+                itemBuilder: (_, i) => i > 0
+                    ? _RecordCard(records[i - 1])
+                    : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        _searchBox(),
+                        if (widget.leaveAdmin)
+                          FilledButton.icon(
+                            onPressed: approved.isEmpty ? null : () => _printAll(approved),
+                            icon: const Icon(Icons.print_outlined),
+                            label: Text('Download all approved (${approved.length})'),
+                          ),
+                      ]),
               ),
+              if (widget.leaveAdmin) _studentList(),
               ListView.builder(
                 padding: const EdgeInsets.all(16),
                 itemCount: staff.length + 1,
@@ -648,6 +809,7 @@ class _OfficeState extends State<_Office> {
                   isExpanded: true,
                   decoration: const InputDecoration(labelText: 'Report'),
                   items: const [
+                    DropdownMenuItem(value: 'register', child: Text('Daily / date range report')),
                     DropdownMenuItem(value: 'institution', child: Text('Institution leave report')),
                     DropdownMenuItem(value: 'statement', child: Text('Individual leave statement')),
                     DropdownMenuItem(value: 'departments', child: Text('Department-wise summary')),
@@ -657,6 +819,25 @@ class _OfficeState extends State<_Office> {
                   ],
                   onChanged: (v) => setState(() => _type = v!),
                 ),
+                if (_type == 'register') ...[
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    initialValue: _department,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'Department'),
+                    items: [
+                      const DropdownMenuItem(value: '', child: Text('All departments')),
+                      for (final d in {for (final s in _staff) '${s['department']}'}) DropdownMenuItem(value: d, child: Text(d)),
+                    ],
+                    onChanged: (v) => setState(() => _department = v!),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(children: [
+                    Expanded(child: OutlinedButton(onPressed: () => _pickDay(true), child: Text('From ${DateFormat('d MMM yyyy').format(_from)}'))),
+                    const SizedBox(width: 10),
+                    Expanded(child: OutlinedButton(onPressed: () => _pickDay(false), child: Text('To ${DateFormat('d MMM yyyy').format(_to)}'))),
+                  ]),
+                ],
                 if (_type == 'statement') ...[
                   const SizedBox(height: 12),
                   DropdownButtonFormField<dynamic>(
@@ -691,6 +872,16 @@ class _RecordCard extends StatelessWidget {
           Text('${_day(r['from'])} to ${_day(r['to'])}${r['days'] != null ? '  •  ${r['days']} day(s)' : ''}', style: _muted),
           if ('${r['reason']}'.isNotEmpty) Text('${r['reason']}'),
           if ('${r['approval']}'.isNotEmpty) Text('${r['approval']}', style: _muted),
+          if (r['formId'] != null)
+            Wrap(spacing: 4, children: [
+              if (r['hasProof'] == true)
+                TextButton.icon(icon: const Icon(Icons.attach_file, size: 18), label: const Text('Proof'), onPressed: () => _proof(context, {'id': r['formId']})),
+              if (_inForce(r))
+                TextButton.icon(
+                    icon: const Icon(Icons.download_outlined, size: 18),
+                    label: const Text('Download form'),
+                    onPressed: () => _download(context, {'id': r['formId'], 'kind': 'leave', 'from_date': r['from']})),
+            ]),
         ]),
       );
 }

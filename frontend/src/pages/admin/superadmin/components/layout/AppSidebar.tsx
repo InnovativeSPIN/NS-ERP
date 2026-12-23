@@ -43,7 +43,16 @@ export function AppSidebar({
   const { collapsed, hoverProps } = useHoverSidebar();
   const effectiveCollapsed = collapsed && !isMobileMenuOpen;
 
-  const navItems: NavItem[] = [
+  const leaveAdmin = user?.role === 'leave-admin';
+  const title = leaveAdmin ? 'Leave Admin' : 'Super Admin';
+  const leaveItems: NavItem[] = [
+    { label: 'Waiting Approval', path: '/leave-admin?tab=approvals', icon: <ShieldCheck className="w-5 h-5" /> },
+    { label: 'Staff Records', path: '/leave-admin?tab=records', icon: <FileText className="w-5 h-5" /> },
+    { label: 'Student Leave', path: '/leave-admin?tab=students', icon: <GraduationCap className="w-5 h-5" /> },
+    { label: 'Leave Accounts', path: '/leave-admin?tab=accounts', icon: <Users className="w-5 h-5" /> },
+    { label: 'Reports', path: '/leave-admin?tab=reports', icon: <Calendar className="w-5 h-5" /> },
+  ];
+  const navItems: NavItem[] = leaveAdmin ? leaveItems : [
     { label: 'Dashboard', path: '/admin/superadmin', icon: <LayoutDashboard className="w-5 h-5" /> },
     { label: 'Admins', path: '/admin/superadmin/admins', icon: <ShieldCheck className="w-5 h-5" /> },
     { label: 'Students', path: '/admin/superadmin/students', icon: <GraduationCap className="w-5 h-5" /> },
@@ -72,6 +81,7 @@ export function AppSidebar({
   };
 
   const isActive = (path: string) => {
+    if (leaveAdmin) return location.pathname === path; // the menu itself matches the ?tab= part
     if (path === '/admin/superadmin') {
       return location.pathname === path;
     }
@@ -100,7 +110,7 @@ export function AppSidebar({
       <div className="lg:hidden p-4 border-b border-sidebar-border flex items-center justify-between bg-sidebar-accent/10">
         <div className="flex items-center gap-2">
            <GraduationCap className="w-6 h-6 text-white" />
-           <span className="text-white font-bold font-serif whitespace-nowrap">NSCET Admin</span>
+           <span className="text-white font-bold font-serif whitespace-nowrap">NSCET {leaveAdmin ? 'Leave' : 'Admin'}</span>
         </div>
         <button 
           onClick={() => setIsMobileMenuOpen?.(false)}
@@ -125,7 +135,7 @@ export function AppSidebar({
                   className="flex-1 overflow-hidden"
                 >
                   <p className="text-white font-semibold text-sm truncate">{user.name}</p>
-                  <p className="text-white/60 text-xs uppercase tracking-wider truncate">Super Admin</p>
+                  <p className="text-white/60 text-xs uppercase tracking-wider truncate">{title}</p>
                 </motion.div>
               )}
             </AnimatePresence>

@@ -26,9 +26,54 @@ pw.Widget _box(double w, double h, pw.Widget? child, {double x = 0, double y = 0
 pw.Widget _text(String s, {double size = 9, bool bold = false, pw.TextAlign align = pw.TextAlign.center}) =>
     pw.Text(_t(s), textAlign: align, style: pw.TextStyle(fontSize: size, fontWeight: bold ? pw.FontWeight.bold : null));
 
+/// The header box of the college form: logo, college lines, format table, and the title below them.
+pw.Widget _headerBox(Map sheet, pw.ImageProvider logo) {
+  final lines = sheet['letterhead'] as List;
+  const side = pw.BorderSide(width: 0.6);
+  return pw.Container(
+    width: _width,
+    decoration: pw.BoxDecoration(border: pw.Border.all(width: 0.6)),
+    child: pw.Column(children: [
+      pw.SizedBox(
+        height: 80,
+        child: pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
+          pw.Container(width: 80, padding: const pw.EdgeInsets.all(5), alignment: pw.Alignment.center, child: pw.Image(logo)),
+          pw.Expanded(
+            child: pw.Column(mainAxisAlignment: pw.MainAxisAlignment.center, children: [
+              for (var i = 0; i < lines.length; i++) pw.FittedBox(fit: pw.BoxFit.scaleDown, child: _text('${lines[i]}', size: i == 1 ? 12 : 9, bold: i == 1)),
+            ]),
+          ),
+          pw.Container(
+            width: 125,
+            decoration: const pw.BoxDecoration(border: pw.Border(left: side)),
+            child: pw.Column(children: [
+              for (final row in sheet['formBox'] as List)
+                pw.Container(
+                  height: 20,
+                  decoration: const pw.BoxDecoration(border: pw.Border(bottom: side)),
+                  child: pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
+                    pw.Container(width: 55, padding: const pw.EdgeInsets.only(left: 4), alignment: pw.Alignment.centerLeft, decoration: const pw.BoxDecoration(border: pw.Border(right: side)), child: _text('${row[0]}')),
+                    pw.Expanded(child: pw.Container(padding: const pw.EdgeInsets.only(left: 4), alignment: pw.Alignment.centerLeft, child: _text('${row[1]}'))),
+                  ]),
+                ),
+            ]),
+          ),
+        ]),
+      ),
+      pw.Container(
+        width: _width,
+        padding: const pw.EdgeInsets.all(3),
+        alignment: pw.Alignment.center,
+        decoration: const pw.BoxDecoration(border: pw.Border(top: side)),
+        child: pw.Text(_t(sheet['title']), style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold, fontStyle: pw.FontStyle.italic)),
+      ),
+    ]),
+  );
+}
+
 /// [sheet] is what `/timetable-display/report/:kind/:id/sheet` returns.
 Future<Uint8List> timetableSheetPdf(Map sheet) async {
-  final header = pw.MemoryImage((await rootBundle.load('assets/college-header.jpg')).buffer.asUint8List());
+  final logo = pw.MemoryImage((await rootBundle.load('assets/college-logo.jpg')).buffer.asUint8List());
   final columns = [for (final c in sheet['columns'] as List) c as Map];
   final rows = [for (final r in sheet['rows'] as List) r as Map];
   const dayW = 52.0, gapW = 22.0, headH = 36.0, rowH = 32.0;
@@ -64,44 +109,43 @@ Future<Uint8List> timetableSheetPdf(Map sheet) async {
       final span = (c['span'] as num).toInt();
       // the text wraps inside the box and shrinks until it fits
       if (c['gap'] != true) {
-        cells.add(_box(hourW * span, rowH, pw.Padding(padding: const pw.EdgeInsets.all(1.5), child: pw.FittedBox(fit: pw.BoxFit.scaleDown, child: pw.SizedBox(width: hourW * span - 3, child: _text('${c['text'] ?? ''}')))), x: xs[col], y: y));
+        // a free hour is an empty box: fitting empty text into it stops the whole PDF
+        cells.add(_box(hourW * span, rowH, '${c['text'] ?? ''}'.trim().isEmpty ? null : pw.Padding(padding: const pw.EdgeInsets.all(1.5), child: pw.FittedBox(fit: pw.BoxFit.scaleDown, child: pw.SizedBox(width: hourW * span - 3, child: _text('${c['text'] ?? ''}')))), x: xs[col], y: y));
       }
       col += span;
     }
   }
   for (var i = 0; i < columns.length; i++) {
     if (columns[i]['gap'] == null) continue;
-    cells.add(_box(gapW, rows.length * rowH, pw.Transform.rotateBox(angle: math.pi / 2, child: _text('${columns[i]['gap']} ${columns[i]['time']}', size: 7, bold: true)), x: xs[i], y: headH));
+    // unconstrained: the turned text runs along the column, it must not wrap at the column's narrow width
+    cells.add(_box(gapW, rows.length * rowH, pw.Transform.rotateBox(angle: math.pi / 2, unconstrained: true, child: _text('${columns[i]['gap']} ${columns[i]['time']}', size: 7, bold: true)), x: xs[i], y: headH));
   }
 
   final subjects = sheet['subjects'] as Map;
   const flex = [24, 70, 24, 72];
-  pw.Widget line(List cellsOf, {bool bold = false}) => pw.Row(children: [
-        for (var i = 0; i < 4; i++)
-          pw.Expanded(
-            flex: flex[i],
-            child: pw.Container(
-              padding: const pw.EdgeInsets.all(3),
-              decoration: pw.BoxDecoration(border: pw.Border.all(width: 0.5)),
-              child: _text('${cellsOf[i]}', size: 8.5, bold: bold, align: i == 1 || i == 3 ? pw.TextAlign.left : pw.TextAlign.center),
-            ),
-          ),
-      ]);
+  pw.Widget line(List cellsOf, {bool bold = false}) => pw.Table(
+        border: pw.TableBorder.all(width: 0.5),
+        columnWidths: {for (var i = 0; i < 4; i++) i: pw.FlexColumnWidth(flex[i].toDouble())},
+        defaultVerticalAlignment: pw.TableCellVerticalAlignment.middle,
+        children: [
+          pw.TableRow(children: [
+            for (var i = 0; i < 4; i++)
+              pw.Padding(
+                padding: const pw.EdgeInsets.all(3),
+                child: _text('${cellsOf[i]}', size: 8.5, bold: bold, align: i == 1 || i == 3 ? pw.TextAlign.left : pw.TextAlign.center),
+              ),
+          ]),
+        ],
+      );
 
   final signs = [for (final s in sheet['signs'] as List) '$s'];
-  final doc = pw.Document(theme: pw.ThemeData.withFont(base: pw.Font.times(), bold: pw.Font.timesBold()));
+  final doc = pw.Document(theme: pw.ThemeData.withFont(base: pw.Font.times(), bold: pw.Font.timesBold(), boldItalic: pw.Font.timesBoldItalic()));
   doc.addPage(pw.MultiPage(
     pageFormat: _page,
     margin: const pw.EdgeInsets.fromLTRB(_margin, 20, _margin, 24),
     build: (_) => [
-      pw.Image(header, width: _width),
-      pw.SizedBox(height: 3),
-      pw.Table(border: pw.TableBorder.all(width: 0.5), children: [
-        pw.TableRow(children: [for (final t in ['Format No. NAC/TLP-06a', 'Rev. No. 01', 'Date 01-07-2024', 'Page 7 of 13']) pw.Padding(padding: const pw.EdgeInsets.all(3), child: _text(t, size: 8))]),
-      ]),
-      pw.SizedBox(height: 8),
-      pw.Center(child: _text('${sheet['title']}', size: 13, bold: true)),
-      pw.SizedBox(height: 3),
+      _headerBox(sheet, logo),
+      pw.SizedBox(height: 6),
       pw.Center(child: _text('${sheet['year']}', size: 10.5, bold: true)),
       pw.SizedBox(height: 4),
       for (final pair in sheet['info'] as List)
