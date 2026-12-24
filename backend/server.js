@@ -148,6 +148,11 @@ connectDB().then(async () => {
   await addMissingColumns();
   await firstYearToSH();
   await ensureRecordLock(); // promoted semesters are view-only
+  // The Super Admin can then add the Leave Admin from the Admins page
+  if (!(await models.Role.findOne({ where: { role_name: 'leave-admin' } }))) {
+    await models.Role.create({ role_id: (await models.Role.max('role_id')) + 1, role_name: 'leave-admin' })
+      .catch((err) => console.error('Leave Admin role not added:', err.message));
+  }
   await archiveExistingSubjectsOnce();
   await dropSingleSectionLettersOnce();
   console.log('Database connected successfully');
