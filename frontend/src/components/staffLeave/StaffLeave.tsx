@@ -5,6 +5,10 @@ import { Calendar } from '@/components/ui/calendar';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Download, Printer, Trash2, Check, X, Plus, CalendarDays, Paperclip } from 'lucide-react';
+import { FileField } from '@/components/common/FileField';
+import { uploadRequest } from '@/utils/uploadRequest';
+import { getStudentDocumentUrl } from '@/utils/imageUrl';
+import { downloadStudentLeave } from '@/utils/studentLeavePdf';
 import { downloadStaffForm } from '@/utils/staffLeaveFormPdf';
 import { ask, askText } from '@/utils/dialog';
 
@@ -55,7 +59,7 @@ const STATUS: Record<string, [string, string]> = {
   approved: ['Approved', 'bg-green-100 text-green-800'],
   rejected: ['Rejected', 'bg-red-100 text-red-700'],
   cancelled: ['Cancelled', 'bg-gray-200 text-gray-700'],
-  cancel_requested: ['Cancellation waiting for Super Admin', 'bg-orange-100 text-orange-800'],
+  cancel_requested: ['Cancellation waiting for Leave Admin', 'bg-orange-100 text-orange-800'],
   reversed: ['Reversed', 'bg-purple-100 text-purple-800'],
 };
 const DEAD = ['rejected', 'cancelled', 'reversed'];
@@ -201,6 +205,7 @@ export function StaffLeaveForm({ kind }: { kind: Kind }) {
   const [chosen, setChosen] = useState<Record<string, string>>({});
   const [works, setWorks] = useState<Work[]>([]);
   const [proof, setProof] = useState<File | null>(null);
+  const [sent, setSent] = useState<number | null>(null);
   const load = useCallback(() => api('/me').then(setData).catch((e) => setError(e.message)), []);
   useEffect(() => { load(); }, [load]);
 
@@ -232,7 +237,8 @@ export function StaffLeaveForm({ kind }: { kind: Kind }) {
     setBusy(true);
     setError('');
     try {
-      await api('/forms', 'POST', { kind, ...f, to, half, substitutes: chosen, departmentWork: works, proof: proof ? await readFile(proof) : undefined });
+      if (proof) setSent(0);
+      await uploadRequest('/api/v1/staff-leave/forms', { kind, ...f, to, half, substitutes: chosen, departmentWork: works, proof: proof ? await readFile(proof) : undefined }, (n) => proof && setSent(n));
       setProof(null);
       (e.target as HTMLFormElement).reset();
       const asked = hours?.periods.length;
@@ -246,6 +252,7 @@ export function StaffLeaveForm({ kind }: { kind: Kind }) {
       setError(err instanceof Error ? err.message : 'Something went wrong. Try again.');
     } finally {
       setBusy(false);
+      setSent(null);
     }
   };
   const field = (label: string, node: ReactNode, wide = false) => (
@@ -296,7 +303,7 @@ export function StaffLeaveForm({ kind }: { kind: Kind }) {
           {field(kind === 'cl' ? 'Reason for leave' : 'Purpose', <textarea required rows={2} className={input} value={f.purpose} onChange={set('purpose')} />, true)}
           {kind === 'cl' && field('Address with phone no. while on leave', <textarea rows={2} className={input} placeholder={data.me.phone || ''} value={f.address} onChange={set('address')} />, true)}
           {field(kind === 'od' ? 'Supporting proof (required): PDF, PNG or JPG, up to 5 MB' : 'Supporting proof (optional): PDF, PNG or JPG, up to 5 MB',
-            <input type="file" required={kind === 'od'} accept="application/pdf,image/png,image/jpeg" className={input} onChange={(e) => setProof(e.target.files?.[0] || null)} />, true)}
+            <FileField file={proof} onPick={setProof} progress={sent} required={kind === 'od'} accept="application/pdf,image/png,image/jpeg" className={input} />, true)}
         </div>
 
         <h3 className="mb-2 mt-5 text-sm font-bold">Your classes and who takes them</h3>
@@ -371,7 +378,7 @@ function FormRow({ x, reload, others, children }: { x: Form; reload: () => void;
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold">{others ? `${x.name} · ${x.department} · ` : ''}{NAMES[x.kind]} · {dates(x)}{x.details.half ? ` (half day, ${x.details.half})` : ''}</p>
-          <p className="text-xs text-gray-500">{x.details.purpose}{x.remarks ? ` · ${x.remarks}` : ''}</p>
+          <p className="text-xs text-gray-500"><span className="font-semibold">Reason:</span> {x.details.purpose}{x.remarks ? ` · ${x.remarks}` : ''}</p>
           {!!x.split?.lop.days && <p className="text-xs font-medium text-amber-700">{splitText(x.split)}</p>}
         </div>
         <Badge status={x.status} />
@@ -405,45 +412,115 @@ function FormRow({ x, reload, others, children }: { x: Form; reload: () => void;
   );
 }
 
-type StudentRow = { id: number; startDate: string; endDate: string; reason: string; student?: { firstName: string; lastName: string; rollNumber?: string } };
+type StudentRow = {
+  id: number; startDate: string; endDate: string; totalDays: string; leaveType: string; leaveSubType?: string; reason: string; attachment?: string | null; overall_status: string;
+  cancel_status?: string | null; cancel_reason?: string | null; cancel_remarks?: string | null; waitingAs?: Stage | null;
+  mentor_approval_status?: string; class_incharge_approval_status?: string; department_admin_approval_status?: string;
+  class?: { name?: string; section?: string } | null; deptAdminApprover?: { Name: string } | null;
+  student?: { firstName: string; lastName: string; rollNumber?: string }; mentorApprover?: { Name: string } | null; classInchargeApprover?: { Name: string } | null;
+};
+type Stage = 'mentor' | 'class-incharge' | 'dept-admin' | 'cancellations';
+const STAGE_TITLE = { mentor: "My mentees' leave requests", 'class-incharge': "My class's leave requests" };
+const STUDENT_LEAVE = '/api/v1/student-leaves/approvals';
 
-/** Student leaves waiting for this login: as the student's mentor, or as HOD. */
-function StudentLeaves({ stage, done }: { stage: 'mentor' | 'dept-admin'; done?: boolean }) {
-  const [rows, setRows] = useState<StudentRow[]>([]);
-  const call = async (path: string, method = 'GET', body?: unknown) => {
-    const res = await fetch(`/api/v1/student-leaves/approvals${path}`, { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(json.error || json.message || 'Something went wrong. Try again.');
-    return json.data;
-  };
-  const load = useCallback(() => call(`/${done ? 'done' : 'pending'}/${stage}`).then(setRows).catch(problem), [stage, done]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { load(); }, [load]);
-  const decide = async (row: StudentRow, action: 'approved' | 'rejected') => {
-    const remarks = action === 'approved' ? '' : await askText('Why are you rejecting this leave?');
+const studentCall = async (path: string, method = 'GET', body?: unknown) => {
+  const res = await fetch(`${STUDENT_LEAVE}${path}`, { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(json.error || json.message || 'Something went wrong. Try again.');
+  return json.data;
+};
+
+/** Where a leave has got to, in words. */
+function StudentStatus({ r }: { r: StudentRow }) {
+  if (r.overall_status !== 'pending') return <Badge status={r.overall_status} />;
+  const step = r.mentor_approval_status === 'pending' ? 'Mentor' : r.class_incharge_approval_status === 'pending' ? 'Class Incharge' : 'HOD';
+  return <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">Waiting for {step}</span>;
+}
+
+/** One student leave. With `stage` it waits for this login at that step, and has the buttons to answer it. */
+function StudentLeaveRow({ r, stage, reload }: { r: StudentRow; stage?: Stage | null; reload: () => void }) {
+  const cancelling = stage === 'cancellations';
+  const decide = async (action: 'approved' | 'rejected') => {
+    const remarks = action === 'approved' ? '' : await askText(cancelling ? 'Why are you refusing the cancellation?' : 'Why are you rejecting this leave?');
     if (remarks === null) return;
-    call(`/${row.id}/${stage}/${action}`, 'PATCH', { remarks }).then(load).catch(problem);
+    if (cancelling && action === 'approved' && !await ask(`Cancel the approved leave of ${r.student?.firstName} ${r.student?.lastName}?`)) return;
+    studentCall(`/${r.id}/${cancelling ? 'cancellation' : stage}/${action}`, 'PATCH', { remarks }).then(reload).catch(problem);
   };
+  const approvedBy = [
+    r.mentor_approval_status === 'approved' && r.mentorApprover && `${r.mentorApprover.Name} (mentor)`,
+    r.class_incharge_approval_status === 'approved' && r.classInchargeApprover && `${r.classInchargeApprover.Name} (class incharge)`,
+    r.department_admin_approval_status === 'approved' && r.deptAdminApprover && `${r.deptAdminApprover.Name} (HOD)`,
+  ].filter(Boolean).join(', ');
+  return (
+    <li className="flex flex-wrap items-center gap-3 py-3">
+      <div className="min-w-0 flex-1 basis-64">
+        <p className="text-sm font-semibold">{r.student?.firstName} {r.student?.lastName} <span className="font-normal text-gray-500">{r.student?.rollNumber}{r.class ? ` · ${[r.class.name, r.class.section].filter(Boolean).join(' ')}` : ''}</span></p>
+        <p className="text-xs text-gray-600">{r.leaveType}{r.leaveSubType ? ` (${r.leaveSubType})` : ''} · {day(r.startDate)}{r.endDate !== r.startDate ? ` to ${day(r.endDate)}` : ''} · {Number(r.totalDays)} day{Number(r.totalDays) === 1 ? '' : 's'}</p>
+        <p className="break-words text-sm"><span className="font-semibold">Reason:</span> {r.reason}</p>
+        {r.cancel_reason && <p className="break-words text-sm text-red-700"><span className="font-semibold">Why cancel:</span> {r.cancel_reason}</p>}
+        {r.overall_status === 'cancelled' && !r.cancel_reason && r.cancel_remarks && <p className="text-xs text-red-700">{r.cancel_remarks}</p>}
+        {approvedBy && <p className="text-xs text-green-700">Approved by {approvedBy}</p>}
+        {!r.attachment && <p className="text-xs text-gray-500">No document attached</p>}
+      </div>
+      {r.attachment && <a href={getStudentDocumentUrl(r.attachment)} target="_blank" rel="noreferrer" className={small}><Paperclip className="h-4 w-4" /> View document</a>}
+      {r.overall_status === 'approved' && (
+        <>
+          <button type="button" onClick={() => downloadStudentLeave(r.id).catch(problem)} className={small}><Download className="h-4 w-4" /> Download</button>
+          <button type="button" onClick={() => downloadStudentLeave(r.id, true).catch(problem)} className={small}><Printer className="h-4 w-4" /> Print</button>
+        </>
+      )}
+      {!stage ? <StudentStatus r={r} /> : (
+        <>
+          <button type="button" onClick={() => decide('approved')} className={yes}><Check className="h-4 w-4" /> {cancelling ? 'Cancel the leave' : 'Approve'}</button>
+          <button type="button" onClick={() => decide('rejected')} className={no}><X className="h-4 w-4" /> {cancelling ? 'Refuse' : 'Reject'}</button>
+        </>
+      )}
+    </li>
+  );
+}
+
+/** Student leaves waiting for this login as mentor or class incharge, or with `done` those it approved. */
+export function StudentLeaves({ stage, done }: { stage: 'mentor' | 'class-incharge'; done?: boolean }) {
+  const [rows, setRows] = useState<StudentRow[]>([]);
+  const load = useCallback(() => studentCall(`/${done ? 'done' : 'pending'}/${stage}`).then(setRows).catch(problem), [stage, done]);
+  useEffect(() => { load(); }, [load]);
   if (!rows.length) return null;
   return (
     <section className={card}>
-      <h3 className="font-serif text-lg font-bold">{stage === 'mentor' ? 'My mentees\' leave requests' : 'Student leave requests'}{done ? ' you approved' : ''}</h3>
-      <ul className="divide-y">
-        {rows.map((r) => (
-          <li key={r.id} className="flex flex-wrap items-center gap-3 py-3">
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold">{r.student?.firstName} {r.student?.lastName} <span className="font-normal text-gray-500">{r.student?.rollNumber}</span></p>
-              <p className="text-xs text-gray-600">{day(r.startDate)}{r.endDate !== r.startDate ? ` to ${day(r.endDate)}` : ''} · {r.reason}</p>
-            </div>
-            {done ? <Badge status="approved" /> : (
-              <>
-                <button type="button" onClick={() => decide(r, 'approved')} className={yes}><Check className="h-4 w-4" /> Approve</button>
-                <button type="button" onClick={() => decide(r, 'rejected')} className={no}><X className="h-4 w-4" /> Reject</button>
-              </>
-            )}
-          </li>
-        ))}
-      </ul>
+      <h3 className="font-serif text-lg font-bold">{STAGE_TITLE[stage]}{done ? ' you approved' : ''}</h3>
+      <ul className="divide-y">{rows.map((r) => <StudentLeaveRow key={r.id} r={r} stage={done ? null : stage} reload={load} />)}</ul>
     </section>
+  );
+}
+
+const STUDENT_FILTERS = [['', 'All requests'], ['pending', 'Waiting'], ['approved', 'Approved'], ['rejected', 'Rejected'], ['cancelled', 'Cancelled']] as [string, string][];
+
+/** The HOD's tab: what waits for the HOD first, then every student leave of the department. */
+function DepartmentStudentLeaves({ rows, reload }: { rows: StudentRow[] | null; reload: () => void }) {
+  const [status, setStatus] = useState('');
+  const [search, setSearch] = useState('');
+  const waiting = rows?.filter((r) => r.waitingAs) || [];
+  const words = search.trim().toLowerCase();
+  const shown = rows?.filter((r) => (!status || r.overall_status === status)
+    && (!words || `${r.student?.firstName} ${r.student?.lastName} ${r.student?.rollNumber || ''} ${r.class?.name || ''}`.toLowerCase().includes(words))) || [];
+  if (!rows) return <p className="p-4 text-sm text-gray-600" role="status">Loading...</p>;
+  return (
+    <div className="space-y-5">
+      <section className={card}>
+        <h3 className="font-serif text-lg font-bold">Waiting for you</h3>
+        {!waiting.length && <p className="text-sm text-gray-500">No student leave is waiting for you.</p>}
+        <ul className="divide-y">{waiting.map((r) => <StudentLeaveRow key={r.id} r={r} stage={r.waitingAs} reload={reload} />)}</ul>
+      </section>
+      <section className={card}>
+        <h3 className="font-serif text-lg font-bold">All student leave requests</h3>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <input className={input} placeholder="Search student, roll number or class" aria-label="Search student leave" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <Pick label="Show" value={status} onChange={setStatus} options={STUDENT_FILTERS} />
+        </div>
+        <p className="mt-2 text-xs text-gray-500">{shown.length} request{shown.length === 1 ? '' : 's'}</p>
+        <ul className="max-h-[70vh] divide-y overflow-y-auto">{shown.map((r) => <StudentLeaveRow key={r.id} r={r} reload={reload} />)}</ul>
+      </section>
+    </div>
   );
 }
 
@@ -478,7 +555,7 @@ function OlderRequests() {
 }
 
 type GivenWork = { key: string; formId: number; index: number; answer: Hour['status']; canAnswer: boolean; kind: Kind; name: string; from: string; to: string; work: string; description: string };
-type Queue = { works?: GivenWork[]; waiting: Form[]; approved: Form[]; classes: { id: number; date: string; periodLabel: string; className: string; subject: string; name: string; kind: Kind }[] };
+type Queue = { works?: GivenWork[]; waiting: Form[]; approved: Form[]; rejected?: Form[]; classes: { id: number; date: string; periodLabel: string; className: string; subject: string; name: string; kind: Kind }[] };
 
 /** Leave Application: my requests, my approvals, what waits for me, and what I have approved. */
 export function LeaveApplication({ role }: { role: 'faculty' | 'hod' | 'office' }) {
@@ -490,11 +567,13 @@ export function LeaveApplication({ role }: { role: 'faculty' | 'hod' | 'office' 
   useEffect(() => { if (asked) setTab(asked); }, [asked]);
   const [mine, setMine] = useState<Mine | null>(null);
   const [queue, setQueue] = useState<Queue | null>(null);
+  const [students, setStudents] = useState<StudentRow[] | null>(null);
   const [error, setError] = useState('');
   const load = useCallback(() => {
+    if (role === 'hod') studentCall('/department').then(setStudents).catch((e) => setError(e.message));
     if (staff) api('/me').then(setMine).catch((e) => setError(e.message));
     api('/approvals').then(setQueue).catch((e) => setError(e.message));
-  }, [staff]);
+  }, [staff, role]);
   useEffect(() => { load(); }, [load]);
 
   const answer = (id: number, action: 'accept' | 'reject') => fetch(`/api/v1/hour-alterations/${id}/substitute-response`, {
@@ -509,13 +588,13 @@ export function LeaveApplication({ role }: { role: 'faculty' | 'hod' | 'office' 
   };
   const cancel = async (x: Form) => {
     const approved = x.status === 'approved';
-    const reason = approved ? await askText('Why do you want to cancel this approved leave? The Super Admin decides.') : '';
+    const reason = approved ? await askText('Why do you want to cancel this approved leave? The Leave Admin decides.') : '';
     if (reason === null || (!approved && !await ask('Cancel this request?'))) return;
     api(`/forms/${x.id}/cancel`, 'PUT', { reason }).then(load).catch(problem);
   };
   const cancelOlder = async (o: Older) => {
     const approved = o.status === 'approved';
-    const reason = approved ? await askText('Why do you want to cancel this approved leave? The Super Admin decides.') : '';
+    const reason = approved ? await askText('Why do you want to cancel this approved leave? The Leave Admin decides.') : '';
     if (reason === null || (!approved && !await ask('Cancel this request?'))) return;
     api(`/older/${o.id}/cancel`, 'PUT', { reason }).then(load).catch(problem);
   };
@@ -529,6 +608,8 @@ export function LeaveApplication({ role }: { role: 'faculty' | 'hod' | 'office' 
     ...(staff ? [['requests', 'My Requests', 0], ['mine', 'My Approvals', 0]] : []),
     ['approvals', 'Approvals', (queue?.waiting.length || 0) + (queue?.classes.length || 0) + (queue?.works?.filter((w) => w.canAnswer).length || 0)],
     ['approved', 'Approved', 0],
+    ...(role === 'office' ? [['rejected', 'Rejected', 0]] : []),
+    ...(role === 'hod' ? [['students', 'Student Leave Requests', students?.filter((r) => r.waitingAs).length || 0]] : []),
   ] as [string, string, number][];
 
   return (
@@ -614,17 +695,19 @@ export function LeaveApplication({ role }: { role: 'faculty' | 'hod' | 'office' 
             </>
           ))}
           {role !== 'faculty' && <OlderRequests />}
-          {staff && <StudentLeaves stage="mentor" />}
-          {role === 'hod' && <StudentLeaves stage="dept-admin" />}
+          {role === 'faculty' && <StudentLeaves stage="mentor" />}
+          {role === 'faculty' && <StudentLeaves stage="class-incharge" />}
         </div>
       )}
       {tab === 'approved' && (
         <div className="space-y-5">
           {list(queue?.approved, 'You have not approved or accepted any staff request yet.', true)}
-          {staff && <StudentLeaves stage="mentor" done />}
-          {role === 'hod' && <StudentLeaves stage="dept-admin" done />}
+          {role === 'faculty' && <StudentLeaves stage="mentor" done />}
+          {role === 'faculty' && <StudentLeaves stage="class-incharge" done />}
         </div>
       )}
+      {tab === 'rejected' && list(queue?.rejected, 'You have not rejected any form yet.', true)}
+      {tab === 'students' && role === 'hod' && <DepartmentStudentLeaves rows={students} reload={load} />}
     </div>
   );
 }

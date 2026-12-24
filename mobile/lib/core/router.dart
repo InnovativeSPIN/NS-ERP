@@ -123,7 +123,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/super', builder: (_, __) => const SuperHome()),
       GoRoute(
           path: '/leave-admin',
-          builder: (_, __) => LeaveOfficePage(leaveAdmin: true, onLogout: () => ref.read(sessionProvider.notifier).logout())),
+          builder: (_, __) => LeaveOfficePage(onLogout: () => ref.read(sessionProvider.notifier).logout())),
       GoRoute(path: '/force-password', builder: (_, __) => const ChangePasswordPage(forced: true)),
       StatefulShellRoute.indexedStack(
         builder: (_, __, shell) => StudentShell(shell: shell),

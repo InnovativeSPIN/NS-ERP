@@ -15,7 +15,7 @@ export function LeaveRequestPopup({ isOpen, onClose, pendingLeaves }: LeaveReque
 
     const handleReview = () => {
         onClose();
-        navigate("/admin/department-admin/leave");
+        navigate(`/admin/department-admin/leave?tab=${pendingLeaves.some((l) => !l.applicant.role.startsWith("Student")) ? "approvals" : "students"}`);
     };
 
     const formatDate = (d: string) =>
@@ -46,7 +46,7 @@ export function LeaveRequestPopup({ isOpen, onClose, pendingLeaves }: LeaveReque
                 <div className="space-y-3 py-2">
                     {pendingLeaves.map((leave) => (
                         <div
-                            key={leave.id}
+                            key={`${leave.applicant.role}-${leave.id}`}
                             className="p-3 rounded-lg border border-border bg-muted/30 hover:bg-muted/50 transition-colors"
                         >
                             <div className="flex items-start justify-between gap-2 mb-2">
@@ -79,7 +79,7 @@ export function LeaveRequestPopup({ isOpen, onClose, pendingLeaves }: LeaveReque
                 {/* Footer Actions */}
                 <div className="flex gap-3 pt-3 border-t border-border">
                     <Button onClick={handleReview} className="flex-1 flex items-center gap-2">
-                        Review & Approve
+                        Review
                         <ArrowRight className="w-4 h-4" />
                     </Button>
                     <Button variant="outline" onClick={onClose}>

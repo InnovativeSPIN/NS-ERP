@@ -7,7 +7,8 @@ import 'package:intl/intl.dart';
 import '../../core/api.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
-import '../../core/resource.dart' show openPdf;
+import '../../core/upload_bar.dart';
+import '../staff/leave_forms.dart' show StudentLeaveButtons;
 import 'data.dart';
 
 const _subTypes = {
@@ -16,11 +17,6 @@ const _subTypes = {
   'On-Duty': ['Academic', 'Sports', 'Cultural', 'Other'],
   'Special': ['Semester Exams', 'Supplementary', 'Emergency'],
   'Other': ['Emergency', 'Other Reason'],
-};
-const _recipients = {
-  'Class Incharge': 'Class Incharge',
-  'Mentor': 'Faculty Advisor',
-  'Head of Department': 'HOD',
 };
 
 String _date(dynamic v) {
@@ -95,28 +91,32 @@ class _LeaveCard extends ConsumerWidget {
         Text('${_date(l['startDate'])} → ${_date(l['endDate'])}  (${l['totalDays'] ?? '-'} days)',
             style: const TextStyle(color: AppColors.muted, fontSize: 13)),
         const SizedBox(height: 6),
-        Text('${l['reason'] ?? ''}'),
+        Text('Reason: ${l['reason'] ?? ''}'),
         const SizedBox(height: 10),
         Wrap(spacing: 8, children: [
+          if (l['mentor_id'] != null) _stage('Mentor', '${l['mentor_approval_status'] ?? ''}'),
           _stage('Class Incharge', '${l['class_incharge_approval_status'] ?? ''}'),
           _stage('HOD', '${l['department_admin_approval_status'] ?? ''}'),
         ]),
-        for (final r in [l['class_incharge_remarks'], l['department_admin_remarks']])
+        for (final r in [l['mentor_remarks'], l['class_incharge_remarks'], l['department_admin_remarks']])
           if (r != null && '$r'.isNotEmpty)
             Padding(
                 padding: const EdgeInsets.only(top: 6),
                 child: Text('Remark: $r',
                     style: const TextStyle(fontSize: 12, color: AppColors.muted))),
-        if (status.toLowerCase() == 'approved')
+        if (l['cancel_status'] == 'requested')
+          Text('Waiting for the HOD to cancel this leave. Your reason: ${l['cancel_reason']}', style: const TextStyle(fontWeight: FontWeight.w600)),
+        if (l['cancel_status'] == 'approved') Text('Your request was accepted. Your leave is cancelled by the HOD. Your reason: ${l['cancel_reason']}', style: const TextStyle(color: Colors.green, fontWeight: FontWeight.w700)),
+        if (status == 'cancelled' && l['cancel_status'] == null && '${l['cancel_remarks'] ?? ''}'.isNotEmpty) Text('Cancelled: ${l['cancel_remarks']}', style: const TextStyle(color: AppColors.danger)),
+        if (l['cancel_status'] == 'refused')
+          Text('The HOD did not cancel this leave: ${l['cancel_remarks']}', style: const TextStyle(color: AppColors.danger)),
+        StudentLeaveButtons(id: l['id'], document: l['attachment'], approved: status == 'approved'),
+        if (status == 'approved' && l['cancel_status'] != 'requested' && '${l['endDate']}'.compareTo(DateFormat('yyyy-MM-dd').format(DateTime.now())) >= 0)
           Align(
             alignment: Alignment.centerRight,
-            child: TextButton.icon(
-              icon: const Icon(Icons.download_outlined, size: 18),
-              label: const Text('Download certificate'),
-              onPressed: () => openPdf(context, 'Leave certificate', {
-                for (final e in l.entries)
-                  if (e.value is! Map && e.value is! List && !e.key.contains('attachment')) e.key: e.value,
-              }),
+            child: TextButton(
+              onPressed: () => _askToCancel(context, ref),
+              child: const Text('Ask HOD to cancel', style: TextStyle(color: AppColors.danger)),
             ),
           ),
         if (canWithdraw)
@@ -138,6 +138,30 @@ class _LeaveCard extends ConsumerWidget {
     );
   }
 
+  /// An approved leave is cancelled by the HOD, so the student asks and says why.
+  Future<void> _askToCancel(BuildContext context, WidgetRef ref) async {
+    var text = '';
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Ask the HOD to cancel this leave?'),
+        content: TextField(autofocus: true, maxLines: 3, maxLength: 500, decoration: const InputDecoration(labelText: 'Reason *'), onChanged: (v) => text = v),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c), child: const Text('No')),
+          TextButton(onPressed: () => text.trim().isEmpty ? null : Navigator.pop(c, text.trim()), child: const Text('Send')),
+        ],
+      ),
+    );
+    if (reason == null) return;
+    try {
+      await Api.instance.post('/student-leaves/approvals/${l['id']}/cancel-request', data: {'reason': reason});
+      await ref.reload(leavesProvider);
+      if (context.mounted) showSnack(context, 'Sent to your HOD. The leave stays approved until then.');
+    } on ApiException catch (e) {
+      if (context.mounted) showSnack(context, e.message, error: true);
+    }
+  }
+
   Widget _stage(String who, String s) => Chip(
         visualDensity: VisualDensity.compact,
         label: Text('$who: ${s.isEmpty ? 'n/a' : s}', style: const TextStyle(fontSize: 11)),
@@ -152,10 +176,10 @@ class _ApplySheet extends StatefulWidget {
 
 class _ApplySheetState extends State<_ApplySheet> {
   String? _type, _sub;
-  String _recipient = 'Class Incharge';
   DateTime? _from, _to;
   final _reason = TextEditingController();
   PlatformFile? _file;
+  double? _sent;
   bool _busy = false;
   String? _error;
 
@@ -166,7 +190,8 @@ class _ApplySheetState extends State<_ApplySheet> {
     final d = await showDatePicker(
       context: context,
       initialDate: (start ? _from : _to) ?? now,
-      firstDate: now.subtract(const Duration(days: 30)),
+      // a leave that is already over cannot be approved
+      firstDate: DateTime(now.year, now.month, now.day),
       lastDate: now.add(const Duration(days: 365)),
     );
     if (d == null) return;
@@ -202,16 +227,22 @@ class _ApplySheetState extends State<_ApplySheet> {
         'endDate': fmt.format(_to!),
         'totalDays': '$_days',
         'reason': _reason.text.trim(),
-        'recipient': _recipient,
         if (_file?.path != null)
           'attachment': await MultipartFile.fromFile(_file!.path!, filename: _file!.name),
       });
-      await Api.instance.postForm('/student-leaves/approvals/submit', form);
+      await Api.instance.postForm('/student-leaves/approvals/submit', form, onSend: (sent, total) {
+        if (mounted && _file != null && total > 0) setState(() => _sent = sent / total);
+      });
       if (mounted) Navigator.pop(context, true);
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _sent = null;
+        });
+      }
     }
   }
 
@@ -245,15 +276,7 @@ class _ApplySheetState extends State<_ApplySheet> {
             onChanged: (v) => setState(() => _sub = v),
           ),
           const SizedBox(height: 12),
-          DropdownButtonFormField<String>(
-            initialValue: _recipient,
-            decoration: const InputDecoration(labelText: 'Submit to'),
-            items: [
-              for (final e in _recipients.entries)
-                DropdownMenuItem(value: e.value, child: Text(e.key))
-            ],
-            onChanged: (v) => setState(() => _recipient = v ?? _recipient),
-          ),
+          const Text('Goes to your mentor, then your class incharge, then the HOD.', style: TextStyle(color: AppColors.muted, fontSize: 13)),
           const SizedBox(height: 12),
           Row(children: [
             Expanded(child: _dateBtn('From', _from, () => _pick(true))),
@@ -272,7 +295,7 @@ class _ApplySheetState extends State<_ApplySheet> {
               decoration: const InputDecoration(labelText: 'Reason')),
           const SizedBox(height: 12),
           OutlinedButton.icon(
-            onPressed: () async {
+            onPressed: _busy ? null : () async {
               final r = await FilePicker.pickFiles(
                   type: FileType.custom, allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png']);
               if (r.isNotEmpty) setState(() => _file = r.first);
@@ -280,6 +303,7 @@ class _ApplySheetState extends State<_ApplySheet> {
             icon: const Icon(Icons.attach_file),
             label: Text(_file?.name ?? 'Attach document (optional)', overflow: TextOverflow.ellipsis),
           ),
+          if (_file != null) UploadBar(name: _file!.name, sent: _sent),
           if (_error != null)
             Padding(
                 padding: const EdgeInsets.only(top: 10),

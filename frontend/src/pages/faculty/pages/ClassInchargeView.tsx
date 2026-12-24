@@ -1,3 +1,4 @@
+import { StudentLeaves } from '@/components/staffLeave/StaffLeave';
 import { useEffect, useState, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
@@ -274,6 +275,9 @@ export default function ClassInchargeView() {
         setLeaveRemarks('');
         setSelectedLeave(null);
         fetchLeaveRequests();
+      } else {
+        const json = await res.json().catch(() => ({}));
+        toast({ title: 'Not saved', description: json.error || json.message || 'Something went wrong. Try again.', variant: 'destructive' });
       }
     } catch (err) {
       console.error('Error processing leave:', err);
@@ -534,6 +538,7 @@ export default function ClassInchargeView() {
             )}
 
             {activeTab === 'leaves' && (
+              <>
               <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="bg-card rounded-xl border border-muted-foreground/10 overflow-hidden">
                 <div className="p-4 border-b flex justify-between items-center bg-muted/20">
                   <h2 className="font-bold flex items-center gap-2"><CalendarDays className="w-4 h-4 text-primary" /> Pending Leave Requests</h2>
@@ -546,15 +551,16 @@ export default function ClassInchargeView() {
                         <th className="py-3 px-4 text-left">Student</th>
                         <th className="py-3 px-4 text-left">Type</th>
                         <th className="py-3 px-4 text-left">Duration</th>
+                        <th className="py-3 px-4 text-left">Reason</th>
                         <th className="py-3 px-4 text-center">Attachment</th>
                         <th className="py-3 px-4 text-center">Actions</th>
                       </tr>
                     </thead>
                     <tbody>
                       {leavesLoading ? (
-                        <tr><td colSpan={5} className="py-12 text-center"><Clock className="animate-spin inline mr-2" /> Loading...</td></tr>
+                        <tr><td colSpan={6} className="py-12 text-center"><Clock className="animate-spin inline mr-2" /> Loading...</td></tr>
                       ) : leaves.length === 0 ? (
-                        <tr><td colSpan={5} className="py-12 text-center text-muted-foreground">No pending leaves.</td></tr>
+                        <tr><td colSpan={6} className="py-12 text-center text-muted-foreground">No pending leaves.</td></tr>
                       ) : (
                         leaves.map(l => (
                           <tr key={l.id} className="border-b hover:bg-muted/10">
@@ -567,6 +573,7 @@ export default function ClassInchargeView() {
                               <p className="font-bold">{l.totalDays} Days</p>
                               <p className="text-[10px] text-muted-foreground">{new Date(l.startDate).toLocaleDateString()} - {new Date(l.endDate).toLocaleDateString()}</p>
                             </td>
+                            <td className="py-3 px-4 max-w-xs break-words">{l.reason}</td>
                             <td className="py-3 px-4 text-center">
                               {l.attachment ? (
                                 <a
@@ -591,6 +598,8 @@ export default function ClassInchargeView() {
                   </table>
                 </div>
               </motion.div>
+              <div className="mt-4"><StudentLeaves key={leaves.length} stage="class-incharge" done /></div>
+              </>
             )}
 
             {activeTab === 'portfolio' && (

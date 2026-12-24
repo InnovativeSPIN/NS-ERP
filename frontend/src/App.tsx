@@ -17,7 +17,7 @@ const SuperAdminClasses = lazy(() => import('./pages/admin/superadmin/Classes'))
 const SuperAdminPromotion = lazy(() => import('./pages/admin/superadmin/Promotion'));
 const TransferCertificates = lazy(() => import('./pages/admin/superadmin/TransferCertificates'));
 const SuperAdminAccessRequests = lazy(() => import('./pages/admin/superadmin/AccessRequests'));
-const SuperAdminLeave = lazy(() => import('./pages/admin/superadmin/LeaveOffice'));
+const LeaveOffice = lazy(() => import('./pages/admin/superadmin/LeaveOffice'));
 const SuperAdminHolidays = lazy(() => import('./pages/admin/superadmin/Holidays'));
 const SuperAdminSettings = lazy(() => import('./pages/admin/superadmin/Settings'));
 const SuperAdminPastRecords = lazy(() => import('./pages/admin/superadmin/PastRecords'));
@@ -155,8 +155,7 @@ const AppRoutes = () => (
         <Route path="/admin/superadmin/transfer-certificates" element={guard(SUPER, <TransferCertificates />)} />
         <Route path="/admin/superadmin/past-records" element={guard(SUPER, <SuperAdminPastRecords />)} />
         <Route path="/admin/superadmin/access-requests" element={guard(SUPER, <SuperAdminAccessRequests />)} />
-        <Route path="/admin/superadmin/leave" element={guard(['super-admin', 'superadmin'], <SuperAdminLeave />)} />
-        <Route path="/leave-admin" element={guard(['leave-admin'], <SuperAdminLeave leaveAdmin />)} />
+        <Route path="/leave-admin" element={guard(['leave-admin'], <LeaveOffice />)} />
         <Route path="/admin/superadmin/holidays" element={guard(SUPER, <SuperAdminHolidays />)} />
         <Route path="/admin/superadmin/settings" element={guard(SUPER, <SuperAdminSettings />)} />
         <Route path="/admin/superadmin/reports" element={guard(SUPER, <SuperAdminReports />)} />

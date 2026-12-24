@@ -23,6 +23,8 @@ String? notificationRoute(String path, AppUser user) {
   if (has('communication')) return '/staff/queries';
   if (has('course-plan-approvals')) return '/staff/plan-approvals';
   if (has('course-plan') || has('course plan')) return '/staff/course-plans';
+  // a student's leave waiting for the HOD
+  if (has('department-admin/leave') && has('student=1')) return '/hod/approvals';
   if (has('alteration') || (has('leave') && has('tab=approvals'))) return '/faculty/substitutions';
   if (has('department-admin/leave')) return '/hod/approvals';
   if (has('leave')) return '/faculty/leave';

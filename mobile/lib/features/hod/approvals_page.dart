@@ -7,7 +7,7 @@ import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../faculty/approvals_page.dart';
-import '../faculty/data.dart' show hodStudentLeavesProvider;
+import '../faculty/data.dart' show hodStudentLeavesProvider, mentorLeavesProvider, studentCancellationsProvider;
 import 'data.dart';
 import '../staff/leave_forms.dart';
 
@@ -104,15 +104,16 @@ class PrincipalApprovalsPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => DefaultTabController(
-        length: 2,
+        length: 3,
         child: Scaffold(
-          appBar: AppBar(title: const Text('Leave approvals'), bottom: const TabBar(tabs: [Tab(text: 'Waiting'), Tab(text: 'Approved')])),
+          appBar: AppBar(title: const Text('Leave approvals'), bottom: const TabBar(tabs: [Tab(text: 'Waiting'), Tab(text: 'Approved'), Tab(text: 'Rejected')])),
           body: TabBarView(children: [
             LeaveApprovals(
               canDecide: !(ref.watch(sessionProvider).user?.isReadOnlyPrincipal ?? false),
               approved: 'Leave approved',
             ),
             const ApprovedByMe(),
+            const ApprovedByMe(studentStages: 'rejected'),
           ]),
         ),
       );
@@ -136,15 +137,18 @@ class HodApprovalsPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return DefaultTabController(
-      length: 4,
+      length: 7,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Approvals'),
-          bottom: const TabBar(tabs: [Tab(text: 'Staff leave'), Tab(text: 'Student leave'), Tab(text: 'Attendance'), Tab(text: 'Approved')]),
+          bottom: const TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: [Tab(text: 'Staff leave'), Tab(text: 'Student leave'), Tab(text: 'Cancel requests'), Tab(text: 'All student requests'), Tab(text: 'Mentees\' leave'), Tab(text: 'Attendance'), Tab(text: 'Approved')]),
         ),
         body: TabBarView(children: [
           const LeaveApprovals(approved: 'Approved and sent on for final approval'),
           studentLeaveQueue(hodStudentLeavesProvider, 'dept-admin'),
+          studentLeaveQueue(studentCancellationsProvider, 'cancellation'),
+          const ApprovedByMe(studentStages: 'department'),
+          studentLeaveQueue(mentorLeavesProvider, 'mentor'),
           AsyncBody(
             value: ref.watch(dayMonitorProvider),
             onRefresh: () => ref.reload(dayMonitorProvider),
@@ -175,7 +179,7 @@ class HodApprovalsPage extends ConsumerWidget {
               );
             },
           ),
-          const ApprovedByMe(studentStages: 'dept-admin,mentor'),
+          const ApprovedByMe(studentStages: 'dept-admin,mentor,class-incharge'),
         ]),
       ),
     );

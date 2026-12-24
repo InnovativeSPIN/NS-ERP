@@ -15,6 +15,7 @@ import 'package:ns_erp/core/api.dart';
 import 'package:ns_erp/core/form_page.dart';
 import 'package:ns_erp/core/resource.dart';
 import 'package:ns_erp/features/faculty/leave_plan.dart';
+import 'package:ns_erp/features/staff/leave_forms.dart' show LeaveOfficePage;
 import 'package:ns_erp/features/student/family_page.dart';
 import 'package:ns_erp/features/web/admin_tools.dart';
 import 'package:ns_erp/features/web/screens.dart';
@@ -43,6 +44,7 @@ void main() {
       ],
       'student': [(Icons.people, 'References', () => const FamilyPage())],
       'exam': [(Icons.history, 'Past Records', () => pastRecords)],
+      'leave': [(Icons.event_busy, 'Leave office', () => const LeaveOfficePage())],
     };
 
     Future<void> settle() async {

@@ -1,5 +1,5 @@
 // Leave on the app, the same as the website: the Casual Leave, On-Duty and Permission forms, the approvals,
-// and the Super Admin's leave office. Everything here talks to /staff-leave.
+// and the Leave Admin's office. Everything here talks to /staff-leave.
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -12,6 +12,8 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import '../../core/api.dart';
+import '../../core/files.dart';
+import '../../core/upload_bar.dart';
 import '../../core/resource.dart' show collegePdfHeader, saveFileAs;
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -23,7 +25,7 @@ const _kinds = {'cl': 'Casual Leave', 'od': 'On-Duty', 'permission': 'One Hour P
 const _status = {
   'substitutes': 'Waiting for substitute staff', 'pending': 'Waiting for HOD', 'hod_approved': 'Waiting for Vice Principal',
   'vp_approved': 'Waiting for Principal', 'approved': 'Approved', 'rejected': 'Rejected', 'cancelled': 'Cancelled',
-  'cancel_requested': 'Cancellation waiting for Super Admin', 'reversed': 'Reversed',
+  'cancel_requested': 'Cancellation waiting for Leave Admin', 'reversed': 'Reversed',
 };
 const _dead = ['rejected', 'cancelled', 'reversed'];
 const _fields = {'cl': 'CL of the month', 'overall_cl': 'Overall CL balance', 'lop': 'Loss of pay', 'od': 'On duty', 'permission': 'Permission'};
@@ -40,8 +42,11 @@ final myLeaveFormsProvider = FutureProvider.autoDispose<_Row>((ref) async => Map
 final leaveFormQueueProvider = FutureProvider.autoDispose<List<_Row>>((ref) async => _rows((await Api.instance.data('/staff-leave/approvals') as Map)['waiting']));
 
 /// What this login has approved or accepted: staff forms, then student leave at each of its [studentStages].
+/// 'rejected' gives the staff forms it turned down, 'department' every student leave of the HOD's department.
 final _approvedByMeProvider = FutureProvider.autoDispose.family<(List<_Row>, List<_Row>), String>((ref, studentStages) async {
-  final forms = _rows((await Api.instance.data('/staff-leave/approvals') as Map)['approved']);
+  if (studentStages == 'department') return (const <_Row>[], _rows(await Api.instance.data('/student-leaves/approvals/department')));
+  final forms = _rows((await Api.instance.data('/staff-leave/approvals') as Map)[studentStages == 'rejected' ? 'rejected' : 'approved']);
+  if (studentStages == 'rejected') return (forms, const <_Row>[]);
   final students = <_Row>[];
   for (final stage in studentStages.split(',')) {
     if (stage.isNotEmpty) students.addAll(_rows(await Api.instance.data('/student-leaves/approvals/done/$stage')));
@@ -51,17 +56,20 @@ final _approvedByMeProvider = FutureProvider.autoDispose.family<(List<_Row>, Lis
 
 class ApprovedByMe extends ConsumerWidget {
   final String studentStages;
-  const ApprovedByMe({super.key, this.studentStages = ''});
+  /// The staff leave forms too, not only student leave.
+  final bool forms;
+  const ApprovedByMe({super.key, this.studentStages = '', this.forms = true});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => AsyncBody(
         value: ref.watch(_approvedByMeProvider(studentStages)),
         onRefresh: () => ref.refresh(_approvedByMeProvider(studentStages).future),
         builder: (data) {
-          final (forms, students) = data;
+          final (allForms, students) = data;
+          final forms = this.forms ? allForms : const <_Row>[];
           return ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.all(16), children: [
             if (forms.isEmpty && students.isEmpty)
-              const Padding(padding: EdgeInsets.only(top: 48), child: Center(child: Text('Nothing approved by you yet.'))),
+              Padding(padding: const EdgeInsets.only(top: 48), child: Center(child: Text(switch (studentStages) { 'rejected' => 'Nothing rejected by you yet.', 'department' => 'No student leave yet.', _ => 'Nothing approved by you yet.' }))),
             for (final f in forms)
               SectionCard(
                 title: '${f['name']}',
@@ -78,13 +86,51 @@ class ApprovedByMe extends ConsumerWidget {
             for (final s in students)
               SectionCard(
                 title: '${s['student']?['firstName'] ?? ''} ${s['student']?['lastName'] ?? ''}',
-                subtitle: 'Student leave  •  approved by you',
-                child: Text('${_day(s['startDate'])}${s['endDate'] != s['startDate'] ? ' to ${_day(s['endDate'])}' : ''}  •  ${s['reason'] ?? ''}', style: _muted),
+                subtitle: studentStages == 'department' ? '${s['student']?['rollNumber'] ?? s['student']?['studentId'] ?? ''}  •  ${s['class']?['name'] ?? ''}' : 'Student leave  •  approved by you',
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  StatusChip(s['overall_status'] != 'pending' ? '${s['overall_status']}' : 'Waiting for ${s['mentor_approval_status'] == 'pending' ? 'Mentor' : s['class_incharge_approval_status'] == 'pending' ? 'Class Incharge' : 'HOD'}'),
+                  Text('${s['leaveType']}  •  ${_day(s['startDate'])}${s['endDate'] != s['startDate'] ? ' to ${_day(s['endDate'])}' : ''}', style: _muted),
+                  Text('Reason: ${s['reason'] ?? ''}'),
+                  if (s['cancel_reason'] != null) Text('Why cancel: ${s['cancel_reason']}', style: const TextStyle(color: AppColors.danger)),
+                  StudentLeaveButtons(id: s['id'], document: s['attachment'], approved: s['overall_status'] == 'approved'),
+                ]),
               ),
           ]);
         },
       );
 }
+
+/// A student's document and, once the HOD has approved, the leave form.
+class StudentLeaveButtons extends StatelessWidget {
+  final dynamic id, document;
+  final bool approved;
+  const StudentLeaveButtons({super.key, required this.id, required this.document, required this.approved});
+
+  @override
+  Widget build(BuildContext context) => Wrap(spacing: 4, children: [
+        if ('${document ?? ''}'.isNotEmpty)
+          TextButton.icon(
+            icon: const Icon(Icons.attach_file, size: 18),
+            label: const Text('View document'),
+            onPressed: () async {
+              try {
+                await openProtectedFile('$document');
+              } catch (_) {
+                if (context.mounted) showSnack(context, 'Could not open the document', error: true);
+              }
+            },
+          ),
+        if (approved)
+          TextButton.icon(icon: const Icon(Icons.download_outlined, size: 18), label: const Text('Download form'), onPressed: () => downloadStudentLeaves(context, [id])),
+      ]);
+}
+
+/// The approved student leave forms in one PDF, each on its own page.
+Future<void> downloadStudentLeaves(BuildContext context, List<dynamic> ids) => _send(context, () async {
+      final leaves = [for (final id in ids) await Api.instance.data('/student-leaves/approvals/$id') as Map];
+      final bytes = await studentLeavePdf(leaves);
+      if (context.mounted) await saveFileAs(context, ids.length == 1 ? 'student-leave-form-${ids.first}.pdf' : 'approved-student-leave-forms.pdf', bytes);
+    });
 
 /// Runs one change and reports what the server said. True when it worked.
 Future<bool> _send(BuildContext context, Future<void> Function() change, [String? done]) async {
@@ -169,9 +215,9 @@ class LeaveFormsPage extends ConsumerWidget {
 
   Future<void> _cancel(BuildContext context, WidgetRef ref, _Row f) async {
     final approved = f['status'] == 'approved';
-    final reason = await _ask(context, approved ? 'Ask the Super Admin to cancel this approved leave?' : 'Cancel this request?', label: approved ? 'Reason' : null, required: approved);
+    final reason = await _ask(context, approved ? 'Ask the Leave Admin to cancel this approved leave?' : 'Cancel this request?', label: approved ? 'Reason' : null, required: approved);
     if (reason == null || !context.mounted) return;
-    await _send(context, () => Api.instance.put('/staff-leave/forms/${f['id']}/cancel', data: {'reason': reason}), approved ? 'Sent to the Super Admin' : 'Cancelled');
+    await _send(context, () => Api.instance.put('/staff-leave/forms/${f['id']}/cancel', data: {'reason': reason}), approved ? 'Sent to the Leave Admin' : 'Cancelled');
     ref.invalidate(myLeaveFormsProvider);
   }
 
@@ -213,9 +259,9 @@ class LeaveFormsPage extends ConsumerWidget {
 
   Future<void> _cancelOlder(BuildContext context, WidgetRef ref, _Row o) async {
     final approved = o['status'] == 'approved';
-    final reason = await _ask(context, approved ? 'Ask the Super Admin to cancel this approved leave?' : 'Cancel this request?', label: approved ? 'Reason' : null, required: approved);
+    final reason = await _ask(context, approved ? 'Ask the Leave Admin to cancel this approved leave?' : 'Cancel this request?', label: approved ? 'Reason' : null, required: approved);
     if (reason == null || !context.mounted) return;
-    await _send(context, () => Api.instance.put('/staff-leave/older/${o['id']}/cancel', data: {'reason': reason}), approved ? 'Sent to the Super Admin' : 'Cancelled');
+    await _send(context, () => Api.instance.put('/staff-leave/older/${o['id']}/cancel', data: {'reason': reason}), approved ? 'Sent to the Leave Admin' : 'Cancelled');
     ref.invalidate(myLeaveFormsProvider);
   }
 
@@ -291,6 +337,7 @@ class _ApplyState extends State<_ApplyPage> {
   final _purpose = TextEditingController(), _place = TextEditingController(), _address = TextEditingController();
   List<_Row> _periods = [], _staff = [];
   Map<String, String>? _proofFile;
+  double? _sent;
   final Map<String, dynamic> _chosen = {};
   final List<_Row> _works = [];
   String? _clUsed, _usedNow, _error;
@@ -397,9 +444,16 @@ class _ApplyState extends State<_ApplyPage> {
           'substitutes': _chosen,
           'departmentWork': _works,
           if (_proofFile != null) 'proof': _proofFile,
+        }, onSend: (sent, total) {
+          if (mounted && _proofFile != null && total > 0) setState(() => _sent = sent / total);
         }), _periods.isEmpty ? 'Form submitted for approval' : 'Sent to the staff you chose');
     if (!mounted) return;
-    ok ? Navigator.pop(context) : setState(() => _busy = false);
+    ok
+        ? Navigator.pop(context)
+        : setState(() {
+            _busy = false;
+            _sent = null;
+          });
   }
 
   Widget _pick<T>(String label, T value, Map<T, String> options, void Function(T) changed, {bool reload = true}) => Padding(
@@ -472,8 +526,9 @@ class _ApplyState extends State<_ApplyPage> {
         OutlinedButton.icon(
           icon: const Icon(Icons.attach_file),
           label: Text(_proofFile?['name'] ?? (_kind == 'od' ? 'Attach proof (required)' : 'Attach proof (optional)'), overflow: TextOverflow.ellipsis),
-          onPressed: _pickProof,
+          onPressed: _busy ? null : _pickProof,
         ),
+        if (_proofFile != null) UploadBar(name: _proofFile!['name']!, sent: _sent),
         const Text('PDF, PNG or JPG, up to 5 MB', style: _muted),
         const SizedBox(height: 12),
         const Text('Your classes and who takes them', style: TextStyle(fontWeight: FontWeight.w800)),
@@ -544,26 +599,23 @@ class LeaveFormDecision extends ConsumerWidget {
       );
 }
 
-// ---------------- Super Admin ----------------
+// ---------------- Leave Admin ----------------
 
-/// Cancellation requests, every record, each staff member's account, and the reports.
+/// Waiting forms, cancellation requests, every record, each staff member's account, and the reports.
 class LeaveOfficePage extends StatelessWidget {
-  /// The Leave Admin's own login: approves waiting forms, prints approved ones and makes reports.
-  final bool leaveAdmin;
   final VoidCallback? onLogout;
-  const LeaveOfficePage({super.key, this.leaveAdmin = false, this.onLogout});
+  const LeaveOfficePage({super.key, this.onLogout});
 
   @override
   Widget build(BuildContext context) => DefaultTabController(
-        length: leaveAdmin ? 5 : 4,
-        child: _Office(leaveAdmin, onLogout),
+        length: 6,
+        child: _Office(onLogout),
       );
 }
 
 class _Office extends StatefulWidget {
-  final bool leaveAdmin;
   final VoidCallback? onLogout;
-  const _Office(this.leaveAdmin, this.onLogout);
+  const _Office(this.onLogout);
   @override
   State<_Office> createState() => _OfficeState();
 }
@@ -585,7 +637,7 @@ class _OfficeState extends State<_Office> {
     await _send(context, () async {
       final records = _rows(await Api.instance.data('/staff-leave/records'));
       final staff = _rows(await Api.instance.data('/staff-leave/overview'));
-      if (widget.leaveAdmin) _students = _rows(await Api.instance.data('/staff-leave/student-records'));
+      _students = _rows(await Api.instance.data('/staff-leave/student-records'));
       _records = records;
       _staff = staff;
     });
@@ -715,7 +767,17 @@ class _OfficeState extends State<_Office> {
       padding: const EdgeInsets.all(16),
       itemCount: rows.length + 1,
       itemBuilder: (_, i) {
-        if (i == 0) return _searchBox();
+        if (i == 0) {
+          final ready = [for (final r in rows) if (r['status'] == 'approved') r['id']];
+          return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            _searchBox(),
+            FilledButton.icon(
+              onPressed: ready.isEmpty ? null : () => downloadStudentLeaves(context, ready),
+              icon: const Icon(Icons.print_outlined),
+              label: Text('Download all approved (${ready.length})'),
+            ),
+          ]);
+        }
         final r = rows[i - 1];
         return SectionCard(
           title: '${r['name']} (${r['code'] ?? '-'})',
@@ -723,7 +785,9 @@ class _OfficeState extends State<_Office> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             StatusChip('${r['status']}'),
             Text('${_day(r['from'])} to ${_day(r['to'])}  •  ${r['days']} day(s)', style: _muted),
-            Text('${r['reason'] ?? ''}'),
+            Text('Reason: ${r['reason'] ?? ''}'),
+            if (r['cancelStatus'] == 'requested') Text('Student asked the HOD to cancel: ${r['cancelReason']}', style: const TextStyle(color: AppColors.danger)),
+            StudentLeaveButtons(id: r['id'], document: r['attachment'], approved: r['status'] == 'approved'),
           ]),
         );
       },
@@ -738,21 +802,18 @@ class _OfficeState extends State<_Office> {
     final staff = _staff.where(_has).toList();
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.leaveAdmin ? 'Leave Admin' : 'Leave Management'),
+        title: const Text('Leave Admin'),
         actions: [if (widget.onLogout != null) IconButton(tooltip: 'Log out', icon: const Icon(Icons.logout), onPressed: widget.onLogout)],
-        bottom: TabBar(labelPadding: EdgeInsets.zero, isScrollable: widget.leaveAdmin, tabs: [
-          if (widget.leaveAdmin) const Tab(child: Padding(padding: EdgeInsets.symmetric(horizontal: 12), child: Text('Approvals'))),
-          Tab(text: widget.leaveAdmin ? 'Records' : 'Requests'),
-          Tab(text: widget.leaveAdmin ? 'Students' : 'Records'),
-          const Tab(text: 'Accounts'),
-          const Tab(text: 'Reports'),
+        bottom: TabBar(labelPadding: EdgeInsets.zero, isScrollable: true, tabs: [
+          for (final t in ['Approvals', waiting.isEmpty ? 'Cancellations' : 'Cancellations (${waiting.length})', 'Records', 'Students', 'Accounts', 'Reports'])
+            Tab(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text(t))),
         ]),
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : TabBarView(children: [
-              if (widget.leaveAdmin) _approvals(),
-              if (!widget.leaveAdmin) RefreshIndicator(
+              _approvals(),
+              RefreshIndicator(
                 onRefresh: _load,
                 child: ListView(padding: const EdgeInsets.all(16), children: [
                   if (waiting.isEmpty) const Text('No cancellation is waiting for you.'),
@@ -777,15 +838,14 @@ class _OfficeState extends State<_Office> {
                     ? _RecordCard(records[i - 1])
                     : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         _searchBox(),
-                        if (widget.leaveAdmin)
-                          FilledButton.icon(
+                        FilledButton.icon(
                             onPressed: approved.isEmpty ? null : () => _printAll(approved),
                             icon: const Icon(Icons.print_outlined),
                             label: Text('Download all approved (${approved.length})'),
                           ),
                       ]),
               ),
-              if (widget.leaveAdmin) _studentList(),
+              _studentList(),
               ListView.builder(
                 padding: const EdgeInsets.all(16),
                 itemCount: staff.length + 1,

@@ -31,9 +31,10 @@ export function useLeaveNotification(): UseLeaveNotificationResult {
                 if (!token) return;
 
                 const headers = { Authorization: `Bearer ${token}` };
-                const [facRes, studRes] = await Promise.all([
+                const [facRes, studRes, formRes] = await Promise.all([
                     fetch("/api/v1/leave/pending-approvals?limit=5", { headers }).catch(() => null),
-                    fetch("/api/v1/student-leaves/approvals/pending/dept-admin", { headers }).catch(() => null)
+                    fetch("/api/v1/student-leaves/approvals/department", { headers }).catch(() => null),
+                    fetch("/api/v1/staff-leave/approvals", { headers }).catch(() => null)
                 ]);
 
                 let mappedFaculty: PendingLeaveItem[] = [];
@@ -61,9 +62,9 @@ export function useLeaveNotification(): UseLeaveNotificationResult {
                 if (studRes && studRes.ok) {
                     const result = await studRes.json().catch(() => null);
                     if (result?.success && Array.isArray(result.data)) {
-                        mappedStudents = result.data.map((leave: any) => ({
+                        mappedStudents = result.data.filter((leave: any) => leave.waitingAs).map((leave: any) => ({
                             id: leave.id,
-                            leaveType: leave.leaveSubType ? `${leave.leaveType} (${leave.leaveSubType})` : leave.leaveType,
+                            leaveType: leave.waitingAs === "cancellations" ? "Cancellation request" : leave.leaveSubType ? `${leave.leaveType} (${leave.leaveSubType})` : leave.leaveType,
                             startDate: leave.startDate,
                             endDate: leave.endDate,
                             totalDays: leave.totalDays,
@@ -78,6 +79,18 @@ export function useLeaveNotification(): UseLeaveNotificationResult {
                         }));
                     }
                 }
+
+                const forms = formRes && formRes.ok ? (await formRes.json().catch(() => null))?.data?.waiting || [] : [];
+                mappedFaculty.push(...forms.map((form: any) => ({
+                    id: form.id,
+                    leaveType: ({ cl: "Leave", od: "On-Duty", permission: "Permission" } as Record<string, string>)[form.kind],
+                    startDate: form.from_date,
+                    endDate: form.to_date,
+                    totalDays: form.details?.days || 1,
+                    reason: form.details?.purpose,
+                    applicant: { name: form.name, role: "Form" },
+                    createdAt: ""
+                })));
 
                 const combined = [...mappedFaculty, ...mappedStudents];
                 if (combined.length > 0) {

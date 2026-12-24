@@ -21,12 +21,12 @@ router.post('/forms/:id/pdf', express.raw({ type: 'application/pdf', limit: '5mb
 router.post('/forms/pdf', a.leaveOffice, express.raw({ type: 'application/pdf', limit: '25mb' }), c.withProofs);
 router.delete('/forms/:id', c.cancelForm);
 router.put('/forms/:id/cancel', c.cancelForm);
-// the leave office: the Super Admin, and the Leave Admin to read
-router.put('/forms/:id/reversal', a.superAdminOnly, c.decideReversal);
+// the leave office: the Leave Admin
+router.put('/forms/:id/reversal', a.leaveOffice, c.decideReversal);
 router.get('/records', a.leaveOffice, a.getRecords);
 router.get('/student-records', a.leaveOffice, a.getStudentRecords);
 router.get('/accounts/:id', a.leaveOffice, a.getAccount);
-router.post('/accounts/:id/adjustments', a.superAdminOnly, a.addAdjustment);
+router.post('/accounts/:id/adjustments', a.leaveOffice, a.addAdjustment);
 router.get('/reports', a.leaveOffice, a.getReport);
 router.put('/forms/:id/decision', c.decide);
 export default router;

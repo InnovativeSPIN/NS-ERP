@@ -6,7 +6,6 @@ import '../staff/course_plan.dart' show CollegeCoursePlansPage;
 import '../faculty/leave_page.dart' show ApprovedLeavesPage;
 import '../hod/approvals_page.dart';
 import '../staff/first_hour.dart';
-import '../staff/leave_forms.dart';
 import '../staff/hour_alteration_report.dart';
 import '../staff/timetable_sheet.dart';
 import '../staff/attendance_tools.dart' hide Json;
@@ -192,6 +191,7 @@ const admins = ResourcePage(Res(
   deletePath: '/users/{id}',
   bulk: 'admins',
   actions: [
+    Act('Change password', '/users/{id}/change-password', inputs: [In('password', 'New password', required: true)]),
     Act('Change photo', '/users/{id}/photo', inputs: [In('photo', 'Photo', kind: _file, required: true)]),
     Act('Deactivate', '/users/{id}/deactivate'),
     Act('Activate', '/users/{id}/activate'),
@@ -570,9 +570,8 @@ Entry _e(IconData icon, String label, Widget page) => (icon, label, () => page);
 
 /// Everything in the super admin's sidebar.
 /// The Super Admin alone: the other logins that share the home page do not get it.
-final leaveOfficeMenu = <(String, List<Entry>)>[
-  ('Leave', [
-    _e(Icons.event_busy_outlined, 'Leave Management', const LeaveOfficePage()),
+final hourReportMenu = <(String, List<Entry>)>[
+  ('Hour alterations', [
     _e(Icons.swap_horiz, 'Hour Alteration Report', const HourAlterationReportPage()),
   ]),
 ];

@@ -1,17 +1,18 @@
-// The leave office. Super Admin: cancellation requests, every record, leave accounts, reports.
-// Leave Admin (its own login): approves forms waiting for an approver, prints approved forms, and makes reports.
+// The Leave Admin's pages: waiting forms, cancellation requests, every record, leave accounts and reports.
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Check, X, Download, ArrowLeft, Printer, Paperclip } from 'lucide-react';
 import { Pick, downloadProof } from '@/components/staffLeave/StaffLeave';
 import { downloadStaffForm, downloadStaffForms } from '@/utils/staffLeaveFormPdf';
+import { downloadStudentLeave } from '@/utils/studentLeavePdf';
+import { getStudentDocumentUrl } from '@/utils/imageUrl';
 import { AdminLayout } from '@/pages/admin/superadmin/components/layout/AdminLayout';
 import { api, useLiveData } from '@/hooks/useLiveData';
 import { downloadTablePdf, type PdfTable } from '@/utils/pdfReport';
 import { ask, askText } from '@/utils/dialog';
 
 type LeaveRecord = { key: string; formId: number | null; facultyId: number; name: string; code: string; department: string; type: string; from: string; to: string; days: number | null; reason: string; status: string; statusText: string; approval: string; applied: string; hasProof?: boolean };
-type StudentRecord = { id: number; name: string; code: string; department: string; className: string; type: string; from: string; to: string; days: string; reason: string; status: string };
+type StudentRecord = { id: number; name: string; code: string; department: string; className: string; type: string; from: string; to: string; days: string; reason: string; status: string; attachment?: string | null; cancelStatus?: string | null; cancelReason?: string | null };
 type Account = { id: number; name: string; code: string; department: string; clThisMonth: number; overallCl: number; clYear: number; odYear: number; lopYear: number; permissionThisMonth: number };
 type Adjustment = { id: number; field: string; days: string; month: string; note: string; by: string; createdAt: string };
 
@@ -98,7 +99,7 @@ function Requests({ records, reload }: { records: LeaveRecord[]; reload: () => v
   );
 }
 
-function AccountView({ id, readOnly }: { id: number; readOnly?: boolean }) {
+function AccountView({ id }: { id: number }) {
   const [data, reload] = useLiveData<{ account: Account; records: LeaveRecord[]; adjustments: Adjustment[] } | null>(`/staff-leave/accounts/${id}`, null);
   const [form, setForm] = useState({ field: 'cl', days: '', month: thisMonth(), note: '' });
   const [busy, setBusy] = useState(false);
@@ -121,14 +122,14 @@ function AccountView({ id, readOnly }: { id: number; readOnly?: boolean }) {
           <div key={label} className="rounded-xl border bg-white p-3"><p className="text-xs font-semibold text-gray-600">{label}</p><p className="text-2xl font-bold text-[#511414]">{value}</p></div>
         ))}
       </div>
-      {!readOnly && <form onSubmit={save} className={`${card} grid gap-3 md:grid-cols-4`}>
+      <form onSubmit={save} className={`${card} grid gap-3 md:grid-cols-4`}>
         <h3 className="font-serif text-lg font-bold md:col-span-4">Add a credit or deduction</h3>
         <label className="text-xs font-semibold text-gray-600">What to change<Pick label="What to change" value={form.field} onChange={(field) => setForm({ ...form, field })} options={FIELDS} /></label>
         <label className="text-xs font-semibold text-gray-600">Days (+ credit, - deduct)<input required type="number" step="0.5" className={input} value={form.days} onChange={(e) => setForm({ ...form, days: e.target.value })} /></label>
         <label className="text-xs font-semibold text-gray-600">Month<Pick label="Month" value={form.month} onChange={(month) => setForm({ ...form, month })} options={monthOptions()} /></label>
         <label className="text-xs font-semibold text-gray-600">Why<input required maxLength={500} className={input} value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} /></label>
         <div className="md:col-span-4"><button type="submit" disabled={busy} className={primary}>Save change</button></div>
-      </form>}
+      </form>
       <section className={card}>
         <h3 className="font-serif text-lg font-bold">Manual changes</h3>
         {!data.adjustments.length && <p className="text-sm text-gray-500">No manual change yet.</p>}
@@ -253,20 +254,36 @@ function PrintAll({ rows }: { rows: LeaveRecord[] }) {
   );
 }
 
-const TABS: [string, string][] = [['requests', 'Cancellation requests'], ['records', 'All records'], ['accounts', 'Leave accounts'], ['reports', 'Reports']];
-
 function StudentRecords() {
   const [rows] = useLiveData<StudentRecord[]>('/staff-leave/student-records', []);
   const [search, setSearch] = useState('');
+  const [busy, setBusy] = useState(false);
   const shown = rows.filter((r) => `${r.name} ${r.code} ${r.department} ${r.className} ${r.type} ${r.status} ${r.from}`.toLowerCase().includes(search.toLowerCase()));
+  const ready = shown.filter((r) => r.status === 'approved');
+  const all = async (print: boolean) => {
+    setBusy(true);
+    try { await downloadStudentLeave(ready.map((r) => r.id), print); } catch (e) { problem(e); } finally { setBusy(false); }
+  };
   return (
     <section className={`${card} space-y-3`}>
       <input className={input} placeholder="Search student, department, class or status" aria-label="Search student leave" value={search} onChange={(e) => setSearch(e.target.value)} />
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" disabled={busy || !ready.length} onClick={() => all(true)} className={primary}><Printer className="h-4 w-4" /> Print all approved ({ready.length})</button>
+        <button type="button" disabled={busy || !ready.length} onClick={() => all(false)} className={primary}><Download className="h-4 w-4" /> Download as one PDF</button>
+        {busy && <span role="status" className="text-xs text-gray-600">Preparing the forms...</span>}
+      </div>
       <p className="text-xs text-gray-500">{shown.length} of {rows.length} records</p>
-      <Table head={['Student', 'Class', 'Type', 'Dates', 'Days', 'Reason', 'Status']}>
+      <Table head={['Student', 'Class', 'Type', 'Dates', 'Days', 'Reason', 'Status', 'Form']}>
         {shown.slice(0, 500).map((r) => (
           <tr key={r.id}>
-            {[`${r.name} (${r.code || '-'})`, `${r.department} ${r.className}`, r.type, `${day(r.from)}${r.to !== r.from ? ` to ${day(r.to)}` : ''}`, Number(r.days), r.reason, r.status].map((v, i) => <td key={i} className="px-2 py-1.5">{v}</td>)}
+            {[`${r.name} (${r.code || '-'})`, `${r.department} ${r.className}`, r.type, `${day(r.from)}${r.to !== r.from ? ` to ${day(r.to)}` : ''}`, Number(r.days), r.reason, r.cancelStatus === 'requested' ? `approved, student asked the HOD to cancel: ${r.cancelReason}` : r.status].map((v, i) => <td key={i} className="px-2 py-1.5">{v}</td>)}
+            <td className="px-2 py-1.5">
+              <div className="flex gap-1">
+                {r.status === 'approved' && <button type="button" onClick={() => downloadStudentLeave(r.id, true).catch(problem)} className={small}><Printer className="h-3.5 w-3.5" /> Print</button>}
+                {r.status === 'approved' && <button type="button" aria-label="Download form" onClick={() => downloadStudentLeave(r.id).catch(problem)} className={small}><Download className="h-3.5 w-3.5" /></button>}
+                {r.attachment && <a aria-label="View document" href={getStudentDocumentUrl(r.attachment)} target="_blank" rel="noreferrer" className={small}><Paperclip className="h-3.5 w-3.5" /></a>}
+              </div>
+            </td>
           </tr>
         ))}
       </Table>
@@ -275,12 +292,10 @@ function StudentRecords() {
 }
 
 
-export default function LeaveOffice({ leaveAdmin }: { leaveAdmin?: boolean }) {
-  // the Leave Admin's pages are in the sidebar; the Super Admin has tabs on one page
+export default function LeaveOffice() {
   const [params, setParams] = useSearchParams();
-  useEffect(() => { if (leaveAdmin && !params.get('tab')) setParams({ tab: 'approvals' }, { replace: true }); }, [leaveAdmin, params, setParams]);
-  const [superTab, setTab] = useState('requests');
-  const tab = leaveAdmin ? params.get('tab') || 'approvals' : superTab;
+  useEffect(() => { if (!params.get('tab')) setParams({ tab: 'approvals' }, { replace: true }); }, [params, setParams]);
+  const tab = params.get('tab') || 'approvals';
   const [kind, setKind] = useState('');
   const [records, reload] = useLiveData<LeaveRecord[]>('/staff-leave/records', []);
   const [staff, reloadStaff] = useLiveData<Account[]>('/staff-leave/overview', []);
@@ -289,19 +304,10 @@ export default function LeaveOffice({ leaveAdmin }: { leaveAdmin?: boolean }) {
   const [chosen, setChosen] = useState(0);
   const has = (text: string) => text.toLowerCase().includes(search.toLowerCase());
   const shown = records.filter((r) => (!status || r.status === status) && (!kind || r.type === kind) && has(`${r.name} ${r.code} ${r.department} ${r.type} ${r.reason}`));
-  const waiting = records.filter((r) => r.status === 'cancel_requested').length;
   return (
     <AdminLayout>
       <div className="space-y-4">
         <h1 className="font-serif text-2xl font-bold text-gray-900">Leave Management</h1>
-        {!leaveAdmin && <div role="tablist" className="grid grid-cols-2 gap-2 rounded-xl bg-gray-100 p-1.5 md:grid-cols-4">
-          {TABS.map(([key, label]) => (
-            <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => { setTab(key); setSearch(''); reloadStaff(); }}
-              className={`rounded-lg px-3 py-2 text-sm font-semibold ${tab === key ? 'bg-white text-[#511414] shadow-sm' : 'text-gray-600'}`}>
-              {label}{key === 'requests' && waiting > 0 && <span className="ml-1.5 rounded-full bg-[#511414] px-1.5 text-xs text-white">{waiting}</span>}
-            </button>
-          ))}
-        </div>}
         {tab === 'approvals' && <Approvals records={records} reload={reload} />}
         {tab === 'requests' && <Requests records={records} reload={reload} />}
         {tab === 'students' && <StudentRecords />}
@@ -321,7 +327,7 @@ export default function LeaveOffice({ leaveAdmin }: { leaveAdmin?: boolean }) {
           <>
             <button type="button" onClick={() => setChosen(0)} className="inline-flex items-center gap-1.5 rounded-lg border border-[#511414] bg-white px-4 py-2 text-sm font-semibold text-[#511414] hover:bg-[#511414] hover:text-white"><ArrowLeft className="h-4 w-4" /> All staff</button>
             <h2 className="font-serif text-xl font-bold text-gray-900">{staff.find((s) => s.id === chosen)?.name}</h2>
-            <AccountView id={chosen} readOnly={leaveAdmin} />
+            <AccountView id={chosen} />
           </>
         ) : (
           <section className={`${card} space-y-3`}>

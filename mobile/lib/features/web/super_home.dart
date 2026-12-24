@@ -20,7 +20,7 @@ class SuperHome extends ConsumerWidget {
           const SuperDashboard(),
           const SizedBox(height: 12),
           MenuList(superMenu),
-          if (RegExp(r'^super[-_ ]?admin$').hasMatch(ref.watch(sessionProvider).user?.role ?? '')) MenuList(leaveOfficeMenu),
+          if (RegExp(r'^super[-_ ]?admin$').hasMatch(ref.watch(sessionProvider).user?.role ?? '')) MenuList(hourReportMenu),
           const SizedBox(height: 12),
           Card(
             child: Column(children: [

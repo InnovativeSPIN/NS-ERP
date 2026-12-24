@@ -1,4 +1,4 @@
-// The Super Admin's leave office: every record, each staff member's leave account, and the reports.
+// The Leave Admin's office: every record, each staff member's leave account, and the reports.
 import xlsx from 'xlsx';
 import { headerRows } from '../../utils/collegeHeader.js';
 import ErrorResponse from '../../utils/errorResponse.js';
@@ -14,9 +14,7 @@ const today = () => String(todayLocal()).slice(0, 10);
 
 const only = (roles, who) => (req, res, next) => (roles.includes(String(req.user.role).toLowerCase().replace(/[-_]/g, ''))
   ? next() : next(new ErrorResponse(`Only the ${who} can open this`, 403)));
-// changing anything is the Super Admin's; the Leave Admin only reads and prints
-export const superAdminOnly = only(['superadmin'], 'Super Admin');
-export const leaveOffice = only(['superadmin', 'leaveadmin'], 'leave office');
+export const leaveOffice = only(['leaveadmin'], 'Leave Admin');
 
 const KIND = { cl: 'Casual leave', od: 'On duty', permission: 'Permission' };
 const STATUS = {
@@ -77,7 +75,9 @@ async function records(facultyId = 0) {
 const studentRecords = () => select(
   `SELECT l.id, CONCAT_WS(' ', p.firstName, p.lastName) name, p.rollNumber code, COALESCE(d.short_name, d.full_name, '-') department,
           CONCAT_WS(' ', c.name, c.section) className, l.leaveType type, DATE_FORMAT(l.startDate, '%Y-%m-%d') \`from\`,
-          DATE_FORMAT(l.endDate, '%Y-%m-%d') \`to\`, l.totalDays days, l.reason, l.overall_status status, DATE_FORMAT(l.createdAt, '%Y-%m-%d') applied
+          DATE_FORMAT(l.endDate, '%Y-%m-%d') \`to\`, l.totalDays days, l.reason, l.overall_status status, DATE_FORMAT(l.createdAt, '%Y-%m-%d') applied,
+          l.cancel_status cancelStatus, l.cancel_reason cancelReason,
+          IF(COALESCE(l.attachment, '') = '' OR l.attachment LIKE '%/%', l.attachment, CONCAT('/uploads/students/', l.attachment)) attachment
      FROM student_leaves l JOIN student_profile p ON p.id = l.studentId
      LEFT JOIN departments d ON d.id = p.departmentId LEFT JOIN classes c ON c.id = l.classId
     ORDER BY l.startDate DESC, l.id DESC`);

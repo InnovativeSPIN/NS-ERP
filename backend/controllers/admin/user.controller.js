@@ -395,6 +395,15 @@ export const updateUser = asyncHandler(async (req, res, next) => {
 });
 
 
+// @desc      Set an admin's password to one the Super Admin chooses
+// @route     PUT /api/v1/users/:id/change-password
+export const changeUserPassword = asyncHandler(async (req, res, next) => {
+  const user = await User.findByPk(req.params.id);
+  if (!user) return next(new ErrorResponse(`User not found with id of ${req.params.id}`, 404));
+  await user.update({ password: req.body.password });
+  res.status(200).json({ success: true, message: 'Password changed successfully' });
+});
+
 // @desc      Delete user
 // @route     DELETE /api/v1/users/:id
 // @access    Private/Admin

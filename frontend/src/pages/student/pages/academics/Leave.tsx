@@ -1,18 +1,17 @@
-import { printPdf } from '@/utils/printPdf';
-import { useAuth } from '@/contexts/AuthContext';
 import { useState, useEffect } from 'react';
 import PageHeader from '@/pages/student/components/layout/PageHeader';
 import SectionCard from '@/pages/student/components/common/SectionCard';
 import Badge from '@/pages/student/components/common/Badge';
 import Modal from '@/pages/student/components/common/Modal';
-import { Plus, Calendar, Send, CheckCircle, Clock, XCircle, Download, Printer, Loader2, X } from 'lucide-react';
+import { Plus, Calendar, Send, CheckCircle, Clock, XCircle, Download, Printer, Loader2, Paperclip } from 'lucide-react';
 import { useToast } from '@/pages/student/hooks/use-toast';
 import { formatDate } from '@/pages/student/utils/formatDate';
-import { getMyLeaves, getLeave, applyLeave, cancelLeave } from '@/pages/student/services/studentApi';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
-import { addCollegeHeader } from '@/utils/collegeHeader';
-import { ask } from '@/utils/dialog';
+import { getMyLeaves, cancelLeave, requestLeaveCancellation } from '@/pages/student/services/studentApi';
+import { downloadStudentLeave } from '@/utils/studentLeavePdf';
+import { FileField } from '@/components/common/FileField';
+import { uploadRequest } from '@/utils/uploadRequest';
+import { getStudentDocumentUrl } from '@/utils/imageUrl';
+import { ask, askText } from '@/utils/dialog';
 
 interface LeaveRequest {
   id: string | number;
@@ -33,23 +32,37 @@ interface LeaveRequest {
   deptAdminApprover?: { Name: string };
   class_incharge_approval_date?: string;
   department_admin_approval_date?: string;
+  mentor_id?: number | null;
+  mentor_approval_status?: string;
+  mentorApprover?: { Name: string };
+  mentor_approval_date?: string;
+  mentor_remarks?: string;
+  class_incharge_remarks?: string;
+  department_admin_remarks?: string;
+  cancel_status?: 'requested' | 'approved' | 'refused' | null;
+  cancel_reason?: string;
+  cancel_remarks?: string;
+  cancel_decided_at?: string;
   approvalDate?: string;
   approvalRemarks?: string;
 }
 
-const approvalsOf = (r: LeaveRequest) => [
-  { role: 'Mentor', status: (r as any).mentor_id ? (r as any).mentor_approval_status : undefined, name: (r as any).mentorApprover?.Name, date: undefined },
-  { role: 'Class Incharge', status: r.class_incharge_approval_status, name: r.classInchargeApprover?.Name, date: r.class_incharge_approval_date },
-  { role: 'Department Admin', status: r.department_admin_approval_status, name: r.deptAdminApprover?.Name, date: r.department_admin_approval_date },
-].filter((a) => a.status === 'approved').map((a) => ({ ...a, name: a.name || 'Not recorded' }));
+const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+const STEP_COLOR: Record<string, string> = { approved: 'bg-success/10 text-success', rejected: 'bg-destructive/10 text-destructive' };
+/** Mentor (where the student has one), then class incharge, then HOD. */
+const stepsOf = (r: LeaveRequest) => [
+  ...(r.mentor_id ? [{ role: 'Mentor', status: r.mentor_approval_status, name: r.mentorApprover?.Name, date: r.mentor_approval_date, remarks: r.mentor_remarks }] : []),
+  { role: 'Class Incharge', status: r.class_incharge_approval_status, name: r.classInchargeApprover?.Name, date: r.class_incharge_approval_date, remarks: r.class_incharge_remarks },
+  { role: 'HOD', status: r.department_admin_approval_status, name: r.deptAdminApprover?.Name, date: r.department_admin_approval_date, remarks: r.department_admin_remarks },
+];
 
 export default function Leave() {
   const { toast } = useToast();
-  const { user } = useAuth();
   console.log('[DEBUG-LEAVE] COMPONENT MOUNTED');
   
   const [leaveRequests, setLeaveRequests] = useState<LeaveRequest[]>([]);
   const [loading, setLoading] = useState(true);
+  const [sent, setSent] = useState<number | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'pending' | 'approved' | 'rejected' | 'all'>('all');
   const [formData, setFormData] = useState({
@@ -136,8 +149,8 @@ export default function Leave() {
         submitData.append('attachment', formData.attachment);
       }
 
-      const result = await applyLeave(submitData);
-      console.log('[DEBUG-LEAVE] Result:', result);
+      if (formData.attachment) setSent(0);
+      await uploadRequest('/api/v1/student-leaves', submitData, (n) => formData.attachment && setSent(n));
 
       toast({
         title: 'Leave Request Submitted',
@@ -150,6 +163,7 @@ export default function Leave() {
       const errorMsg = error.error || error.message || 'Failed to submit leave';
       toast({ title: 'Error', description: errorMsg, variant: 'destructive' });
     } finally {
+      setSent(null);
       setLoading(false);
     }
   };
@@ -168,78 +182,19 @@ export default function Leave() {
     }
   };
 
-  const handleDownloadCertificate = async (request: LeaveRequest, print = false) => {
-    toast({
-      title: 'Generating PDF',
-      description: 'Please wait while we generate your leave form.',
-    });
+  const handleDownloadCertificate = (request: LeaveRequest, print = false) => downloadStudentLeave(request.id, print)
+    .catch((error: any) => toast({ title: 'Download Failed', description: error.message, variant: 'destructive' }));
 
+  // an approved leave is cancelled by the HOD, so the student asks
+  const handleCancelRequest = async (request: LeaveRequest) => {
+    const reason = await askText('Why do you want to cancel this approved leave? Your HOD decides.');
+    if (reason === null) return;
     try {
-      const full: any = await getLeave(request.id);
-      const signs = full.data?.signatures || {};
-      const doc = new jsPDF();
-      const pageWidth = doc.internal.pageSize.width;
-      const top = await addCollegeHeader(doc);
-
-      doc.setFont('times', 'bold');
-      doc.setFontSize(15);
-      doc.setTextColor(30, 80, 160);
-      doc.text('STUDENT LEAVE FORM', pageWidth / 2, top + 4, { align: 'center' });
-
-      const table = { theme: 'grid' as const, styles: { font: 'times', fontSize: 11, textColor: 20, lineColor: [30, 80, 160] as [number, number, number], lineWidth: 0.25 } };
-      autoTable(doc, {
-        ...table,
-        startY: top + 9,
-        body: [
-          ['Reference No.', `LEAVE-${new Date(request.createdAt).getFullYear()}-${request.id}`],
-          ['Submitted On', formatDate(request.createdAt)],
-          ['Name', user?.name || ''],
-          ['Department', typeof user?.department === 'string' ? user.department : (user?.department as any)?.short_name || ''],
-          ['Leave Type', `${request.leaveType} ${request.leaveSubType ? `(${request.leaveSubType})` : ''}`],
-          ['From Date', formatDate(request.startDate)],
-          ['To Date', formatDate(request.endDate)],
-          ['Total Days', `${request.totalDays}`],
-          ['Reason', request.reason],
-          ['Status', request.overall_status.toUpperCase()],
-          ...approvalsOf(request).map((a) => [`Approved by (${a.role})`, `${a.name}${a.date ? ` on ${formatDate(a.date)}` : ''}`]),
-        ],
-        columnStyles: { 0: { fontStyle: 'bold', cellWidth: 55 } },
-      });
-
-      const boxes: [string, string | null][] = [
-        ['Student', signs.applicant], ['Mentor', signs.mentor], ['Class Incharge', signs.classIncharge], ['HOD', signs.hod],
-      ];
-      autoTable(doc, {
-        ...table,
-        startY: (doc as any).lastAutoTable.finalY + 8,
-        body: [boxes.map(([label]) => label)],
-        styles: { ...table.styles, halign: 'center', valign: 'bottom', minCellHeight: 30 },
-        didDrawCell: (cell) => {
-          const image = boxes[cell.column.index][1];
-          if (!image) return;
-          const size = doc.getImageProperties(image);
-          const scale = Math.min((cell.cell.width - 6) / size.width, (cell.cell.height - 9) / size.height);
-          const w = size.width * scale;
-          const h = size.height * scale;
-          doc.addImage(image, size.fileType, cell.cell.x + (cell.cell.width - w) / 2, cell.cell.y + 1, w, h);
-        },
-      });
-
-      if (print) printPdf(doc);
-      else doc.save(`Leave_Certificate_${formatDate(request.startDate).replace(/ /g, '_')}.pdf`);
-      
-      toast({
-        title: 'Download Complete',
-        description: 'Your leave certificate has been downloaded successfully.',
-        variant: 'default'
-      });
-    } catch (error) {
-      console.error('PDF generation error:', error);
-      toast({
-        title: 'Download Failed',
-        description: 'There was an error generating the PDF certificate.',
-        variant: 'destructive',
-      });
+      await requestLeaveCancellation(request.id, reason);
+      toast({ title: 'Sent to your HOD', description: 'The leave stays approved until the HOD agrees.' });
+      fetchLeaves();
+    } catch (error: any) {
+      toast({ title: 'Error', description: error.message || 'The request could not be sent', variant: 'destructive' });
     }
   };
 
@@ -415,10 +370,23 @@ export default function Leave() {
                             Cancel
                           </button>
                         )}
+                        {request.overall_status === 'approved' && request.cancel_status !== 'requested' && request.endDate >= today && (
+                          <button
+                            onClick={() => handleCancelRequest(request)}
+                            className="px-3 py-1.5 text-sm font-medium text-destructive hover:text-white hover:bg-destructive transition-colors rounded-md border border-destructive/30 hover:border-destructive"
+                          >
+                            Ask HOD to cancel
+                          </button>
+                        )}
                       </div>
                     </div>
 
-                    <p className="text-muted-foreground mb-3">{request.reason}</p>
+                    <p className="text-muted-foreground mb-3 break-words"><span className="font-semibold text-foreground">Reason:</span> {request.reason}</p>
+                    {request.attachment && (
+                      <a href={getStudentDocumentUrl(request.attachment)} target="_blank" rel="noreferrer" className="mb-3 inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-sm font-medium text-primary hover:bg-muted">
+                        <Paperclip className="w-4 h-4" /> View document
+                      </a>
+                    )}
 
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm mb-3">
                       <div>
@@ -433,20 +401,30 @@ export default function Leave() {
                         <p className="text-muted-foreground text-xs uppercase tracking-wider font-semibold">Days</p>
                         <p className="font-medium font-mono text-primary">{request.totalDays} days</p>
                       </div>
-                      <div>
-                        <p className="text-muted-foreground text-xs uppercase tracking-wider font-semibold">Submitted To</p>
-                        <p className="font-medium">{request.submitted_to || 'Class Incharge'}</p>
-                      </div>
+                      {request.overall_status === 'pending' && (
+                        <div>
+                          <p className="text-muted-foreground text-xs uppercase tracking-wider font-semibold">Now With</p>
+                          <p className="font-medium">{stepsOf(request).find((s) => s.status === 'pending')?.role}</p>
+                        </div>
+                      )}
                     </div>
 
                     <div className="text-xs text-muted-foreground space-y-1 p-3 bg-muted/30 rounded-lg">
                       <p>Submitted on: {formatDate(request.createdAt)}</p>
-                      {approvalsOf(request).map((a) => (
-                        <p key={a.role}>
-                          Approved by {a.role}: <span className="font-semibold text-foreground">{a.name}</span>
-                          {a.date && ` on ${formatDate(a.date)}`}
-                        </p>
-                      ))}
+                      <div className="flex flex-wrap gap-2 py-1">
+                        {stepsOf(request).map((s) => (
+                          <span key={s.role} className={`rounded-full px-2.5 py-1 font-semibold ${STEP_COLOR[s.status || ''] || 'bg-muted text-muted-foreground'}`}>
+                            {s.role}: {s.status}{s.status !== 'pending' && s.name ? ` by ${s.name}` : ''}{s.status !== 'pending' && s.date ? ` on ${formatDate(s.date)}` : ''}
+                          </span>
+                        ))}
+                      </div>
+                      {stepsOf(request).filter((s) => s.remarks).map((s) => <p key={s.role}><span className="font-semibold">{s.role}'s remark:</span> {s.remarks}</p>)}
+                      {request.cancel_status === 'requested' && <p className="font-semibold text-warning">Waiting for the HOD to cancel this leave. Your reason: {request.cancel_reason}</p>}
+                      {request.cancel_status === 'approved' && (
+                        <p className="rounded-lg bg-success/10 p-2 text-sm font-semibold text-success">Your request was accepted. Your leave is cancelled by the HOD{request.cancel_decided_at ? ` on ${formatDate(request.cancel_decided_at)}` : ''}. Your reason: {request.cancel_reason}</p>
+                      )}
+                      {request.overall_status === 'cancelled' && !request.cancel_status && request.cancel_remarks && <p className="font-semibold text-destructive">Cancelled: {request.cancel_remarks.toLowerCase()}.</p>}
+                      {request.cancel_status === 'refused' && <p className="font-semibold text-destructive">The HOD did not cancel this leave: {request.cancel_remarks}</p>}
                       {request.approvalRemarks && (
                         <div className="mt-2 text-foreground">
                           <span className="font-semibold text-muted-foreground">Remarks:</span> {request.approvalRemarks}
@@ -494,6 +472,7 @@ export default function Leave() {
               <input
                 type="date"
                 required
+                min={today}
                 value={formData.startDate}
                 onChange={(e) => setFormData({ ...formData, startDate: e.target.value })}
                 className="input-field w-full"
@@ -504,6 +483,7 @@ export default function Leave() {
               <input
                 type="date"
                 required
+                min={formData.startDate || today}
                 value={formData.endDate}
                 onChange={(e) => setFormData({ ...formData, endDate: e.target.value })}
                 className="input-field w-full"
@@ -573,12 +553,7 @@ export default function Leave() {
             </div>
             <div>
               <label className="block text-sm font-medium mb-1.5">Upload Document (Optional)</label>
-              <input
-                type="file"
-                onChange={(e) => setFormData({ ...formData, attachment: e.target.files?.[0] || null })}
-                className="input-field w-full py-1.5"
-                accept=".pdf,.jpg,.jpeg,.png"
-              />
+              <FileField file={formData.attachment} onPick={(attachment) => setFormData((f) => ({ ...f, attachment }))} progress={sent} className="input-field w-full py-1.5" accept=".pdf,.jpg,.jpeg,.png" />
               <p className="text-[10px] text-muted-foreground mt-1">Accepts PDF, JPG, PNG (Max 5MB)</p>
             </div>
           </div>

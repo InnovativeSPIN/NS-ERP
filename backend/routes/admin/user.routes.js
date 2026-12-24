@@ -4,6 +4,7 @@ import {
   getUser,
   createUser,
   updateUser,
+  changeUserPassword,
   deleteUser,
   deactivateUser,
   activateUser,
@@ -14,6 +15,7 @@ import {
 } from '../../controllers/admin/user.controller.js';
 
 import { protect, authorize } from '../../middleware/auth.js';
+import { validateNewPassword } from '../../utils/passwordPolicy.js';
 import photoUpload from '../../middleware/photo-upload.js';
 
 const router = express.Router();
@@ -39,6 +41,7 @@ router.route('/:id')
   .put(updateUser)
   .delete(authorize('superadmin', 'super-admin'), deleteUser);
 
+router.put('/:id(\\d+)/change-password', authorize('superadmin', 'super-admin'), validateNewPassword, changeUserPassword);
 router.route('/:id/deactivate').put(deactivateUser);
 router.route('/:id/activate').put(activateUser);
 

@@ -7,6 +7,14 @@ const ADDED = [
   // default 'approved': leaves filed before the mentor step do not wait for one
   ['student_leaves', 'mentor_approval_status', { type: DataTypes.STRING(10), allowNull: false, defaultValue: 'approved' }],
   ['student_leaves', 'mentor_id', { type: DataTypes.INTEGER, allowNull: true }],
+  ['student_leaves', 'mentor_remarks', { type: DataTypes.TEXT, allowNull: true }],
+  ['student_leaves', 'mentor_approval_date', { type: DataTypes.DATE, allowNull: true }],
+  // an approved leave the student wants to cancel: requested, then approved or refused by the HOD
+  ['student_leaves', 'cancel_status', { type: DataTypes.STRING(10), allowNull: true }],
+  ['student_leaves', 'cancel_reason', { type: DataTypes.TEXT, allowNull: true }],
+  ['student_leaves', 'cancel_remarks', { type: DataTypes.TEXT, allowNull: true }],
+  ['student_leaves', 'cancel_requested_at', { type: DataTypes.DATE, allowNull: true }],
+  ['student_leaves', 'cancel_decided_at', { type: DataTypes.DATE, allowNull: true }],
   ['subjects', 'short_name', { type: DataTypes.STRING(20), allowNull: true }], // shown on timetables; empty: made from the name
   ['subjects', 'syllabus_type', { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'syllabus' }],
   ['timetable_master', 'name', { type: DataTypes.STRING(100), allowNull: true }], // empty: shown as class - academic year

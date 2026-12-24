@@ -17,7 +17,12 @@ const StudentLeave = (sequelize) => {
         },
         attachment: {
             type: DataTypes.STRING(255),
-            allowNull: true
+            allowNull: true,
+            // the website used to save only the file's name; every screen gets the full address
+            get() {
+                const file = this.getDataValue('attachment');
+                return file && !/[\\/]/.test(file) ? `/uploads/students/${file}` : file;
+            }
         },
         startDate: { type: DataTypes.DATEONLY, allowNull: false },
         endDate: { type: DataTypes.DATEONLY, allowNull: false },
@@ -35,6 +40,8 @@ const StudentLeave = (sequelize) => {
         // Approval tracking: mentor, then class incharge, then HOD
         mentor_approval_status: { type: DataTypes.STRING(10), allowNull: false, defaultValue: 'approved' },
         mentor_id: { type: DataTypes.INTEGER, allowNull: true },
+        mentor_remarks: { type: DataTypes.TEXT, allowNull: true },
+        mentor_approval_date: { type: DataTypes.DATE, allowNull: true },
         class_incharge_approval_status: {
             type: DataTypes.ENUM('pending', 'approved', 'rejected'),
             defaultValue: 'pending',
@@ -50,6 +57,12 @@ const StudentLeave = (sequelize) => {
         department_admin_id: { type: DataTypes.INTEGER, allowNull: true },
         department_admin_remarks: { type: DataTypes.TEXT, allowNull: true },
         department_admin_approval_date: { type: DataTypes.DATE, allowNull: true },
+        // the student asks the HOD to cancel an approved leave; it stays approved until the HOD agrees
+        cancel_status: { type: DataTypes.STRING(10), allowNull: true }, // requested | approved | refused
+        cancel_reason: { type: DataTypes.TEXT, allowNull: true },
+        cancel_remarks: { type: DataTypes.TEXT, allowNull: true },
+        cancel_requested_at: { type: DataTypes.DATE, allowNull: true },
+        cancel_decided_at: { type: DataTypes.DATE, allowNull: true },
     }, {
         tableName: 'student_leaves',
         timestamps: true
@@ -61,6 +74,9 @@ const StudentLeave = (sequelize) => {
         leave.mentor_id = mentor?.faculty_id || null;
         leave.mentor_approval_status = mentor ? 'pending' : 'approved';
         leave.class_incharge_approval_status = 'pending';
+        // the class's own incharge; the timetable's coordinator only where none is assigned
+        const incharge = await sequelize.models.ClassIncharge.findOne({ where: { class_id: leave.classId || 0, status: 'active' }, order: [['id', 'DESC']] });
+        if (incharge) leave.class_incharge_id = incharge.faculty_id;
     });
     StudentLeaveModel.addHook('beforeUpdate', (leave) => {
         if (leave.changed('class_incharge_approval_status') && leave.mentor_approval_status !== 'approved') {

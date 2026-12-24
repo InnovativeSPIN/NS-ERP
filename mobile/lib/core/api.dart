@@ -107,11 +107,11 @@ class Api {
 
   Future<dynamic> get(String path, {Map<String, dynamic>? query}) =>
       _run(() => dio.get(path, queryParameters: query));
-  Future<dynamic> post(String path, {Object? data}) => _run(() => dio.post(path, data: data));
+  Future<dynamic> post(String path, {Object? data, void Function(int sent, int total)? onSend}) => _run(() => dio.post(path, data: data, onSendProgress: onSend));
   Future<dynamic> put(String path, {Object? data}) => _run(() => dio.put(path, data: data));
   Future<dynamic> patch(String path, {Object? data}) => _run(() => dio.patch(path, data: data));
   Future<dynamic> delete(String path, {Object? data}) => _run(() => dio.delete(path, data: data));
-  Future<dynamic> postForm(String path, FormData form) => _run(() => dio.post(path, data: form));
+  Future<dynamic> postForm(String path, FormData form, {void Function(int sent, int total)? onSend}) => _run(() => dio.post(path, data: form, onSendProgress: onSend));
 
   /// `data` payload of the standard `{success, data}` envelope.
   Future<dynamic> data(String path, {Map<String, dynamic>? query}) async {

@@ -177,3 +177,55 @@ Future<void> _addForm(pw.Document doc, Map data) async {
     ],
   ));
 }
+
+/// The student leave form, as the website prints it. [leaves] are what `/student-leaves/approvals/:id` returns, one page each.
+Future<Uint8List> studentLeavePdf(List<Map> leaves) async {
+  final doc = pw.Document();
+  final header = pw.MemoryImage((await rootBundle.load('assets/college-header.jpg')).buffer.asUint8List());
+  String two(int n) => '$n'.padLeft(2, '0');
+  String stamp(dynamic v) {
+    final d = DateTime.tryParse('$v')?.toLocal();
+    return d == null ? '' : '${two(d.day)}-${two(d.month)}-${d.year}, ${two(d.hour)}:${two(d.minute)}';
+  }
+
+  for (final d in leaves) {
+    final s = d['student'] as Map? ?? const {}, signs = d['signatures'] as Map? ?? const {}, room = d['class'] as Map?;
+    final name = '${s['firstName'] ?? ''} ${s['lastName'] ?? ''}'.trim();
+    final sub = '${d['leaveSubType'] ?? ''}';
+    doc.addPage(pw.MultiPage(
+      pageFormat: PdfPageFormat.a4,
+      margin: const pw.EdgeInsets.all(28),
+      theme: pw.ThemeData.withFont(base: pw.Font.times(), bold: pw.Font.timesBold()),
+      build: (_) => [
+        pw.Center(child: pw.Image(header, width: 500)),
+        pw.SizedBox(height: 8),
+        pw.Center(child: pw.Text('STUDENT LEAVE FORM', style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold, color: _blue))),
+        pw.SizedBox(height: 6),
+        _grid([
+          ['Reference No.', 'LEAVE-${'${d['createdAt']}'.split('-').first}-${d['id']}'],
+          ['Submitted On', stamp(d['createdAt'])],
+          ['Name', name],
+          ['Roll No.', s['rollNumber'] ?? s['studentId']],
+          ['Department / Class', [d['departmentName'], '${room?['name'] ?? ''} ${room?['section'] ?? ''}'.trim()].where((x) => '${x ?? ''}'.isNotEmpty).join(' / ')],
+          ['Leave Type', '${d['leaveType']}${sub.isEmpty ? '' : ' ($sub)'}'],
+          ['From', _day(d['startDate'])],
+          ['To', _day(d['endDate'])],
+          ['Total Days', _n(num.tryParse('${d['totalDays']}'))],
+          ['Reason', d['reason']],
+          ['Document', '${d['attachment'] ?? ''}'.isEmpty ? 'None' : 'Attached in the ERP'],
+          ['Status', 'APPROVED'],
+        ], widths: [3, 7], bold: (r, c) => c == 0),
+        pw.SizedBox(height: 14),
+        _signs([
+          [
+            ('Student', signs['applicant'], {'at': stamp(d['createdAt']), 'by': name}),
+            if (d['mentor_id'] != null) ('Mentor', signs['mentor'], {'at': stamp(d['mentor_approval_date']), 'by': d['mentorApprover']?['Name']}),
+            ('Class Incharge', signs['classIncharge'], {'at': stamp(d['class_incharge_approval_date']), 'by': d['classInchargeApprover']?['Name']}),
+            ('HOD', signs['hod'], {'at': stamp(d['department_admin_approval_date']), 'by': d['deptAdminApprover']?['Name']}),
+          ],
+        ]),
+      ],
+    ));
+  }
+  return doc.save();
+}

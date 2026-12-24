@@ -216,6 +216,11 @@ export function AdminFormModal({
       return;
     }
 
+    if (mode === 'edit' && formData.password && formData.password.length < 4) {
+      toast.error('The new password must be at least 4 characters');
+      return;
+    }
+
     setLoading(true);
     try {
       const payload: any = {
@@ -276,6 +281,19 @@ export function AdminFormModal({
           const photoResult = await photoRes.json();
           if (!photoResult.success) {
             toast.error('Admin saved but photo upload failed');
+          }
+        }
+
+        if (mode === 'edit' && formData.password) {
+          const pwRes = await fetch(`/api/v1/users/${formData.id}/change-password`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ password: formData.password }),
+          });
+          const pwResult = await pwRes.json();
+          if (!pwResult.success) {
+            toast.error(pwResult.error || 'The password was not changed');
+            return;
           }
         }
 
@@ -407,7 +425,7 @@ export function AdminFormModal({
                 <Label>Department <span className="text-red-500">*</span></Label>
                 <Select
                   value={formData.department}
-                  onValueChange={(v) => handleInputChange('department', v)}
+                  onValueChange={(v) => v && handleInputChange('department', v)}
                   disabled={loading}
                   required
                 >
@@ -438,6 +456,25 @@ export function AdminFormModal({
               </div>
             </div>
 
+            <div className="space-y-2">
+              <Label htmlFor="admin-password">{mode === 'add' ? 'Initial Password' : 'New Password'}</Label>
+              <Input
+                id="admin-password"
+                type="password"
+                autoComplete="new-password"
+                value={formData.password}
+                onChange={(e) => handleInputChange('password', e.target.value)}
+                placeholder="At least 4 characters"
+                minLength={4}
+                disabled={loading}
+              />
+              <p className="text-xs text-muted-foreground">
+                {mode === 'add'
+                  ? 'Required. The admin signs in with it and should change it afterwards.'
+                  : 'Leave it empty to keep the present password. A new one signs this admin out everywhere.'}
+              </p>
+            </div>
+
             {/* Role & Status */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
@@ -445,6 +482,7 @@ export function AdminFormModal({
                 <Select
                   value={formData.role_id}
                   onValueChange={(v) => {
+                    if (!v) return; // the list box clears itself while the roles are still loading
                     const selected = roles.find((r) => r.role_id === parseInt(v, 10));
                     handleInputChange('role_id', v);
                     handleInputChange('role', selected?.role_name || '');
@@ -629,24 +667,6 @@ export function AdminFormModal({
                 />
               </div>
             </div>
-
-            {/* Password (add mode only) */}
-            {mode === 'add' && (
-              <div className="space-y-2">
-                <Label>Initial Password</Label>
-                <Input
-                  type="password"
-                  value={formData.password}
-                  onChange={(e) => handleInputChange('password', e.target.value)}
-                  placeholder="At least 4 characters"
-                  minLength={4}
-                  disabled={loading}
-                />
-                <p className="text-xs text-muted-foreground">
-                  Required. The admin signs in with it and should change it afterwards.
-                </p>
-              </div>
-            )}
           </form>
         </ScrollArea>
 

@@ -97,6 +97,10 @@ Future<List<Map<String, dynamic>>> _rows(String path) async => _list(await _api.
 
 final ciLeavesProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>(
     (ref) => _rows('/student-leaves/approvals/pending/class-incharge'));
+final mentorLeavesProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>(
+    (ref) => _rows('/student-leaves/approvals/pending/mentor'));
+final studentCancellationsProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>(
+    (ref) => _rows('/student-leaves/approvals/pending/cancellations'));
 final hodStudentLeavesProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>(
     (ref) => _rows('/student-leaves/approvals/pending/dept-admin'));
 final ciProjectsProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>(

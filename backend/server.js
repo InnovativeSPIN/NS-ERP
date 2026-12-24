@@ -119,6 +119,8 @@ import { PastAccessRequest } from './utils/pastAccess.js';
 import addMissingColumns from './utils/addMissingColumns.js';
 import { firstYearToSH } from './utils/firstYear.js';
 import { ensureRecordLock } from './utils/recordLock.js';
+import { expireLeavesDaily } from './utils/expireLeaves.js';
+import { ensureLeaveAdmin } from './utils/leaveAdmin.js';
 import { archiveExistingSubjectsOnce } from './utils/archiveSubjects.js';
 import { dropSingleSectionLettersOnce } from './utils/classNames.js';
 initModels();
@@ -148,11 +150,7 @@ connectDB().then(async () => {
   await addMissingColumns();
   await firstYearToSH();
   await ensureRecordLock(); // promoted semesters are view-only
-  // The Super Admin can then add the Leave Admin from the Admins page
-  if (!(await models.Role.findOne({ where: { role_name: 'leave-admin' } }))) {
-    await models.Role.create({ role_id: (await models.Role.max('role_id')) + 1, role_name: 'leave-admin' })
-      .catch((err) => console.error('Leave Admin role not added:', err.message));
-  }
+  await ensureLeaveAdmin().catch((err) => console.error('Leave Admin not added:', err.message));
   await archiveExistingSubjectsOnce();
   await dropSingleSectionLettersOnce();
   console.log('Database connected successfully');
@@ -396,6 +394,7 @@ const startServer = () => {
   app.use('/api/v1/timetable-master/:masterId/slots', timetableSlotsRoutes);
   app.use('/api/v1/alteration', timetableAlterationWorkflowRoutes);
   app.use('/api/v1/timetable-management', timetableManagementAdminRoutes);
+  app.use(['/api/v1/leave', '/api/v1/staff-leave', '/api/v1/student-leaves', '/api/v1/executive'], expireLeavesDaily);
   app.use('/api/v1/leave', leaveRoutes);
   app.use('/api/v1/staff-leave', staffLeaveRoutes);
   app.use('/api/v1/attendance', attendanceRoutes);

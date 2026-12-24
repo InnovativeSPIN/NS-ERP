@@ -9,6 +9,7 @@ import {
   GraduationCap,
   FileText,
   Database,
+  CalendarX,
   Building2,
   LogOut,
   ShieldCheck,
@@ -47,6 +48,7 @@ export function AppSidebar({
   const title = leaveAdmin ? 'Leave Admin' : 'Super Admin';
   const leaveItems: NavItem[] = [
     { label: 'Waiting Approval', path: '/leave-admin?tab=approvals', icon: <ShieldCheck className="w-5 h-5" /> },
+    { label: 'Cancellation Requests', path: '/leave-admin?tab=requests', icon: <CalendarX className="w-5 h-5" /> },
     { label: 'Staff Records', path: '/leave-admin?tab=records', icon: <FileText className="w-5 h-5" /> },
     { label: 'Student Leave', path: '/leave-admin?tab=students', icon: <GraduationCap className="w-5 h-5" /> },
     { label: 'Leave Accounts', path: '/leave-admin?tab=accounts', icon: <Users className="w-5 h-5" /> },
@@ -64,7 +66,6 @@ export function AppSidebar({
     { label: 'Transfer Certificates', path: '/admin/superadmin/transfer-certificates', icon: <GraduationCap className="w-5 h-5" /> },
     { label: 'Past Records', path: '/admin/superadmin/past-records', icon: <GraduationCap className="w-5 h-5" /> },
     { label: 'Access Requests', path: '/admin/superadmin/access-requests', icon: <ShieldCheck className="w-5 h-5" /> },
-    { label: 'Leave Management', path: '/admin/superadmin/leave', icon: <Calendar className="w-5 h-5" /> },
     { label: 'Holidays', path: '/admin/superadmin/holidays', icon: <Calendar className="w-5 h-5" /> },
     { label: 'Settings', path: '/admin/superadmin/settings', icon: <ShieldCheck className="w-5 h-5" /> },
     { label: 'Subjects', path: '/admin/superadmin/subjects', icon: <FileText className="w-5 h-5" /> },

@@ -212,6 +212,9 @@ export const applyLeave = (data: FormData | Record<string, unknown>) =>
 export const updateLeave = (id: string | number, data: FormData | Record<string, unknown>) =>
     request(`/student-leaves/${id}`, { method: 'PUT', body: data instanceof FormData ? data : JSON.stringify(data) });
 
+export const requestLeaveCancellation = (id: string | number, reason: string) =>
+    request(`/student-leaves/approvals/${id}/cancel-request`, { method: 'POST', body: JSON.stringify({ reason }) });
+
 export const cancelLeave = (id: string | number) =>
     request(`/student-leaves/${id}`, { method: 'PUT', body: JSON.stringify({ overall_status: 'cancelled' }) });
 

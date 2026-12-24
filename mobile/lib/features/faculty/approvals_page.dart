@@ -143,7 +143,8 @@ String _student(Map r) {
 
 String _name(dynamic person) => '${(person as Map?)?['Name'] ?? 'Colleague'}';
 
-/// Student leave waiting at one of its two steps: 'class-incharge', then 'dept-admin' (the HOD).
+/// Student leave waiting at one of its steps: 'mentor', 'class-incharge', then 'dept-admin' (the HOD).
+/// 'cancellation' is an approved leave the student wants the HOD to cancel.
 Widget studentLeaveQueue(FutureProvider<List<Map<String, dynamic>>> provider, String stage) => _Queue(provider, (ref, r) {
       Future<void> decide(String action, String remarks) async {
         await Api.instance.patch('/student-leaves/approvals/${r['id']}/$stage/$action',
@@ -154,10 +155,16 @@ Widget studentLeaveQueue(FutureProvider<List<Map<String, dynamic>>> provider, St
       return _Request(
         title: _student(r),
         lines: [
-          '${r['leaveType']}  •  ${_day(r['startDate'])} to ${_day(r['endDate'])}  •  ${r['totalDays']} day(s)',
-          '${r['reason'] ?? ''}',
+          '${r['leaveType']}  •  ${_day(r['startDate'])} to ${_day(r['endDate'])}  •  ${'${r['totalDays']}'.replaceFirst(RegExp(r'\.0+$'), '')} day(s)',
+          'Reason: ${r['reason'] ?? ''}',
+          if (stage == 'cancellation') 'Why cancel: ${r['cancel_reason'] ?? ''}',
+          if (stage != 'mentor' && r['mentorApprover'] != null) 'Approved by mentor ${r['mentorApprover']['Name']}',
+          if (stage == 'dept-admin' && r['classInchargeApprover'] != null) 'Approved by class incharge ${r['classInchargeApprover']['Name']}',
+          if ('${r['attachment'] ?? ''}'.isEmpty) 'No document attached',
         ],
         document: '${r['attachment'] ?? ''}',
+        approve: stage == 'cancellation' ? 'Cancel the leave' : 'Approve',
+        reasonToReject: stage == 'cancellation',
         onApprove: (m) => decide('approved', m),
         onReject: (m) => decide('rejected', m),
       );
@@ -206,6 +213,7 @@ class ClassInchargePage extends StatelessWidget {
           'Leave',
           studentLeaveQueue(ciLeavesProvider, 'class-incharge')
         ),
+        ('Approved leave', const ApprovedByMe(studentStages: 'class-incharge', forms: false)),
         ('Projects', _portfolio(ciProjectsProvider, '/student/projects', 'title')),
         ('Certificates', _portfolio(ciCertificatesProvider, '/student/certifications', 'name')),
         ('Sports', _portfolio(ciSportsProvider, '/student/extracurricular/sports', 'name')),
@@ -218,7 +226,11 @@ class SubstitutionsPage extends StatelessWidget {
   const SubstitutionsPage({super.key});
 
   @override
-  Widget build(BuildContext context) => _tabbed('Substitution Requests', [
+  Widget build(BuildContext context) => _tabbed('Requests', [
+        (
+          'Mentees\' leave',
+          studentLeaveQueue(mentorLeavesProvider, 'mentor')
+        ),
         (
           'Leave forms',
           _Queue(leaveFormRequestsProvider, (ref, r) {

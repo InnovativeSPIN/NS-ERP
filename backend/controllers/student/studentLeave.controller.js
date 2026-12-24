@@ -1,3 +1,4 @@
+import path from 'path';
 import { Signature } from '../../models/StaffLeaveForm.model.js';
 import asyncHandler from '../../middleware/async.js';
 import ErrorResponse from '../../utils/errorResponse.js';
@@ -5,14 +6,10 @@ import { models } from '../../models/index.js';
 import { Op } from 'sequelize';
 import {
     notifyStudentLeaveEvent,
-    notifyFacultyApprovalPending,
-    notifyDeptAdminApprovalPending
+    notifyFacultyApprovalPending
 } from '../notification.controller.js';
-import {
-    checkIfClassIncharge,
-    checkIfDepartmentAdmin,
-    getDepartmentAdminId
-} from './studentLeaveApproval.controller.js';
+import { todayIST } from '../../utils/expireLeaves.js';
+import { decideStage } from './studentLeaveApproval.controller.js';
 import { limit, leaveSql } from '../../utils/pastRecords.js';
 
 // Models destructured inside functions to avoid circularity
@@ -136,6 +133,7 @@ export const applyLeave = asyncHandler(async (req, res, next) => {
             console.error('[APPLY-LEAVE] VALIDATION FAILED: Missing dates or reason');
             return next(new ErrorResponse('Please provide all required fields: startDate, endDate, and reason.', 400));
         }
+        if (String(endDate).slice(0, 10) < todayIST()) return next(new ErrorResponse('That leave date is already over. Choose today or a later day.', 400));
 
         // Determine IDs based on recipient selection and system assignments
         const approvers = await getTimetableApprovers(student.classId || 0, student.departmentId);
@@ -169,11 +167,12 @@ export const applyLeave = asyncHandler(async (req, res, next) => {
         // Attachment Filename extraction
         let imageFilename = null;
         if (req.file) {
-            imageFilename = req.file.filename;
+            imageFilename = `/uploads/students/${req.file.filename}`;
         } else if (req.files && req.files.attachment) {
             imageFilename = `legacy_upload_${Date.now()}_${req.files.attachment.name}`;
             const uploadPath = path.join(process.cwd(), 'public', 'uploads', 'students', imageFilename);
             await req.files.attachment.mv(uploadPath);
+            imageFilename = `/uploads/students/${imageFilename}`;
         } else {
             imageFilename = req.body.attachment || null;
         }
@@ -296,21 +295,12 @@ export const updateLeave = asyncHandler(async (req, res, next) => {
         return res.status(200).json({ success: true, data: leave, message: 'Leave application cancelled' });
     }
 
-    // Prevent student from manually setting approval fields or other statuses
-    delete req.body.mentor_approval_status;
-    delete req.body.mentor_id;
-    delete req.body.class_incharge_approval_status;
-    delete req.body.class_incharge_id;
-    delete req.body.class_incharge_remarks;
-    delete req.body.class_incharge_approval_date;
-    delete req.body.department_admin_approval_status;
-    delete req.body.department_admin_id;
-    delete req.body.department_admin_remarks;
-    delete req.body.department_admin_approval_date;
-    delete req.body.overall_status;
-    delete req.body.studentId;
-
-    await leave.update({ ...req.body, overall_status: 'pending' });
+    // once someone has approved it, what they approved must not change
+    if ((leave.mentor_id && leave.mentor_approval_status !== 'pending') || leave.class_incharge_approval_status !== 'pending') {
+        return next(new ErrorResponse('This leave is already being approved. Cancel it and apply again.', 400));
+    }
+    const EDITABLE = ['leaveType', 'leaveSubType', 'startDate', 'endDate', 'totalDays', 'reason'];
+    await leave.update(Object.fromEntries(Object.entries(req.body || {}).filter(([key]) => EDITABLE.includes(key))));
     res.status(200).json({ success: true, data: leave });
 });
 
@@ -335,119 +325,7 @@ export const cancelLeave = asyncHandler(async (req, res, next) => {
 // @desc   Approve / reject leave application (faculty/admin)
 // @route  PUT /api/v1/student-leaves/:id/approval
 // @access Private/Faculty/Admin
-export const processLeaveApproval = asyncHandler(async (req, res, next) => {
-    const { StudentLeave, Student, Faculty } = models;
-    const { status, approvalRemarks } = req.body;
-    if (!['approved', 'rejected'].includes(status)) {
-        return next(new ErrorResponse('status must be approved or rejected', 400));
-    }
-
-    const leave = await StudentLeave.findByPk(req.params.id);
-    if (!leave) return next(new ErrorResponse('Leave application not found', 404));
-
-    // Determine the role and execute appropriate approval flow.
-    // Approval requires both Class Incharge and Department Admin.
-    const facultyId = req.user.faculty_id;
-
-    // Class Incharge approval
-    if (req.user.role === 'faculty') {
-        const isClassIncharge = await checkIfClassIncharge(facultyId, leave.classId);
-        if (!isClassIncharge) {
-            return next(new ErrorResponse('You are not authorized to approve this leave. Only the assigned Class In-charge can do this.', 403));
-        }
-
-        leave.class_incharge_approval_status = status;
-        leave.class_incharge_id = facultyId;
-        leave.class_incharge_remarks = approvalRemarks || null;
-        leave.class_incharge_approval_date = new Date();
-
-        if (status === 'rejected') {
-            leave.overall_status = 'rejected';
-            // Notify student of rejection
-            await notifyStudentLeaveEvent('leave_rejected', {
-                userId: leave.studentId,
-                entityId: leave.id,
-                relatedData: {
-                    leaveType: leave.leaveType,
-                    remarks: approvalRemarks || 'Not specified'
-                }
-            });
-        }
-
-        // If class incharge approves, send notification to Dept Admin
-        if (status === 'approved') {
-            // Fetch class details to get department_id
-            const classData = await models.Class.findByPk(leave.classId);
-            const deptAdminId = await models.Faculty.findOne({
-                where: { role_id: 7, department_id: classData.department_id },
-                attributes: ['faculty_id']
-            });
-
-            // Notify student that Class Incharge approved
-            const faculty = await Faculty.findOne({ where: { faculty_id: facultyId }, attributes: ['Name'] });
-            await notifyStudentLeaveEvent('leave_approved_by_ci', {
-                userId: leave.studentId,
-                entityId: leave.id,
-                relatedData: { 
-                    leaveType: leave.leaveType,
-                    approverName: faculty?.Name || 'Class Incharge'
-                }
-            });
-
-            if (deptAdminId) {
-                const student = await Student.findByPk(leave.studentId);
-                await notifyDeptAdminApprovalPending({
-                    facultyId: deptAdminId.faculty_id,
-                    studentName: `${student.firstName} ${student.lastName}`,
-                    leaveType: leave.leaveType,
-                    classInchargeName: faculty?.Name || 'Class Incharge',
-                    entityId: leave.id
-                });
-            }
-        }
-    }
-
-    // Department Admin approval
-    if (req.user.role === 'department-admin') {
-        const isDeptAdmin = await checkIfDepartmentAdmin(facultyId, req.user.department_id);
-        if (!isDeptAdmin) {
-            return next(new ErrorResponse('You are not authorized to approve this leave. Only the Department Admin can do this.', 403));
-        }
-
-        // Ensure class incharge approval is in place first
-        if (leave.class_incharge_approval_status !== 'approved') {
-            return next(new ErrorResponse('Leave must be approved by the Class Incharge before Department Admin approval.', 400));
-        }
-
-        leave.department_admin_approval_status = status;
-        leave.department_admin_id = facultyId;
-        leave.department_admin_remarks = approvalRemarks || null;
-        leave.department_admin_approval_date = new Date();
-
-        if (status === 'approved') {
-            leave.overall_status = 'approved';
-            // Notify student of final approval
-            await notifyStudentLeaveEvent('leave_approved', {
-                userId: leave.studentId,
-                entityId: leave.id,
-                relatedData: { leaveType: leave.leaveType }
-            });
-        } else if (status === 'rejected') {
-            leave.overall_status = 'rejected';
-            // Notify student of rejection
-            await notifyStudentLeaveEvent('leave_rejected', {
-                userId: leave.studentId,
-                entityId: leave.id,
-                relatedData: {
-                    leaveType: leave.leaveType,
-                    remarks: approvalRemarks || 'Not specified'
-                }
-            });
-        }
-    }
-
-    await leave.save();
-
-    res.status(200).json({ success: true, data: leave });
-});
-
+export const processLeaveApproval = decideStage((req) => ({
+    stage: req.user.role === 'department-admin' ? 'dept-admin' : 'class-incharge',
+    action: req.body?.status, remarks: req.body?.approvalRemarks,
+}));

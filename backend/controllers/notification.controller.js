@@ -141,9 +141,17 @@ export const notifyStudentLeaveEvent = async (event, data) => {
                 title = 'Leave Awaiting Approval';
                 message = `Your ${relatedData.leaveType} leave is awaiting class incharge approval.`;
                 break;
+            case 'leave_approved_by_mentor':
+                title = 'Mentor Approved';
+                message = `Your leave has been approved by ${relatedData.approverName || 'your mentor'}. Waiting for the class incharge.`;
+                break;
+            case 'leave_cancel_refused':
+                title = 'Cancellation Refused';
+                message = `The HOD did not cancel your ${relatedData.leaveType} leave; it stays approved. Reason: ${relatedData.remarks}`;
+                break;
             case 'leave_approved_by_ci':
                 title = 'Class Incharge Approved';
-                message = `Your leave has been approved by ${relatedData.approverName}. Awaiting department admin approval.`;
+                message = `Your leave has been approved by ${relatedData.approverName || 'the class incharge'}. Waiting for the HOD.`;
                 break;
             case 'leave_approved':
                 title = 'Leave Approved';
@@ -154,8 +162,10 @@ export const notifyStudentLeaveEvent = async (event, data) => {
                 message = `Your ${relatedData.leaveType} leave has been rejected. Reason: ${relatedData.remarks || 'Not specified'}`;
                 break;
             case 'leave_cancelled':
-                title = 'Leave Application Cancelled';
-                message = `Your ${relatedData.leaveType} leave application has been cancelled.`;
+                title = relatedData.byHod ? 'Leave Cancelled by the HOD' : 'Leave Application Cancelled';
+                message = relatedData.byHod
+                    ? `Your request was accepted. Your ${relatedData.leaveType} leave is cancelled by the HOD.`
+                    : `Your ${relatedData.leaveType} leave application has been cancelled.`;
                 break;
             default:
                 return;
@@ -175,51 +185,26 @@ export const notifyStudentLeaveEvent = async (event, data) => {
     }
 };
 
-// Create notification for faculty approver
-export const notifyFacultyApprovalPending = async (data) => {
+// A student-leave notice for one staff member: shown in the bell on every page and sent to their phone
+export const tellStaff = async (facultyId, title, message, entityId) => {
     try {
-        const { facultyId, studentName, leaveType, totalDays, entityId } = data;
-
-        const title = 'New Leave Application to Review';
-        const message = `${studentName} has submitted a ${leaveType} leave request for ${totalDays} days requiring your approval.`;
-
-        const { LeaveNotification } = models;
-        await LeaveNotification.create({
-            leaveId: entityId,
-            recipientType: 'faculty',
-            recipientId: facultyId,
-            type: 'submitted',
-            title,
-            message,
-            isRead: false
+        const person = await models.Faculty.findByPk(facultyId, { attributes: ['faculty_id', 'role_id'] });
+        if (!person) return;
+        const hod = person.role_id === 7;
+        await models.PushNotification.create({
+            recipient_type: hod ? 'department-admin' : 'faculty', recipient_id: facultyId, category: 'leave', title, message, reference_id: entityId,
+            action_url: `${hod ? '/admin/department-admin/leave?tab=students' : '/faculty/leave-management?tab=approvals'}&student=1`,
         });
     } catch (error) {
-        console.error('Error creating faculty notification:', error);
+        console.error('Error creating staff notification:', error.message);
     }
 };
 
-// Create notification for department admin approver
-export const notifyDeptAdminApprovalPending = async (data) => {
-    try {
-        const { facultyId, studentName, leaveType, classInchargeName, entityId } = data;
+export const notifyFacultyApprovalPending = ({ facultyId, studentName, leaveType, totalDays, entityId }) =>
+    tellStaff(facultyId, 'Student leave to review', `${studentName} asks for ${leaveType} leave for ${Number(totalDays)} day(s). It needs your approval.`, entityId);
 
-        const title = 'Leave Application Ready for Final Approval';
-        const message = `${studentName}'s ${leaveType} leave has been approved by ${classInchargeName} and awaits your final approval.`;
-
-        const { LeaveNotification } = models;
-        await LeaveNotification.create({
-            leaveId: entityId,
-            recipientType: 'department-admin',
-            recipientId: facultyId,
-            type: 'submitted',
-            title,
-            message,
-            isRead: false
-        });
-    } catch (error) {
-        console.error('Error creating department admin notification:', error);
-    }
-};
+export const notifyDeptAdminApprovalPending = ({ facultyId, studentName, leaveType, classInchargeName, entityId }) =>
+    tellStaff(facultyId, 'Student leave for final approval', `${studentName}'s ${leaveType} leave was approved by ${classInchargeName} and needs your final approval.`, entityId);
 
 // ==================== UNIFIED PUSH NOTIFICATIONS (ALL ROLES) ====================
 
