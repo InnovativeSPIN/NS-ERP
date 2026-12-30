@@ -16,12 +16,15 @@ class PushService {
   static const channelId = 'ns_erp_default';
   final _local = FlutterLocalNotificationsPlugin();
   bool _ready = false;
+  Future<void>? _started;
   String? _token;
 
   /// Called when the user taps a notification; the app routes to [path].
   void Function(String path)? onOpen;
 
-  Future<void> init() async {
+  Future<void> init() => _started ??= _init();
+
+  Future<void> _init() async {
     try {
       await Firebase.initializeApp();
     } catch (e) {
@@ -83,6 +86,7 @@ class PushService {
 
   /// After sign-in: give the server this phone's token.
   Future<void> register() async {
+    await _started; // start-up may still be waiting on the permission question
     if (!_ready) return;
     try {
       _token = await FirebaseMessaging.instance.getToken();

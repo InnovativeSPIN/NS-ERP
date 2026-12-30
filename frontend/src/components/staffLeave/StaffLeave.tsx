@@ -312,8 +312,8 @@ export function StaffLeaveForm({ kind }: { kind: Kind }) {
           {kind === 'od' && field('Place', <input required className={input} value={f.place} onChange={set('place')} />, true)}
           {field(kind === 'cl' ? 'Reason for leave' : 'Purpose', <textarea required rows={2} className={input} value={f.purpose} onChange={set('purpose')} />, true)}
           {kind === 'cl' && field('Address with phone no. while on leave', <textarea rows={2} className={input} placeholder={data.me.phone || ''} value={f.address} onChange={set('address')} />, true)}
-          {field(kind === 'od' ? 'Supporting proof (required): PDF, PNG or JPG, up to 5 MB' : 'Supporting proof (optional): PDF, PNG or JPG, up to 5 MB',
-            <FileField file={proof} onPick={setProof} progress={sent} required={kind === 'od'} accept="application/pdf,image/png,image/jpeg" className={input} />, true)}
+          {field('Supporting proof (optional): PDF, PNG or JPG, up to 5 MB',
+            <FileField file={proof} onPick={setProof} progress={sent} accept="application/pdf,image/png,image/jpeg" className={input} />, true)}
         </div>
 
         <h3 className="mb-2 mt-5 text-sm font-bold">Your classes and who takes them</h3>

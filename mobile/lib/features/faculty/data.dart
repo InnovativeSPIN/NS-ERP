@@ -59,8 +59,6 @@ final existingAttendanceProvider =
 final menteesProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>(
     (ref) async => _list(_map(await _api.get('/faculty/mentorship/my-mentees'))['data']));
 
-final leaveBalanceProvider = FutureProvider.autoDispose<Map<String, dynamic>>(
-    (ref) async => _map(await _api.data('/leave/balance')));
 
 final myLeavesProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>(
     (ref) async => _list(await _api.data('/leave/my-leaves')));

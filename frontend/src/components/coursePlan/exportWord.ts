@@ -47,8 +47,14 @@ async function table(el: HTMLTableElement, width: number): Promise<Table> {
   const rows = Array.from(el.rows);
   const count = Array.from(rows[0]?.cells || []).reduce((n, c) => n + c.colSpan, 0) || 1;
   const cols = Array.from(el.querySelectorAll<HTMLElement>(':scope > colgroup > col')).map((c) => parseFloat(c.style.width));
-  const numbered = el.classList.contains('numbered') ? [7, ...Array(count - 1).fill(93 / (count - 1 || 1))] : Array(count).fill(100 / count);
-  const percent = cols.length === count ? cols : numbered;
+  // no colgroup: the column widths the page shows, read off a row that has every column
+  const full = rows.find((r) => r.cells.length === count);
+  const read = full && el.offsetWidth ? Array.from(full.cells, (c) => (c.offsetWidth / el.offsetWidth) * 100) : Array(count).fill(100 / count);
+  // Word pads cells more than the page does, so short codes such as "C.1" need a minimum width
+  const floored = read.map((p) => Math.max(p, Math.min(6, 100 / count)));
+  const total = floored.reduce((a, b) => a + b, 0);
+  const shown = floored.map((p) => (p * 100) / total);
+  const percent = cols.length === count ? cols : shown;
   const widths = percent.map((p) => Math.floor((width * p) / 100));
 
   const busy: number[] = []; // rows still covered by a cell above, per column
@@ -90,6 +96,9 @@ async function blocks(el: Element, width: number): Promise<Block[]> {
     } else if (child.tagName === 'OL') {
       Array.from(child.children).forEach((li, i) => out.push(...paragraphs(li, `${i + 1}. ${li.textContent}`)));
     } else if (getComputedStyle(child).display === 'flex') {
+      // the room above the signatures, to sign in
+      const gap = parseFloat(getComputedStyle(child).marginTop) * 15;
+      if (gap) out.push(new Paragraph({ spacing: { before: Math.round(gap) } }));
       out.push(await row(child, width));
     } else if (child.tagName !== 'STYLE') {
       out.push(...(await blocks(child, width)));

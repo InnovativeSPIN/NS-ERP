@@ -235,37 +235,6 @@ export default function Leave() {
         <p className="text-muted-foreground -mt-4">Apply for leave and manage department approvals</p>
       </motion.div>
 
-      {/* Leave Balance Summary — dynamic from API */}
-      {Object.keys(leaveBalances).length > 0 && (
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6"
-        >
-          {(["Medical", "Casual", "Earned", "On-Duty"] as const).map((type, i) => {
-            const b = leaveBalances[type];
-            return (
-              <motion.div
-                key={type}
-                initial={{ opacity: 0, scale: 0.95 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ delay: i * 0.1 }}
-                className="widget-card text-center"
-              >
-                <p className="text-xs text-muted-foreground mb-2">{type} Leave</p>
-                <p className={cn(
-                  "text-3xl font-bold",
-                  b?.remaining_leaves > 0 ? "text-success" : "text-destructive"
-                )}>
-                  {b?.remaining_leaves ?? 0}
-                </p>
-                <p className="text-xs text-muted-foreground">of {b?.total_allowed ?? 0} remaining</p>
-              </motion.div>
-            );
-          })}
-        </motion.div>
-      )}
-
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
         <TabsList className="mb-6 grid grid-cols-2 sm:grid-cols-4 gap-2 h-auto p-1.5 w-full">
           <TabsTrigger value="approvals" className="flex items-center justify-center gap-1.5 text-secondary py-2 text-xs sm:text-sm">

@@ -5,7 +5,6 @@ import { MainLayout } from "@/pages/admin/department-admin/components/layout/Mai
 import { StatCard } from "@/pages/admin/department-admin/components/dashboard/StatCard";
 import { NextClassCard } from "@/pages/admin/department-admin/components/dashboard/NextClassCard";
 import { PendingTasksList } from "@/pages/admin/department-admin/components/dashboard/PendingTasksList";
-import { LeaveSnapshot } from "@/pages/admin/department-admin/components/dashboard/LeaveSnapshot";
 import { IntegratedNotificationBell } from "@/components/common/IntegratedNotificationBell";
 import { LeaveNotificationBell } from "@/components/common/LeaveNotificationBell";
 import { useAnnouncementNotification } from "@/hooks/useAnnouncementNotification";
@@ -421,9 +420,6 @@ export default function Dashboard() {
         <PendingTasksList tasks={pendingTasks} />
       </div>
 
-      <div className="grid grid-cols-1 gap-6">
-        <LeaveSnapshot leaves={[]} />
-      </div>
       <MyLeaveBalance to="/admin/department-admin/leave-forms/cl" />
     </MainLayout>
   );

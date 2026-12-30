@@ -30,7 +30,7 @@ const CSS = `
 .cp-doc .leaf th, .cp-doc .leaf td { padding-top: 1px; padding-bottom: 1px; }
 .cp-doc .leaf table.numbered { font-size: 12px; }
 .cp-doc .leaf h3 { margin: 6px 0 2px; }
-.cp-doc .leaf .signatures { margin-top: 100px; }
+.cp-doc .leaf .signatures { margin-top: 72px; }
 ${LETTERHEAD_CSS}`;
 
 function Rows({ columns, rows, blank = 0 }: { columns: Column[]; rows: Record<string, string>[]; blank?: number }) {
@@ -184,7 +184,8 @@ export function DocumentView({ plan }: { plan: CoursePlan }) {
     win.document.head.appendChild(style);
     win.document.body.appendChild(win.document.importNode(ref.current, true));
     win.focus();
-    setTimeout(() => win.print(), 300);
+    // printing before the college header has loaded would lay the page out without it
+    Promise.all(Array.from(win.document.images, (img) => img.decode().catch(() => undefined))).then(() => setTimeout(() => win.print(), 300));
   };
 
   // The same college header on every part of the document

@@ -51,18 +51,25 @@ export async function periodsFor(facultyId, window) {
   return { periods: list, staff: await staffFor(facultyId, list) };
 }
 
-/** Who teaches these classes, from any department: faculty_id -> Set of class ids (timetable and subject allocation). */
+/**
+ * Who teaches these classes this semester, from any department: faculty_id -> Set of class ids (timetable and subject
+ * allocation). The class's current semester is that of its active timetable, so last semester's staff are left out.
+ */
 export async function handlersOf(classIds) {
   // the same year of a department can have more than one class record, so their staff count together
   const rows = classIds.length ? await select(
-    `WITH same AS (SELECT c.id classId, o.id other FROM classes c JOIN classes o
-                     ON o.id = c.id OR (o.department_id = c.department_id AND CEIL(o.semester / 2) = CEIL(c.semester / 2)
-                                        AND COALESCE(o.section, '') = COALESCE(c.section, ''))
+    `WITH same AS (SELECT c.id classId, o.id other,
+                          COALESCE((SELECT MAX(t.semester) FROM timetable_master t WHERE t.class_id = c.id AND t.status = 'active'), c.semester) semester
+                     FROM classes c JOIN classes o
+                       ON o.id = c.id OR (o.department_id = c.department_id AND CEIL(o.semester / 2) = CEIL(c.semester / 2)
+                                          AND COALESCE(o.section, '') = COALESCE(c.section, ''))
                     WHERE c.id IN (:classIds))
      SELECT s.faculty_id id, same.classId FROM same
-       JOIN timetable_master m ON m.class_id = same.other AND m.status = 'active'
+       JOIN timetable_master m ON m.class_id = same.other AND m.status = 'active' AND m.semester = same.semester
        JOIN timetable_master_slots s ON s.master_id = m.id WHERE s.faculty_id IS NOT NULL
-     UNION SELECT a.faculty_id, same.classId FROM same JOIN faculty_subject_assignments a ON a.class_id = same.other AND a.status = 'active'`, { classIds }) : [];
+     UNION SELECT a.faculty_id, same.classId FROM same
+       JOIN faculty_subject_assignments a ON a.class_id = same.other AND a.status = 'active'
+       JOIN subjects sub ON sub.id = a.subject_id AND sub.semester = same.semester`, { classIds }) : [];
   const out = new Map();
   for (const r of rows) out.set(r.id, (out.get(r.id) || new Set()).add(r.classId));
   return out;

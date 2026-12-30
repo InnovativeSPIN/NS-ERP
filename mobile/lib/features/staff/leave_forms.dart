@@ -522,7 +522,7 @@ class _ApplyState extends State<_ApplyPage> {
     final ready = _loaded &&
         (_kind != 'cl' || leaveType != null) &&
         _purpose.text.trim().isNotEmpty &&
-        (_kind != 'od' || (_place.text.trim().isNotEmpty && _proofFile != null)) &&
+        (_kind != 'od' || _place.text.trim().isNotEmpty) &&
         _periods.every((p) => _chosen[p['key']] != null) &&
         _works.every((w) => '${w['name'] ?? ''}'.trim().isNotEmpty && w['facultyId'] != null);
     return Scaffold(
@@ -556,7 +556,7 @@ class _ApplyState extends State<_ApplyPage> {
         if (_kind == 'cl') _text(_address, 'Address with phone no. while on leave', 2),
         OutlinedButton.icon(
           icon: const Icon(Icons.attach_file),
-          label: Text(_proofFile?['name'] ?? (_kind == 'od' ? 'Attach proof (required)' : 'Attach proof (optional)'), overflow: TextOverflow.ellipsis),
+          label: Text(_proofFile?['name'] ?? 'Attach proof (optional)', overflow: TextOverflow.ellipsis),
           onPressed: _busy ? null : _pickProof,
         ),
         if (_proofFile != null) UploadBar(name: _proofFile!['name']!, sent: _sent),

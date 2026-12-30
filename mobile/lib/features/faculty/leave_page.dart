@@ -35,7 +35,6 @@ class FacultyLeavePage extends ConsumerWidget {
     try {
       await Api.instance.put('/leave/$id/cancel');
       await ref.reload(myLeavesProvider);
-      await ref.reload(leaveBalanceProvider);
     } on ApiException catch (e) {
       if (context.mounted) showSnack(context, e.message, error: true);
     }
@@ -43,7 +42,6 @@ class FacultyLeavePage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final bal = ref.watch(leaveBalanceProvider);
     final leaves = ref.watch(myLeavesProvider);
     return Scaffold(
       appBar: AppBar(title: const Text('Leave')),
@@ -57,7 +55,6 @@ class FacultyLeavePage extends ConsumerWidget {
           );
           if (sent == true) {
             await ref.reload(myLeavesProvider);
-            await ref.reload(leaveBalanceProvider);
           }
         },
         icon: const Icon(Icons.add),
@@ -67,34 +64,14 @@ class FacultyLeavePage extends ConsumerWidget {
         value: leaves,
         onRefresh: () async {
           await ref.reload(myLeavesProvider);
-          await ref.reload(leaveBalanceProvider);
         },
         builder: (rows) => ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 96), children: [
-          SizedBox(
-            height: 40 + MediaQuery.textScalerOf(context).scale(64),
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              children: [
-                for (final e in (bal.value ?? {}).entries)
-                  if (e.value is Map && (e.value['total_allowed'] ?? 0) > 0)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 10),
-                      child: SizedBox(
-                        width: 120,
-                        child: StatTile(label: '${e.key} left', value: '${e.value['remaining_leaves']}/${e.value['total_allowed']}', icon: Icons.event_available_outlined),
-                      ),
-                    ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
           OutlinedButton.icon(
             icon: const Icon(Icons.people_alt_outlined),
             label: const Text('Plan substitutes for my classes, then apply'),
             onPressed: () async {
               await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LeavePlanPage()));
               ref.invalidate(myLeavesProvider);
-              ref.invalidate(leaveBalanceProvider);
             },
           ),
           const SizedBox(height: 12),

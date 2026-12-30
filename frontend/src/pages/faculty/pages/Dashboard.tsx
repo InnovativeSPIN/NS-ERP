@@ -5,7 +5,6 @@ import { MainLayout } from "@/pages/faculty/components/layout/MainLayout";
 import { StatCard } from "@/pages/faculty/components/dashboard/StatCard";
 import { NextClassCard } from "@/pages/faculty/components/dashboard/NextClassCard";
 import { PendingTasksList, type Circular } from "@/pages/faculty/components/dashboard/PendingTasksList";
-import { LeaveSnapshot, type LeaveRow } from "@/pages/faculty/components/dashboard/LeaveSnapshot";
 import { IntegratedNotificationBell } from "@/components/common/IntegratedNotificationBell";
 import { LeaveNotificationBell } from "@/components/common/LeaveNotificationBell";
 
@@ -69,7 +68,6 @@ export default function Dashboard() {
   const [coursePlans, setCoursePlans] = useState<any[] | null>(null);
   const [alterationRequests, setAlterationRequests] = useState(0);
   const [circulars, setCirculars] = useState<Circular[] | null>(null);
-  const [leaveBalance, setLeaveBalance] = useState<LeaveRow[] | null>(null);
 
   useEffect(() => {
     const load = async <T,>(url: string, use: (data: T) => void) => {
@@ -89,15 +87,6 @@ export default function Dashboard() {
       priority: a.priority === 'high' ? 'high' as const : a.priority === 'low' ? 'low' as const : 'medium' as const,
       type: a.type || 'General',
     }))));
-    load<Record<string, any>>('/api/v1/leave/balance', (balances) => setLeaveBalance(Object.entries(balances || {})
-      .filter(([, b]) => Number(b.total_allowed) > 0)
-      .map(([type, b]) => ({
-        type: `${type} Leave`,
-        icon: Calendar,
-        total: Number(b.total_allowed),
-        used: Number(b.used_leaves),
-        remaining: Number(b.remaining_leaves),
-      }))));
   }, []);
 
   const [studentLeaves, setStudentLeaves] = useState<any[]>([]);
@@ -478,9 +467,6 @@ export default function Dashboard() {
         <PendingTasksList tasks={circulars} onOpen={() => navigate('/faculty/announcements')} />
       </div>
 
-      <div className="grid grid-cols-1 gap-6">
-        <LeaveSnapshot leaves={leaveBalance} />
-      </div>
       <MyLeaveBalance to="/faculty/leave-forms/cl" />
     </MainLayout>
   );

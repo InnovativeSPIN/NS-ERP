@@ -427,7 +427,6 @@ export const createForm = asyncHandler(async (req, res, next) => {
   if (work.some((w) => !w.name || !w.facultyId)) return next(new ErrorResponse('Give each department work a name and a staff member of your department', 400));
   if (work.length) details.departmentWork = work;
 
-  if (kind === 'od' && !body.proof?.data) return next(new ErrorResponse('Attach the supporting proof for on duty', 400));
   const proof = body.proof?.data ? await readProof(body.proof) : null;
 
   const [me] = await select('SELECT department_id FROM faculty_profiles WHERE faculty_id = :id', { id });
