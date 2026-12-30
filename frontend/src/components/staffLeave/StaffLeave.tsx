@@ -1,4 +1,5 @@
 // Leave Management: the three staff forms, the approvals list and the leave balances.
+import { useAuth } from '@/contexts/AuthContext';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
@@ -59,7 +60,7 @@ const STATUS: Record<string, [string, string]> = {
   approved: ['Approved', 'bg-green-100 text-green-800'],
   rejected: ['Rejected', 'bg-red-100 text-red-700'],
   cancelled: ['Cancelled', 'bg-gray-200 text-gray-700'],
-  cancel_requested: ['Cancellation waiting for Leave Admin', 'bg-orange-100 text-orange-800'],
+  cancel_requested: ['Cancellation waiting for Super Admin', 'bg-orange-100 text-orange-800'],
   reversed: ['Reversed', 'bg-purple-100 text-purple-800'],
 };
 const DEAD = ['rejected', 'cancelled', 'reversed'];
@@ -68,6 +69,12 @@ const day = (iso: string) => iso.split('-').reverse().join('-');
 const splitText = ({ cl, lop }: Split) => [[cl, 'Casual Leave'] as const, [lop, 'Loss of Pay'] as const]
   .filter(([p]) => p.days).map(([p, name]) => `${name}: ${p.days} day${p.days > 1 ? 's' : ''} (${p.dates.map(day).join(', ')})`).join(' · ');
 const dates = (f: Form) => (f.from_date === f.to_date ? day(f.from_date) : `${day(f.from_date)} to ${day(f.to_date)}`);
+const addDay = (iso: string) => new Date(Date.parse(`${iso}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+/** The first day that can still be given back: not before today, and not the first day of the leave. */
+const returnFrom = (x: Form, today: string) => (addDay(x.from_date) > today ? addDay(x.from_date) : today);
+const canReturn = (x: Form, today: string) => x.status === 'approved' && x.kind !== 'permission' && !x.details.olderLeaveId
+  && x.details.earlyReturn?.status !== 'requested' && returnFrom(x, today) <= x.to_date;
+const RETURN_WORD: Record<string, string> = { requested: 'waiting for approval', approved: 'cancelled', refused: 'refused' };
 const input = 'w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900';
 
 // A dropdown styled like the rest of the page (the browser's own list cannot be styled). Radix has no '' item.
@@ -372,6 +379,27 @@ function ReassignWork({ form, index, current, done }: { form: Form; index: numbe
   );
 }
 
+/** Back early: cancel the days of an approved leave that are not needed. */
+function ReturnDays({ x, today, done }: { x: Form; today: string; done: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [from, setFrom] = useState('');
+  const [reason, setReason] = useState('');
+  if (!open) return <button type="button" onClick={() => setOpen(true)} className={small}><CalendarDays className="h-4 w-4" /> Cancel remaining days</button>;
+  const send = () => api(`/forms/${x.id}/return`, 'PUT', { from, reason }).then(() => { setOpen(false); done(); }).catch(problem);
+  return (
+    <div className="flex w-full flex-wrap items-end gap-2 rounded-lg bg-gray-50 p-3">
+      <label className="text-xs font-semibold">I am back from
+        <input type="date" value={from} min={returnFrom(x, today)} max={x.to_date} onChange={(e) => setFrom(e.target.value)} className={`${input} mt-1`} />
+      </label>
+      <label className="min-w-40 flex-1 text-xs font-semibold">Reason
+        <input value={reason} onChange={(e) => setReason(e.target.value)} className={`${input} mt-1`} />
+      </label>
+      <button type="button" disabled={!from || !reason.trim()} onClick={send} className={`${yes} disabled:opacity-50`}>Send</button>
+      <button type="button" onClick={() => setOpen(false)} className={small}>Close</button>
+    </div>
+  );
+}
+
 function FormRow({ x, reload, others, children }: { x: Form; reload: () => void; others?: boolean; children?: ReactNode }) {
   return (
     <li className="py-3">
@@ -379,6 +407,9 @@ function FormRow({ x, reload, others, children }: { x: Form; reload: () => void;
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold">{others ? `${x.name} · ${x.department} · ` : ''}{NAMES[x.kind]} · {dates(x)}{x.details.half ? ` (half day, ${x.details.half})` : ''}</p>
           <p className="text-xs text-gray-500"><span className="font-semibold">Reason:</span> {x.details.purpose}{x.remarks ? ` · ${x.remarks}` : ''}</p>
+          {x.details.earlyReturn && (
+            <p className="text-xs font-semibold text-orange-700">Days from {day(x.details.earlyReturn.from)} to {day(x.details.earlyReturn.originalTo)}: {RETURN_WORD[x.details.earlyReturn.status]}. {x.details.earlyReturn.reason}{x.details.earlyReturn.remarks ? ` · ${x.details.earlyReturn.remarks}` : ''}</p>
+          )}
           {!!x.split?.lop.days && <p className="text-xs font-medium text-amber-700">{splitText(x.split)}</p>}
         </div>
         <Badge status={x.status} />
@@ -559,6 +590,7 @@ type Queue = { works?: GivenWork[]; waiting: Form[]; approved: Form[]; rejected?
 
 /** Leave Application: my requests, my approvals, what waits for me, and what I have approved. */
 export function LeaveApplication({ role }: { role: 'faculty' | 'hod' | 'office' }) {
+  const { user } = useAuth();
   const staff = role !== 'office';
   // a notification opens the tab it is about
   const [query] = useSearchParams();
@@ -586,15 +618,21 @@ export function LeaveApplication({ role }: { role: 'faculty' | 'hod' | 'office' 
     if (approve && !await ask(`Approve the ${NAMES[row.kind]} form of ${row.name}?`)) return;
     api(`/forms/${row.id}/decision`, 'PUT', { approve, remarks }).then(load).catch(problem);
   };
+  const decideReturn = async (row: Form, approve: boolean) => {
+    const remarks = approve ? '' : await askText('Why are you refusing this request?');
+    if (remarks === null) return;
+    if (approve && !await ask(`Cancel the days from ${day(row.details.earlyReturn.from)} for ${row.name}?`)) return;
+    api(`/forms/${row.id}/return/decision`, 'PUT', { approve, remarks }).then(load).catch(problem);
+  };
   const cancel = async (x: Form) => {
     const approved = x.status === 'approved';
-    const reason = approved ? await askText('Why do you want to cancel this approved leave? The Leave Admin decides.') : '';
+    const reason = approved ? await askText('Why do you want to cancel this approved leave? The Super Admin decides.') : '';
     if (reason === null || (!approved && !await ask('Cancel this request?'))) return;
     api(`/forms/${x.id}/cancel`, 'PUT', { reason }).then(load).catch(problem);
   };
   const cancelOlder = async (o: Older) => {
     const approved = o.status === 'approved';
-    const reason = approved ? await askText('Why do you want to cancel this approved leave? The Leave Admin decides.') : '';
+    const reason = approved ? await askText('Why do you want to cancel this approved leave? The Super Admin decides.') : '';
     if (reason === null || (!approved && !await ask('Cancel this request?'))) return;
     api(`/older/${o.id}/cancel`, 'PUT', { reason }).then(load).catch(problem);
   };
@@ -627,7 +665,12 @@ export function LeaveApplication({ role }: { role: 'faculty' | 'hod' | 'office' 
       {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
 
       {tab === 'requests' && list(mine?.forms, mine?.older?.length ? 'No form yet.' : 'You have not applied for anything yet.', false, (x) => !DEAD.includes(x.status) && x.status !== 'cancel_requested' && (
-        <button type="button" onClick={() => cancel(x)} className={no}><X className="h-4 w-4" /> {x.status === 'approved' ? 'Request cancellation' : 'Cancel'}</button>
+        x.details.earlyReturn?.status !== 'requested' && (
+          <>
+            {mine && canReturn(x, mine.today) && <ReturnDays x={x} today={mine.today} done={load} />}
+            <button type="button" onClick={() => cancel(x)} className={no}><X className="h-4 w-4" /> {x.status === 'approved' ? 'Request cancellation' : 'Cancel'}</button>
+          </>
+        )
       ))}
       {tab === 'requests' && !!mine?.older?.length && (
         <section className={card}>
@@ -688,13 +731,18 @@ export function LeaveApplication({ role }: { role: 'faculty' | 'hod' | 'office' 
               </ul>
             </section>
           )}
-          {list(queue?.waiting, 'No leave forms are waiting for you.', true, (x) => (
+          {list(queue?.waiting, 'No leave forms are waiting for you.', true, (x) => (x.details.earlyReturn?.status === 'requested' ? (
+            <>
+              <button type="button" onClick={() => decideReturn(x, true)} className={yes}><Check className="h-4 w-4" /> Cancel those days</button>
+              <button type="button" onClick={() => decideReturn(x, false)} className={no}><X className="h-4 w-4" /> Refuse</button>
+            </>
+          ) : (
             <>
               <button type="button" onClick={() => decide(x, true)} className={yes}><Check className="h-4 w-4" /> Approve</button>
               <button type="button" onClick={() => decide(x, false)} className={no}><X className="h-4 w-4" /> Reject</button>
             </>
-          ))}
-          {role !== 'faculty' && <OlderRequests />}
+          )))}
+          {role !== 'faculty' && user?.role !== 'secretary' && <OlderRequests />}
           {role === 'faculty' && <StudentLeaves stage="mentor" />}
           {role === 'faculty' && <StudentLeaves stage="class-incharge" />}
         </div>

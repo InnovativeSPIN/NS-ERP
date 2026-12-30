@@ -12,7 +12,8 @@ export const LETTERHEAD_CSS = `
 .cp-doc table.letterhead { table-layout: fixed; margin-bottom: 8px; }
 .cp-doc table.letterhead th { font-weight: 700; text-align: left; }
 .cp-doc .letterhead td, .cp-doc .letterhead th { vertical-align: middle; padding: 1px 5px; line-height: 1.2; }
-.cp-doc .letterhead img.college-header { display: block; width: 100%; max-width: 720px; height: auto; margin: 2px auto; }
+/* no taller than the four-row format box beside it, to leave room for the signatures */
+.cp-doc .letterhead img.college-header { display: block; width: auto; height: 92px; max-width: 100%; margin: 2px auto; object-fit: contain; }
 .cp-doc table.letterhead th.right { text-align: right; }
 .cp-doc table.letterhead th.center { text-align: center; }
 `;
@@ -22,6 +23,7 @@ export const PRINT_CSS = `
 .cp-doc .watermark { display: none; }
 .cp-doc .watermark-print { display: block; position: fixed; top: 50%; }
 .cp-doc table.letterhead { font-size: 11.5px; }
+.cp-doc .letterhead img.college-header { height: 76px; }
 * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 `;
 
@@ -56,10 +58,9 @@ export function Letterhead({ title, year, info, details, codeLabel = 'Course Cod
       <table className="letterhead">
         <colgroup>{COLUMNS.map((w, i) => <col key={i} style={{ width: `${w}%` }} />)}</colgroup>
         <tbody>
-          <tr><td colSpan={6}><img className="college-header" src={HEADER_URL} alt="Nadar Saraswathi College of Engineering & Technology" /></td></tr>
           {FORMAT.map(([label, value], i) => (
             <tr key={label}>
-              {i === 0 && <td colSpan={4} rowSpan={FORMAT.length} />}
+              {i === 0 && <td colSpan={4} rowSpan={FORMAT.length}><img className="college-header" src={HEADER_URL} alt="Nadar Saraswathi College of Engineering & Technology" /></td>}
               <th style={{ whiteSpace: 'nowrap' }}>{label}</th>
               <th style={{ whiteSpace: 'nowrap' }}>{value}</th>
             </tr>

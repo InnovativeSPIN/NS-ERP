@@ -83,7 +83,7 @@ async function blocks(el: Element, width: number): Promise<Block[]> {
   const out: Block[] = [];
   for (const child of Array.from(el.children)) {
     if (child instanceof HTMLImageElement) {
-      if (!child.classList.contains('watermark')) out.push(await image(child, child.classList.contains('college-header') ? Math.min(660, Math.floor(width / 15)) : 72));
+      if (!child.classList.contains('watermark')) out.push(await image(child, child.classList.contains('college-header') ? Math.min(child.width || 660, Math.floor(width / 15)) : 72));
     } else if (child instanceof HTMLTableElement) {
       // an empty line keeps two tables from merging into one in Word
       out.push(await table(child, width), ...(child.parentElement?.closest('table') ? [] : [new Paragraph({ spacing: { line: 120 } })]));

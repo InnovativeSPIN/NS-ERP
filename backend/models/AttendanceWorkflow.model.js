@@ -79,7 +79,7 @@ export default (sequelize) => {
   const PushNotification = sequelize.define('PushNotification', {
     id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
     recipient_type: {
-      type: DataTypes.ENUM('faculty', 'department-admin', 'student', 'executiveadmin', 'superadmin', 'all', 'vice-principal', 'leave-admin'),
+      type: DataTypes.ENUM('faculty', 'department-admin', 'student', 'executiveadmin', 'superadmin', 'all', 'vice-principal', 'leave-admin', 'secretary'),
       allowNull: false,
     },
     recipient_id: { type: DataTypes.INTEGER, allowNull: true },

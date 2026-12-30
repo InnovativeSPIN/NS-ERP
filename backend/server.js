@@ -394,7 +394,7 @@ const startServer = () => {
   app.use('/api/v1/timetable-master/:masterId/slots', timetableSlotsRoutes);
   app.use('/api/v1/alteration', timetableAlterationWorkflowRoutes);
   app.use('/api/v1/timetable-management', timetableManagementAdminRoutes);
-  app.use(['/api/v1/leave', '/api/v1/staff-leave', '/api/v1/student-leaves', '/api/v1/executive'], expireLeavesDaily);
+  app.use(['/api/v1/leave', '/api/v1/hour-alterations', '/api/v1/staff-leave', '/api/v1/student-leaves', '/api/v1/executive'], expireLeavesDaily);
   app.use('/api/v1/leave', leaveRoutes);
   app.use('/api/v1/staff-leave', staffLeaveRoutes);
   app.use('/api/v1/attendance', attendanceRoutes);

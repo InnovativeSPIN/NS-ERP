@@ -1,5 +1,4 @@
 // The college's staff leave, on-duty and permission forms, filled in: the same PDF the website makes.
-import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart' show rootBundle;
@@ -15,8 +14,6 @@ String _t(dynamic v) => '${v ?? ''}'.replaceAll(RegExp('[–—]'), '-').replace
 String _day(dynamic iso) => '$iso'.length < 10 ? '$iso' : '$iso'.substring(0, 10).split('-').reversed.join('-');
 String _n(dynamic v) => v is num && v == v.roundToDouble() ? '${v.toInt()}' : '${v ?? ''}';
 String _part(dynamic p) => p == null || p['days'] == 0 ? '' : '${_n(p['days'])} day${p['days'] > 1 ? 's' : ''}: ${(p['dates'] as List).map(_day).join(', ')}';
-
-pw.MemoryImage? _image(dynamic data) => data == null ? null : pw.MemoryImage(base64Decode('$data'.split(',').last));
 
 pw.Widget _cell(dynamic v, {bool bold = false, pw.Alignment align = pw.Alignment.centerLeft}) => pw.Container(
     alignment: align,
@@ -34,28 +31,25 @@ pw.Widget _grid(List<List<dynamic>> rows, {List<double>? widths, bool Function(i
       ],
     );
 
-/// The signature picture with the date and time it was given below it; without a picture, who signed.
-pw.Widget _signed(dynamic image, dynamic at, dynamic by) => pw.Column(mainAxisSize: pw.MainAxisSize.min, children: [
-      if (_image(image) case final picture?)
-        pw.SizedBox(height: 22, child: pw.Image(picture, fit: pw.BoxFit.contain))
-      else if (at != null)
-        pw.Text('${by ?? ''}'.isEmpty ? 'Digitally signed' : 'Digitally signed by ${_t(by)}', textAlign: pw.TextAlign.center, style: const pw.TextStyle(fontSize: 6.5)),
+/// Who approved, with the date and time.
+pw.Widget _signed(dynamic at, dynamic by) => pw.Column(mainAxisSize: pw.MainAxisSize.min, children: [
+      if (at != null && '${by ?? ''}'.isNotEmpty) pw.Text(_t(by), textAlign: pw.TextAlign.center, style: const pw.TextStyle(fontSize: 6.5)),
       if (at != null) pw.Text(_t(at), style: const pw.TextStyle(fontSize: 6.5)),
     ]);
 
 pw.Widget _heading(String text) => pw.Container(
     decoration: pw.BoxDecoration(border: pw.Border.all(color: _blue, width: 0.7)), alignment: pw.Alignment.center, child: _cell(text, bold: true));
 
-/// Signature boxes, three in a row: the picture above its label.
-pw.Widget _signs(List<List<(String, dynamic, dynamic)>> rows) => _grid([
+/// Signature boxes, three in a row: the name and time above each label.
+pw.Widget _signs(List<List<(String, dynamic)>> rows) => _grid([
       for (final row in rows)
         [
-          for (final (label, sign, signed) in row)
+          for (final (label, signed) in row)
             pw.Container(
               height: 58,
               padding: const pw.EdgeInsets.all(3),
               child: pw.Column(mainAxisAlignment: pw.MainAxisAlignment.end, children: [
-                _signed(sign, signed?['at'], signed?['by']),
+                _signed(signed?['at'], signed?['by']),
                 pw.Text(label, style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold, color: _blue)),
               ]),
             ),
@@ -78,14 +72,14 @@ Future<Uint8List> staffFormsPdf(List<Map> forms, [List<int>? pages]) async {
 
 Future<void> _addForm(pw.Document doc, Map data) async {
   final t = data['signed'] as Map? ?? const {};
-  final form = data['form'] as Map, who = data['applicant'] as Map, sum = data['summary'] as Map, s = data['signatures'] as Map;
+  final form = data['form'] as Map, who = data['applicant'] as Map, sum = data['summary'] as Map;
   final d = form['details'] as Map, split = form['split'] as Map?, kind = '${form['kind']}';
   final alternates = d['alternates'] as List? ?? const [], works = d['departmentWork'] as List? ?? const [];
   final dates = form['from_date'] == form['to_date'] ? _day(form['from_date']) : '${_day(form['from_date'])} to ${_day(form['to_date'])}';
   final made = DateTime.parse('${form['createdAt']}').toLocal();
   String two(int n) => '$n'.padLeft(2, '0');
   final header = pw.MemoryImage((await rootBundle.load('assets/college-header.jpg')).buffer.asUint8List());
-  final principalRow = [('Signature of the Applicant', s['applicant'], t['applicant']), ('Principal', s['principal'], t['principal']), ('Secretary', null, null)];
+  final principalRow = [('Signature of the Applicant', t['applicant']), ('Principal', t['principal']), ('Secretary', null)];
   String need(String type) => d['leaveType'] == type ? '${_n(d['days'])} day${d['days'] > 1 ? 's' : ''}: $dates' : '';
 
   final office = data['office'] as Map?;
@@ -145,7 +139,7 @@ Future<void> _addForm(pw.Document doc, Map data) async {
           for (final a in alternates)
             [
               _day(a['date']), a['period'], a['className'], a['faculty'],
-              pw.Padding(padding: const pw.EdgeInsets.all(2), child: _signed(a['signature'], a['signedAt'], a['faculty'])),
+              a['signedAt'] == null ? '' : 'Approved by ${a['faculty']}',
             ],
           if (alternates.isEmpty) ['', '', '', '', ''],
         ], widths: [2, 1, 2, 3, 3], bold: (r, c) => r == 0),
@@ -159,20 +153,26 @@ Future<void> _addForm(pw.Document doc, Map data) async {
       ],
       if (kind == 'permission')
         for (final a in alternates)
-          if (a['signedAt'] != null) pw.Text(_t('${a['faculty']} signed ${a['signedAt']} for period ${a['period']}'), style: const pw.TextStyle(fontSize: 7)),
+          if (a['signedAt'] != null) pw.Text(_t('Period ${a['period']}: Approved by ${a['faculty']}'), style: const pw.TextStyle(fontSize: 7)),
       _signs(data['byPrincipal'] == true
           ? [principalRow]
           : kind == 'permission'
-              ? [[('Staff Signature', s['applicant'], t['applicant']), ('HOD', s['hod'], t['hod']), if (t['vice'] != null) ('Vice Principal', s['vice'], t['vice']), ('Principal', s['principal'], t['principal'])]]
+              ? [[('Staff Signature', t['applicant']), ('HOD', t['hod']), if (t['vice'] != null) ('Vice Principal', t['vice']), ('Principal', t['principal'])]]
               : [
-                  [('Signature of the Applicant', s['applicant'], t['applicant']), ('HOD', s['hod'], t['hod']), ('Vice Principal', s['vice'], t['vice'])],
-                  [('Principal', s['principal'], t['principal']), ('Joint Secretary', null, null), ('Secretary', null, null)],
+                  [('Signature of the Applicant', t['applicant']), ('HOD', t['hod']), ('Vice Principal', t['vice'])],
+                  [('Principal', t['principal']), ('Joint Secretary', null), ('Secretary', null)],
                 ]),
       // approved by the leave office for whoever had not signed yet
       if (office != null)
         pw.Padding(
           padding: const pw.EdgeInsets.only(top: 6),
           child: pw.Text(_t('Approved by the Leave Office: ${office['by']}, ${office['at']}'), style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold)),
+        ),
+      // days given back after the approval
+      if (data['earlyReturn'] case final Map back)
+        pw.Padding(
+          padding: const pw.EdgeInsets.only(top: 6),
+          child: pw.Text(_t('Leave from ${_day(back['from'])} to ${_day(back['to'])} cancelled. Approved by ${back['by']}, ${back['at']}'), style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold)),
         ),
     ],
   ));
@@ -189,7 +189,7 @@ Future<Uint8List> studentLeavePdf(List<Map> leaves) async {
   }
 
   for (final d in leaves) {
-    final s = d['student'] as Map? ?? const {}, signs = d['signatures'] as Map? ?? const {}, room = d['class'] as Map?;
+    final s = d['student'] as Map? ?? const {}, room = d['class'] as Map?;
     final name = '${s['firstName'] ?? ''} ${s['lastName'] ?? ''}'.trim();
     final sub = '${d['leaveSubType'] ?? ''}';
     doc.addPage(pw.MultiPage(
@@ -218,10 +218,10 @@ Future<Uint8List> studentLeavePdf(List<Map> leaves) async {
         pw.SizedBox(height: 14),
         _signs([
           [
-            ('Student', signs['applicant'], {'at': stamp(d['createdAt']), 'by': name}),
-            if (d['mentor_id'] != null) ('Mentor', signs['mentor'], {'at': stamp(d['mentor_approval_date']), 'by': d['mentorApprover']?['Name']}),
-            ('Class Incharge', signs['classIncharge'], {'at': stamp(d['class_incharge_approval_date']), 'by': d['classInchargeApprover']?['Name']}),
-            ('HOD', signs['hod'], {'at': stamp(d['department_admin_approval_date']), 'by': d['deptAdminApprover']?['Name']}),
+            ('Student', {'at': stamp(d['createdAt']), 'by': name}),
+            if (d['mentor_id'] != null) ('Mentor', {'at': stamp(d['mentor_approval_date']), 'by': d['mentorApprover']?['Name']}),
+            ('Class Incharge', {'at': stamp(d['class_incharge_approval_date']), 'by': d['classInchargeApprover']?['Name']}),
+            ('HOD', {'at': stamp(d['department_admin_approval_date']), 'by': d['deptAdminApprover']?['Name']}),
           ],
         ]),
       ],

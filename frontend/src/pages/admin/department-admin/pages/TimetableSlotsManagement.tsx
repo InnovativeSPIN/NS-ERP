@@ -1,3 +1,4 @@
+import { EffectiveFrom } from '@/components/common/EffectiveFrom';
 import { hourName, breakIdList } from '@/utils/periodColumns';
 import React, { useState, useEffect } from "react";
 import { MainLayout } from "@/pages/admin/department-admin/components/layout/MainLayout";
@@ -1137,6 +1138,7 @@ export default function TimetableSlotsManagement() {
           <p className="text-muted-foreground -mt-4">
             Add and manage class periods and schedules
           </p>
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-sm font-medium">Effective from {masterId && <EffectiveFrom masterId={masterId} />}</div>
         </div>
 
         <div className="flex gap-2 w-fit">

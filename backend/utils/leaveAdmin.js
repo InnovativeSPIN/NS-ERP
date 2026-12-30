@@ -11,6 +11,8 @@ export async function ensureLeaveAdmin() {
   if (column.Type.startsWith('enum(') && missing.length) {
     await sequelize.query(`ALTER TABLE push_notifications MODIFY recipient_type ${column.Type.slice(0, -1)},${missing.map((v) => `'${v}'`).join(',')}) NOT NULL`);
   }
+  // the Secretary answers the Principal's requests; the login itself is created in Super Admin > Admins
+  if (!await Role.findOne({ where: { role_name: 'secretary' } })) await Role.create({ role_id: (await Role.max('role_id')) + 1, role_name: 'secretary' });
   let role = await Role.findOne({ where: { role_name: 'leave-admin' } });
   role ||= await Role.create({ role_id: (await Role.max('role_id')) + 1, role_name: 'leave-admin' });
   if (await User.findOne({ where: { role_id: role.role_id } })) return;

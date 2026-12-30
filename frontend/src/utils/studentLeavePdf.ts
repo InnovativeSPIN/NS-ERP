@@ -15,7 +15,6 @@ async function draw(doc: jsPDF, id: number | string) {
   const d = json.data;
   if (d.overall_status !== 'approved') throw new Error('The form can be downloaded once the HOD has approved the leave');
   const student = `${d.student?.firstName || ''} ${d.student?.lastName || ''}`.trim();
-  const signs = d.signatures || {};
   const y = await addCollegeHeader(doc);
   doc.setFont('times', 'bold').setFontSize(15).setTextColor(...BLUE);
   doc.text('STUDENT LEAVE FORM', doc.internal.pageSize.getWidth() / 2, y + 4, { align: 'center' });
@@ -39,33 +38,24 @@ async function draw(doc: jsPDF, id: number | string) {
     ],
     columnStyles: { 0: { fontStyle: 'bold', cellWidth: 55 } },
   });
-  // who signed, the picture where they saved one, and the exact time
-  const boxes: [string, string | null, string, string][] = [
-    ['Student', signs.applicant, student, stamp(d.createdAt)],
-    ...(d.mentor_id ? [['Mentor', signs.mentor, d.mentorApprover?.Name, stamp(d.mentor_approval_date)] as [string, string | null, string, string]] : []),
-    ['Class Incharge', signs.classIncharge, d.classInchargeApprover?.Name, stamp(d.class_incharge_approval_date)],
-    ['HOD', signs.hod, d.deptAdminApprover?.Name, stamp(d.department_admin_approval_date)],
+  // who approved, and the exact time
+  const boxes: [string, string, string][] = [
+    ['Student', student, stamp(d.createdAt)],
+    ...(d.mentor_id ? [['Mentor', d.mentorApprover?.Name, stamp(d.mentor_approval_date)] as [string, string, string]] : []),
+    ['Class Incharge', d.classInchargeApprover?.Name, stamp(d.class_incharge_approval_date)],
+    ['HOD', d.deptAdminApprover?.Name, stamp(d.department_admin_approval_date)],
   ];
   autoTable(doc, {
     ...table,
     startY: (doc as any).lastAutoTable.finalY + 8,
     body: [boxes.map(([label]) => label)],
-    styles: { ...table.styles, fontStyle: 'bold', halign: 'center', valign: 'bottom', minCellHeight: 36, cellWidth: 182 / boxes.length },
+    styles: { ...table.styles, fontStyle: 'bold', halign: 'center', valign: 'bottom', minCellHeight: 30, cellWidth: 182 / boxes.length },
     didDrawCell: ({ cell, column }) => {
-      const [, image, name, at] = boxes[column.index];
+      const [, name, at] = boxes[column.index];
       const middle = cell.x + cell.width / 2;
-      let pictured = false;
-      // a damaged picture is left out; it must not stop the form
-      if (image) try {
-        const p = doc.getImageProperties(image);
-        const scale = Math.min((cell.width - 6) / p.width, 16 / p.height);
-        doc.addImage(image, p.fileType, middle - (p.width * scale) / 2, cell.y + 2, p.width * scale, p.height * scale);
-        pictured = true;
-      } catch { /* drawn as text below */ }
-      doc.setFont('times', 'normal').setFontSize(7.5).setTextColor(20);
-      if (!pictured) doc.text('Digitally signed by', middle, cell.y + 14, { align: 'center' });
-      doc.text(name || '', middle, cell.y + 21, { align: 'center', maxWidth: cell.width - 3 });
-      doc.text(at, middle, cell.y + 28, { align: 'center' });
+      doc.setFont('times', 'normal').setFontSize(8).setTextColor(20);
+      doc.text(name || '', middle, cell.y + 10, { align: 'center', maxWidth: cell.width - 3 });
+      doc.text(at, middle, cell.y + 19, { align: 'center' });
     },
   });
   return `Student Leave Form - ${student} - ${d.startDate}.pdf`;

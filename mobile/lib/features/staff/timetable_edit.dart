@@ -301,7 +301,7 @@ class TimetableMastersPage extends ConsumerWidget {
         title: 'New timetable',
         fields: [
           Field('class', 'Class', kind: FieldKind.choice, options: byName.keys.toList(), required: true),
-          const Field('from', 'Starts on', kind: FieldKind.date, required: true),
+          const Field('from', 'Effective from', kind: FieldKind.date, required: true),
           const Field('room_no', 'Room number'),
           ..._coordinators(staff),
         ],
@@ -341,11 +341,13 @@ class TimetableMastersPage extends ConsumerWidget {
         initial: {
           'name': t['name'] ?? '',
           for (final f in _coordinators(staff)) f.key: nameOf(t[f.key]),
+          'from': '${t['effective_from'] ?? ''}'.split('T').first,
           'revision_no': t['revision_no'] ?? '',
         },
-        fields: [const Field('name', 'Timetable name (empty: class name)'), ..._coordinators(staff), const Field('revision_no', 'Revision number')],
+        fields: [const Field('name', 'Timetable name (empty: class name)'), const Field('from', 'Effective from', kind: FieldKind.date), ..._coordinators(staff), const Field('revision_no', 'Revision number')],
         onSave: (v, _) => Api.instance.patch('$_base/${t['id']}', data: {
           if (v['name'] != '${t['name'] ?? ''}') 'name': v['name'],
+          if (v['from']!.isNotEmpty) 'effective_from': v['from'],
           for (final f in _coordinators(staff))
             if (staff[v[f.key]] != null) f.key: staff[v[f.key]],
           if (v['revision_no']!.isNotEmpty) 'revision_no': int.tryParse(v['revision_no']!) ?? v['revision_no'],

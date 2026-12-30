@@ -38,7 +38,6 @@ export function MobileBottomNav(_props: MobileBottomNavProps) {
   if (role === 'leave-admin') {
     items = [
       { label: 'Approvals', url: '/leave-admin?tab=approvals', icon: ClipboardCheck },
-      { label: 'Cancel', url: '/leave-admin?tab=requests', icon: CalendarDays },
       { label: 'Records', url: '/leave-admin?tab=records', icon: BookOpen },
       { label: 'Students', url: '/leave-admin?tab=students', icon: Users },
       { label: 'Reports', url: '/leave-admin?tab=reports', icon: CalendarDays },

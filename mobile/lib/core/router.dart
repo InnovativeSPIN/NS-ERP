@@ -76,7 +76,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (user.mustChangePassword) return at == '/force-password' ? null : '/force-password';
       if (user.isExamCell) return at.startsWith('/exam') ? null : '/exam';
       if (at.startsWith('/exam')) return '/';
-      if (user.isSuperAdmin) return at == '/super' || at.startsWith('/account') ? null : '/super';
+      if (user.isSuperAdmin) return at == '/super' || at == '/super/leave' || at.startsWith('/account') ? null : '/super';
       if (at == '/super') return '/';
       if (user.isLeaveAdmin) return at == '/leave-admin' || at.startsWith('/account') ? null : '/leave-admin';
       if (at == '/leave-admin') return '/';
@@ -121,6 +121,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                 ),
               )),
       GoRoute(path: '/super', builder: (_, __) => const SuperHome()),
+      GoRoute(path: '/super/leave', builder: (_, __) => const LeaveOfficePage(superAdmin: true)),
       GoRoute(
           path: '/leave-admin',
           builder: (_, __) => LeaveOfficePage(onLogout: () => ref.read(sessionProvider.notifier).logout())),

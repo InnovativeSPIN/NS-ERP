@@ -1,4 +1,4 @@
-// The Leave Admin's pages: waiting forms, cancellation requests, every record, leave accounts and reports.
+// The leave pages. Leave Admin: waiting forms, records and reports. Super Admin: cancellation requests and leave accounts.
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Check, X, Download, ArrowLeft, Printer, Paperclip } from 'lucide-react';
@@ -10,6 +10,7 @@ import { AdminLayout } from '@/pages/admin/superadmin/components/layout/AdminLay
 import { api, useLiveData } from '@/hooks/useLiveData';
 import { downloadTablePdf, type PdfTable } from '@/utils/pdfReport';
 import { ask, askText } from '@/utils/dialog';
+import { useAuth } from '@/contexts/AuthContext';
 
 type LeaveRecord = { key: string; formId: number | null; facultyId: number; name: string; code: string; department: string; type: string; from: string; to: string; days: number | null; reason: string; status: string; statusText: string; approval: string; applied: string; hasProof?: boolean };
 type StudentRecord = { id: number; name: string; code: string; department: string; className: string; type: string; from: string; to: string; days: string; reason: string; status: string; attachment?: string | null; cancelStatus?: string | null; cancelReason?: string | null };
@@ -208,7 +209,7 @@ function Approvals({ records, reload }: { records: LeaveRecord[]; reload: () => 
   const answer = async (r: LeaveRecord, approve: boolean) => {
     const remarks = approve ? '' : await askText('Why are you rejecting this form?');
     if (remarks === null) return;
-    if (approve && !await ask(`Approve the ${r.type.toLowerCase()} of ${r.name}? This is the final approval.`)) return;
+    if (approve && !await ask(`Approve this step of ${r.name}'s ${r.type.toLowerCase()}? It then goes to the next approver, or is fully approved if this was the last.`)) return;
     setBusy(r.key);
     try {
       await api(`/staff-leave/forms/${r.formId}/decision`, { method: 'PUT', body: JSON.stringify({ approve, remarks }) });
@@ -294,8 +295,10 @@ function StudentRecords() {
 
 export default function LeaveOffice() {
   const [params, setParams] = useSearchParams();
-  useEffect(() => { if (!params.get('tab')) setParams({ tab: 'approvals' }, { replace: true }); }, [params, setParams]);
-  const tab = params.get('tab') || 'approvals';
+  const { user } = useAuth();
+  const mine = user?.role === 'leave-admin' ? ['approvals', 'records', 'students', 'reports'] : ['requests', 'accounts'];
+  const tab = mine.includes(params.get('tab') || '') ? params.get('tab')! : mine[0];
+  useEffect(() => { if (params.get('tab') !== tab) setParams({ tab }, { replace: true }); }, [params, setParams, tab]);
   const [kind, setKind] = useState('');
   const [records, reload] = useLiveData<LeaveRecord[]>('/staff-leave/records', []);
   const [staff, reloadStaff] = useLiveData<Account[]>('/staff-leave/overview', []);
@@ -307,7 +310,7 @@ export default function LeaveOffice() {
   return (
     <AdminLayout>
       <div className="space-y-4">
-        <h1 className="font-serif text-2xl font-bold text-gray-900">Leave Management</h1>
+        <h1 className="font-serif text-2xl font-bold text-gray-900">{tab === 'requests' ? 'Cancellation Requests' : tab === 'accounts' ? 'Leave Accounts' : 'Leave Management'}</h1>
         {tab === 'approvals' && <Approvals records={records} reload={reload} />}
         {tab === 'requests' && <Requests records={records} reload={reload} />}
         {tab === 'students' && <StudentRecords />}

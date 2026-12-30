@@ -26,7 +26,7 @@ router.use(protect);
 // A timetable is changed only from its own department (first-year ones: S&H)
 const ownTimetable = async (req, res, next) => {
   try {
-    if (req.user.role === 'superadmin') return next();
+    if (['superadmin', 'super-admin'].includes(req.user.role)) return next();
     const master = await models.TimetableMaster.findByPk(req.params.id, { attributes: ['department_id'] });
     if (master && Number(master.department_id) !== Number(req.user.department_id)) {
       return next(new ErrorResponse('This timetable belongs to another department', 403));
@@ -58,7 +58,7 @@ router.get('/:id', getTimetableMaster);
 router.post('/', authorize('department-admin'), createTimetableMaster);
 
 // Update timetable master (coordinator assignments)
-router.patch('/:id', authorize('department-admin', 'timetable-incharge'), ownTimetable, updateTimetableMaster);
+router.patch('/:id', authorize('department-admin', 'timetable-incharge', 'superadmin'), ownTimetable, updateTimetableMaster);
 
 // Activate timetable master
 router.patch('/:id/activate', authorize('department-admin', 'timetable-incharge', 'superadmin'), ownTimetable, activateTimetableMaster);

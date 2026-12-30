@@ -11,8 +11,7 @@ import {
     tellStaff
 } from '../notification.controller.js';
 import { limit, leaveSql, leaveVisible, roleKey } from '../../utils/pastRecords.js';
-import { todayIST } from '../../utils/expireLeaves.js';
-import { Signature } from '../../models/StaffLeaveForm.model.js';
+import { firstOpenDay, TOO_LATE, todayIST } from '../../utils/expireLeaves.js';
 // Models destructured inside functions to avoid circularity
 
 /**
@@ -53,7 +52,7 @@ export const submitLeaveApplication = asyncHandler(async (req, res, next) => {
             console.error('[SUBMIT-APP] VALIDATION FAILED: Missing dates or reason');
             return next(new ErrorResponse('Please provide all required fields: startDate, endDate, and reason.', 400));
         }
-        if (String(endDate).slice(0, 10) < todayIST()) return next(new ErrorResponse('That leave date is already over. Choose today or a later day.', 400));
+        if (String(startDate).slice(0, 10) < firstOpenDay()) return next(new ErrorResponse(TOO_LATE, 400));
 
         const classId = student.classId;
         if (!classId && process.env.NODE_ENV === 'development') {
@@ -433,7 +432,6 @@ export const getMyLeaveApplications = asyncHandler(async (req, res, next) => {
     });
 });
 
-const signatureOf = async (owner_type, owner_id) => (owner_id ? (await Signature.findOne({ where: { owner_type, owner_id } }))?.image || null : null);
 
 // @desc   One leave with everything its form shows. For the student, those who approve it, and the Leave Admin.
 // @route  GET /api/v1/student-leaves/approvals/:id
@@ -457,15 +455,6 @@ export const getLeaveDetails = asyncHandler(async (req, res, next) => {
     const data = leave.get({ plain: true });
     const department = await Department.findByPk(leave.class?.department_id || leave.student?.departmentId || 0);
     data.departmentName = department?.short_name || department?.full_name || '';
-    // everyone who approved signs, once the leave is finally approved
-    if (data.overall_status === 'approved') {
-        data.signatures = {
-            applicant: await signatureOf('student', data.studentId),
-            mentor: await signatureOf('faculty', data.mentor_id),
-            classIncharge: await signatureOf('faculty', data.class_incharge_id),
-            hod: await signatureOf('faculty', data.department_admin_id),
-        };
-    }
     res.set('Cache-Control', 'no-store');
     res.status(200).json({ success: true, data });
 });

@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/resource.dart';
 import '../../core/session.dart';
+import '../staff/leave_forms.dart' show LeaveOfficePage;
 import 'screens.dart';
 import 'super_dashboard.dart';
 
@@ -20,6 +21,19 @@ class SuperHome extends ConsumerWidget {
           const SuperDashboard(),
           const SizedBox(height: 12),
           MenuList(superMenu),
+          if (RegExp(r'^super[-_ ]?admin$').hasMatch(ref.watch(sessionProvider).user?.role ?? ''))
+            Card(
+              child: Column(children: [
+                for (final (i, icon, title) in const [(0, Icons.event_busy_outlined, 'Cancellation Requests'), (1, Icons.account_balance_wallet_outlined, 'Leave Accounts')])
+                  ListTile(
+                    leading: Icon(icon),
+                    title: Text(title),
+                    subtitle: const Text('Leave Management'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => LeaveOfficePage(superAdmin: true, tab: i))),
+                  ),
+              ]),
+            ),
           if (RegExp(r'^super[-_ ]?admin$').hasMatch(ref.watch(sessionProvider).user?.role ?? '')) MenuList(hourReportMenu),
           const SizedBox(height: 12),
           Card(

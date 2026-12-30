@@ -18,7 +18,7 @@ const CSS = `
 .cp-doc thead th { text-align: center; }
 .cp-doc table.numbered thead th:first-child, .cp-doc table.numbered tbody td:first-child { width: 7%; text-align: center; }
 .cp-doc .matrix th, .cp-doc .matrix td { text-align: center; padding: 2px; font-size: 11px; }
-.cp-doc .signatures { display: flex; justify-content: space-between; gap: 8px; margin-top: 48px; font-weight: 700; }
+.cp-doc .signatures { display: flex; justify-content: space-between; gap: 8px; margin-top: 60px; font-weight: 700; break-inside: avoid; }
 .cp-doc tr { page-break-inside: avoid; }
 .cp-doc .page + .page { margin-top: 32px; }
 .cp-doc .roll { table-layout: fixed; margin: 6px 0; font-family: Cambria, 'Times New Roman', serif; font-size: 14px; }
@@ -26,6 +26,11 @@ const CSS = `
 .cp-doc .roll td { height: 19px; padding: 1px 10px; }
 .cp-doc .roll td:nth-child(-n+2) { text-align: center; }
 .cp-doc .roll thead { display: table-header-group; }
+/* the course file leaf must stay on one sheet with its signatures */
+.cp-doc .leaf th, .cp-doc .leaf td { padding-top: 1px; padding-bottom: 1px; }
+.cp-doc .leaf table.numbered { font-size: 12px; }
+.cp-doc .leaf h3 { margin: 6px 0 2px; }
+.cp-doc .leaf .signatures { margin-top: 100px; }
 ${LETTERHEAD_CSS}`;
 
 function Rows({ columns, rows, blank = 0 }: { columns: Column[]; rows: Record<string, string>[]; blank?: number }) {
@@ -218,7 +223,7 @@ export function DocumentView({ plan }: { plan: CoursePlan }) {
         <div ref={ref} className="cp-doc">
           <PrintWatermark />
           {checklist && (
-            <div className="page" style={{ pageBreakAfter: 'always' }}>
+            <div className="page leaf" style={{ pageBreakAfter: 'always' }}>
               <Watermark />
               {heading(template.leafTitle)}
               <Value field={checklist} data={progress} />

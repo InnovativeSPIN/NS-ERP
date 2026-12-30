@@ -1,3 +1,4 @@
+import { EffectiveFrom } from '@/components/common/EffectiveFrom';
 import { csvCells, parseTimetableCsv } from '@/utils/timetableCsv';
 import { scheduleFor } from '@/utils/periodTimes';
 import { hourName, breakIdList } from '@/utils/periodColumns';
@@ -588,6 +589,7 @@ export default function FacultyTimetableSlotsManagement() {
           <h1 className="text-3xl font-bold text-gray-900">
             {timetableName || `Timetable #${masterId}`}
           </h1>
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-gray-600">Effective from {masterId && <EffectiveFrom masterId={masterId} />}</div>
           {timetableInfo && (
             <p className="text-gray-500 mt-1 text-sm">
               {timetableInfo.academic_year} &bull; Sem {timetableInfo.semester} &bull; Batch {timetableInfo.batch}

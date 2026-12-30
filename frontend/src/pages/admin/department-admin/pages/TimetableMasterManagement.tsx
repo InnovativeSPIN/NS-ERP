@@ -1,3 +1,4 @@
+import { EffectiveFrom } from '@/components/common/EffectiveFrom';
 import { useClassBranch } from '@/components/BranchSelect';
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
@@ -743,7 +744,8 @@ export default function TimetableMasterManagement() {
                   </div>
                   <div>
                     <p className="text-muted-foreground text-xs">Effective From</p>
-                    <p className="font-medium">{new Date(timetable.effective_from).toLocaleDateString()}</p>
+                    <EffectiveFrom masterId={timetable.id} value={timetable.effective_from}
+                      onSaved={(effective_from) => setTimetables((prev) => prev.map((t) => (t.id === timetable.id ? { ...t, effective_from } : t)))} />
                   </div>
                   <div>
                     <p className="text-muted-foreground text-xs">Revision</p>

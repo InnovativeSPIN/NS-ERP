@@ -1,4 +1,3 @@
-import { SignatureCard } from '@/components/common/SignatureCard';
 import { useState, useRef, useEffect } from "react";
 import { BulkUpload } from "@/components/common/BulkUpload";
 import ProfilePhotoControl from '@/components/common/ProfilePhotoControl';
@@ -5594,7 +5593,6 @@ export default function Profile() {
           </Tabs>
         </motion.div>
       </div>
-      <SignatureCard />
     </MainLayout >
   );
 }

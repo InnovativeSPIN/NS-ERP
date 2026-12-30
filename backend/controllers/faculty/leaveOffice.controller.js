@@ -1,4 +1,4 @@
-// The Leave Admin's office: every record, each staff member's leave account, and the reports.
+// Leave records and reports (Leave Admin); cancellation requests and leave accounts (Super Admin).
 import xlsx from 'xlsx';
 import { headerRows } from '../../utils/collegeHeader.js';
 import ErrorResponse from '../../utils/errorResponse.js';
@@ -15,6 +15,8 @@ const today = () => String(todayLocal()).slice(0, 10);
 const only = (roles, who) => (req, res, next) => (roles.includes(String(req.user.role).toLowerCase().replace(/[-_]/g, ''))
   ? next() : next(new ErrorResponse(`Only the ${who} can open this`, 403)));
 export const leaveOffice = only(['leaveadmin'], 'Leave Admin');
+export const superAdmin = only(['superadmin'], 'Super Admin');
+export const officeRecords = only(['leaveadmin', 'superadmin'], 'Leave Admin or Super Admin');
 
 const KIND = { cl: 'Casual leave', od: 'On duty', permission: 'Permission' };
 const STATUS = {
@@ -52,9 +54,10 @@ async function records(facultyId = 0) {
     ...forms.map((r) => {
       const details = typeof r.details === 'string' ? JSON.parse(r.details) : r.details || {};
       const approval = [r.decided_by && `By ${r.decided_by}`, r.remarks,
-        ...Object.entries(details.signed || {}).map(([seat, x]) => `${SEAT[seat]} signed ${when(x.at)}`),
+        ...Object.entries(details.signed || {}).map(([seat, x]) => `${x.office ? `Leave Admin approved for ${SEAT[seat]}` : `${SEAT[seat]} approved`} ${when(x.at)}`),
         details.office && `Leave office approved ${when(details.office.at)}`,
         details.cancel && `Cancel reason: ${details.cancel.reason}`,
+        details.earlyReturn && `Days from ${details.earlyReturn.from} to ${details.earlyReturn.originalTo}: ${details.earlyReturn.status === 'approved' ? `cancelled by ${details.earlyReturn.by} ${when(details.earlyReturn.decidedAt)}` : `cancellation ${details.earlyReturn.status}`}`,
         details.reversal && `${details.reversal.approved ? 'Reversed' : 'Reversal refused'} by ${details.reversal.by} on ${day(details.reversal.at)}${details.reversal.remarks ? `: ${details.reversal.remarks}` : ''}`];
       return {
         key: `F${r.id}`, hasProof: proved.has(r.id), formId: r.id, facultyId: r.faculty_id, name: r.name, code: r.code, department: r.department,

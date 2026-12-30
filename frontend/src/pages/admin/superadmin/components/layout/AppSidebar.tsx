@@ -23,6 +23,7 @@ import { cn } from '@/lib/utils';
 import { useHoverSidebar } from '@/components/common/useHoverSidebar';
 
 interface NavItem {
+  group?: string;
   label: string;
   path: string;
   icon: React.ReactNode;
@@ -48,10 +49,8 @@ export function AppSidebar({
   const title = leaveAdmin ? 'Leave Admin' : 'Super Admin';
   const leaveItems: NavItem[] = [
     { label: 'Waiting Approval', path: '/leave-admin?tab=approvals', icon: <ShieldCheck className="w-5 h-5" /> },
-    { label: 'Cancellation Requests', path: '/leave-admin?tab=requests', icon: <CalendarX className="w-5 h-5" /> },
     { label: 'Staff Records', path: '/leave-admin?tab=records', icon: <FileText className="w-5 h-5" /> },
     { label: 'Student Leave', path: '/leave-admin?tab=students', icon: <GraduationCap className="w-5 h-5" /> },
-    { label: 'Leave Accounts', path: '/leave-admin?tab=accounts', icon: <Users className="w-5 h-5" /> },
     { label: 'Reports', path: '/leave-admin?tab=reports', icon: <Calendar className="w-5 h-5" /> },
   ];
   const navItems: NavItem[] = leaveAdmin ? leaveItems : [
@@ -66,6 +65,8 @@ export function AppSidebar({
     { label: 'Transfer Certificates', path: '/admin/superadmin/transfer-certificates', icon: <GraduationCap className="w-5 h-5" /> },
     { label: 'Past Records', path: '/admin/superadmin/past-records', icon: <GraduationCap className="w-5 h-5" /> },
     { label: 'Access Requests', path: '/admin/superadmin/access-requests', icon: <ShieldCheck className="w-5 h-5" /> },
+    { label: 'Cancellation Requests', path: '/admin/superadmin/leave?tab=requests', icon: <CalendarX className="w-5 h-5" />, group: 'Leave Management' },
+    { label: 'Leave Accounts', path: '/admin/superadmin/leave?tab=accounts', icon: <Users className="w-5 h-5" />, group: 'Leave Management' },
     { label: 'Holidays', path: '/admin/superadmin/holidays', icon: <Calendar className="w-5 h-5" /> },
     { label: 'Settings', path: '/admin/superadmin/settings', icon: <ShieldCheck className="w-5 h-5" /> },
     { label: 'Subjects', path: '/admin/superadmin/subjects', icon: <FileText className="w-5 h-5" /> },

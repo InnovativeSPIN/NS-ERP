@@ -1,7 +1,8 @@
 import ErrorResponse from '../../utils/errorResponse.js';
 import asyncHandler from '../../middleware/async.js';
 import { models, sequelize } from '../../models/index.js';
-import { StaffLeaveForm, Signature, StaffLeaveAdjustment, StaffLeaveProof } from '../../models/StaffLeaveForm.model.js';
+import { firstOpenDay, TOO_LATE } from '../../utils/expireLeaves.js';
+import { StaffLeaveForm, StaffLeaveAdjustment, StaffLeaveProof } from '../../models/StaffLeaveForm.model.js';
 import { STAFF_RECORD_OF } from '../../utils/teachingView.js';
 import { summarise, workingDates, clLeft, splitCl, passedSlots, SLOTS, DEAD, IN_FORCE } from '../../utils/staffLeaveRules.js';
 import { todayLocal } from '../../utils/dates.js';
@@ -21,7 +22,7 @@ const role = (req) => String(req.user.role).toLowerCase().replace(/-/g, '');
 const isFinal = (req) => ['executiveadmin', 'viceprincipal', 'principal'].includes(role(req));
 // substitutes -> pending (HOD) -> hod_approved (Vice Principal) -> vp_approved (Principal) -> approved
 const stageOf = (req) => (isHod(req) ? ['pending', 'hod_approved'] : role(req) === 'viceprincipal' ? ['hod_approved', 'vp_approved'] : isFinal(req) ? ['vp_approved', 'approved'] : null);
-const seesAll = (req) => isFinal(req) || ['secretary', 'leaveadmin'].includes(role(req));
+const seesAll = (req) => isFinal(req) || ['secretary', 'leaveadmin', 'superadmin'].includes(role(req));
 const isHod = (req) => role(req) === 'departmentadmin';
 const staffId = (req) => (['faculty', 'departmentadmin'].includes(role(req)) ? req.user.faculty_id : null);
 
@@ -31,43 +32,15 @@ const owner = (req) => {
   return { owner_type: 'faculty', owner_id: req.user.faculty_id };
 };
 
-// ---------- e-signature (every login, students included) ----------
-// admin accounts sign nothing; the Vice Principal's office account is the one account that does
-const signs = (req) => req.user.constructor !== models.User || role(req) === 'viceprincipal';
-
-export const getSignature = asyncHandler(async (req, res) => {
-  const row = signs(req) ? await Signature.findOne({ where: owner(req) }) : null;
-  res.set('Cache-Control', 'no-store');
-  res.json({ success: true, data: { image: row?.image || null, allowed: signs(req) } });
-});
-
-export const saveSignature = asyncHandler(async (req, res, next) => {
-  if (!signs(req)) return next(new ErrorResponse('Admin accounts do not have a signature', 403));
-  const image = String(req.body?.image || '');
-  if (!/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+=*$/.test(image)) return next(new ErrorResponse('Choose a PNG or JPG picture of your signature', 400));
-  if (image.length > 700_000) return next(new ErrorResponse('That picture is too large. Choose a smaller one.', 400));
-  await Signature.upsert({ ...owner(req), image });
-  res.json({ success: true, data: { image } });
-});
-
-export const deleteSignature = asyncHandler(async (req, res) => {
-  await Signature.destroy({ where: owner(req) });
-  res.json({ success: true, data: {} });
-});
-
-const signatureOf = async (owner_type, owner_id) => (owner_id ? (await Signature.findOne({ where: { owner_type, owner_id } }))?.image || null : null);
-
-async function officerSignatures() {
-  const principals = await select("SELECT faculty_id id FROM faculty_profiles WHERE role_id = 4 AND status = 'active'");
-  let principal = null;
-  for (const p of principals) principal = principal || await signatureOf('faculty', p.id);
+/** The Principal's and the Vice Principal's names, for forms approved under an office login. */
+async function officerNames() {
+  const [principal] = await select("SELECT Name name FROM faculty_profiles WHERE role_id = 4 AND status = 'active' LIMIT 1");
   let vice = null;
-  for (const [login, record] of Object.entries(STAFF_RECORD_OF)) {
-    const [u] = await select('SELECT id FROM users WHERE email = :login', { login });
-    const [f] = await select('SELECT faculty_id id FROM faculty_profiles WHERE email = :record', { record });
-    vice = vice || await signatureOf('user', u?.id) || await signatureOf('faculty', f?.id);
+  for (const record of Object.values(STAFF_RECORD_OF)) {
+    const [f] = await select('SELECT Name name FROM faculty_profiles WHERE email = :record', { record });
+    vice = vice || f?.name || null;
   }
-  return { principal, vice };
+  return { principal: principal?.name || null, vice };
 }
 
 // ---------- balances ----------
@@ -358,6 +331,7 @@ export const createForm = asyncHandler(async (req, res, next) => {
   const to = kind === 'permission' ? from : String(body.to || from);
   if (!isDate(from) || !isDate(to) || to < from) return next(new ErrorResponse('Choose valid dates', 400));
   if (from < today()) return next(new ErrorResponse('That date is already past. Choose today or a later day.', 400));
+  if (from < firstOpenDay()) return next(new ErrorResponse(TOO_LATE, 400));
   const days = workingDates(from, to).length;
   if (!days) return next(new ErrorResponse('The dates you chose are a Sunday', 400));
   if (days > 120) return next(new ErrorResponse('That is too many days for one form', 400));
@@ -481,8 +455,9 @@ export const cancelOlder = asyncHandler(async (req, res, next) => {
 export const cancelForm = asyncHandler(async (req, res, next) => {
   const row = await StaffLeaveForm.findByPk(Number(req.params.id) || 0);
   if (!row || row.faculty_id !== staffId(req)) return next(new ErrorResponse('Form not found', 404));
-  if (row.status === 'cancel_requested') return next(new ErrorResponse('The Leave Admin already has your cancellation request', 400));
+  if (row.status === 'cancel_requested') return next(new ErrorResponse('The Super Admin already has your cancellation request', 400));
   if (DEAD.includes(row.status)) return next(new ErrorResponse(`This form is already ${row.status}`, 400));
+  if (detailsOf(row).earlyReturn?.status === 'requested') return next(new ErrorResponse('Your request to cancel the remaining days is still waiting', 400));
   const reason = text(req.body?.reason, 500);
   const approved = row.status === 'approved';
   if (approved && !reason) return next(new ErrorResponse('Write why you want to cancel this approved leave', 400));
@@ -490,7 +465,7 @@ export const cancelForm = asyncHandler(async (req, res, next) => {
   res.json({ success: true, data: row });
 });
 
-/** Cancels a form that is not approved yet; asks the Leave Admin about one that is. */
+/** Cancels a form that is not approved yet; asks the Super Admin about one that is. */
 async function askReversal(req, row, reason) {
   const approved = row.status === 'approved';
   const cancel = { reason: reason || 'Cancelled before approval', at: new Date().toISOString() };
@@ -500,8 +475,8 @@ async function askReversal(req, row, reason) {
   });
   if (approved) {
     await tell({
-      category: 'leave', recipient_type: 'leave-admin', recipient_id: null, reference_id: row.id, title: 'Leave cancellation request',
-      message: `${nameOf(req)} asks to cancel approved ${KIND[row.kind].toLowerCase()} (${row.from_date}).`, action_url: '/leave-admin?tab=requests',
+      category: 'leave', recipient_type: 'superadmin', recipient_id: null, reference_id: row.id, title: 'Leave cancellation request',
+      message: `${nameOf(req)} asks to cancel approved ${KIND[row.kind].toLowerCase()} (${row.from_date}).`, action_url: '/admin/superadmin/leave?tab=requests',
     });
   } else await tellApprovers(row);
 }
@@ -509,7 +484,8 @@ async function askReversal(req, row, reason) {
 /** The leave is off: everyone who approved it is told. */
 async function tellApprovers(row) {
   const { signed, office, cancel, olderLeaveId } = detailsOf(row);
-  let seats = Object.keys(signed || {});
+  // not the steps the Leave Admin passed: that person never approved
+  let seats = Object.keys(signed || {}).filter((seat) => !signed[seat].office);
   // approved before signatures were recorded: everyone on that form's path
   if (!signed && !office && row.status === 'reversed') {
     seats = { pending: ['hod', 'vice', 'principal'], hod_approved: ['vice', 'principal'], vp_approved: ['principal'] }[await firstStage(row.faculty_id)] || [];
@@ -555,7 +531,7 @@ async function undoOlderLeave(leaveId, transaction) {
   return covers.map((c) => c.id);
 }
 
-/** Leave Admin's answer. Approving undoes the timetable changes; balances follow from the status. */
+/** The Super Admin's answer. Approving undoes the timetable changes; balances follow from the status. */
 export const decideReversal = asyncHandler(async (req, res, next) => {
   const row = await StaffLeaveForm.findByPk(Number(req.params.id) || 0);
   if (!row) return next(new ErrorResponse('Form not found', 404));
@@ -590,6 +566,89 @@ export const decideReversal = asyncHandler(async (req, res, next) => {
         title: 'Class cover not needed', message: `The ${kind} of ${row.from_date} was cancelled, so you no longer take that class.`, action_url: await requestsPage(id),
       });
     }
+  }
+  res.json({ success: true, data: row });
+});
+
+// ---------- giving back the days not taken ----------
+
+/** Who answers: faculty → HOD, HOD → Vice Principal, Vice Principal → Principal, Principal → Secretary. */
+const returnApprover = async (facultyId) => ({ pending: 'hod', hod_approved: 'vice', vp_approved: 'principal', approved: 'secretary' }[await firstStage(facultyId)]);
+const RETURN_ROLES = { vice: ['viceprincipal'], principal: ['executiveadmin', 'principal'], secretary: ['secretary'] };
+async function mayAnswerReturn(req, row) {
+  const who = await returnApprover(row.faculty_id);
+  if (who !== 'hod') return RETURN_ROLES[who].includes(role(req));
+  return isHod(req) && row.faculty_id !== req.user.faculty_id && (await applicantOf(row))?.departmentId === req.user.department_id;
+}
+const dayBefore = (date) => new Date(Date.parse(`${date}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+
+/** Back early from an approved leave: `{ from, reason }`, the first day that is not needed. */
+export const requestReturn = asyncHandler(async (req, res, next) => {
+  const row = await StaffLeaveForm.findByPk(Number(req.params.id) || 0);
+  if (!row || row.faculty_id !== staffId(req)) return next(new ErrorResponse('Form not found', 404));
+  const details = detailsOf(row);
+  const from = String(req.body?.from || '');
+  const reason = text(req.body?.reason, 500);
+  if (row.status !== 'approved' || row.kind === 'permission' || details.olderLeaveId) return next(new ErrorResponse('Only an approved leave or on duty form can give days back', 400));
+  if (details.earlyReturn?.status === 'requested') return next(new ErrorResponse('Your request is already waiting', 400));
+  if (!isDate(from) || from <= row.from_date || from > row.to_date) return next(new ErrorResponse('Choose a day after the first day of the leave. To cancel all of it, use Request cancellation.', 400));
+  if (from < today()) return next(new ErrorResponse('Days already past cannot be given back. Choose today or a later day.', 400));
+  if (!workingDates(from, row.to_date).length) return next(new ErrorResponse('There is no working day left to cancel', 400));
+  if (!reason) return next(new ErrorResponse('Write why you are cancelling these days', 400));
+  const approver = await returnApprover(row.faculty_id);
+  await row.update({ details: { ...details, earlyReturn: { status: 'requested', from, originalTo: row.to_date, reason, at: new Date().toISOString() } } });
+
+  const who = await applicantOf(row);
+  const note = {
+    category: 'leave', reference_id: row.id, department_id: null, recipient_id: null, title: 'Cancel remaining leave days',
+    message: `${who?.name || 'A staff member'} asks to cancel the days from ${from} to ${row.to_date} of an approved ${KIND[row.kind].toLowerCase()}. ${reason}`,
+    action_url: '/admin/executive/leave-forms/approvals',
+  };
+  if (approver === 'hod') {
+    const [hod] = await select("SELECT faculty_id id FROM faculty_profiles WHERE role_id = 7 AND status = 'active' AND department_id = :d LIMIT 1", { d: who?.departmentId || 0 });
+    if (hod) await tell({ ...note, recipient_type: 'department-admin', recipient_id: hod.id, department_id: who.departmentId, action_url: '/admin/department-admin/leave' });
+  } else await tell({ ...note, recipient_type: { vice: 'vice-principal', principal: 'executiveadmin', secretary: 'secretary' }[approver] });
+  res.json({ success: true, data: row });
+});
+
+/** Approving ends the leave the day before: those days go back to the balance and their classes back to the applicant. */
+export const decideReturn = asyncHandler(async (req, res, next) => {
+  const row = await StaffLeaveForm.findByPk(Number(req.params.id) || 0);
+  if (!row) return next(new ErrorResponse('Form not found', 404));
+  if (!await mayAnswerReturn(req, row)) return next(new ErrorResponse('This request is not waiting for you', 403));
+  const details = detailsOf(row);
+  const asked = details.earlyReturn;
+  if (row.status !== 'approved' || asked?.status !== 'requested') return next(new ErrorResponse('No request is waiting for this form', 400));
+  const approve = req.body?.approve === true;
+  const remarks = text(req.body?.remarks, 500) || null;
+  if (!approve && !remarks) return next(new ErrorResponse('Write why the request is refused', 400));
+  const to = workingDates(row.from_date, dayBefore(asked.from)).pop() || row.from_date;
+  const back = approve ? await models.HourAlteration.findAll({ where: { form_id: row.id, alteration_date: { [Op.gte]: asked.from } } }) : [];
+  // office logins are named "Executive Admin": use the person's own name
+  const by = (await officerNames())[{ viceprincipal: 'vice', executiveadmin: 'principal', principal: 'principal' }[role(req)]] || nameOf(req);
+  await sequelize.transaction(async (transaction) => {
+    const earlyReturn = { ...asked, status: approve ? 'approved' : 'refused', by, decidedAt: new Date().toISOString(), remarks };
+    const days = approve ? workingDates(row.from_date, to).length * (details.half ? 0.5 : 1) : details.days;
+    // what the printed form says was given back, from the newest first day to the leave's first end date
+    const cancelledDays = approve ? { from: asked.from, to: details.cancelledDays?.to || asked.originalTo, by, at: earlyReturn.decidedAt } : details.cancelledDays;
+    await row.update({ ...(approve ? { to_date: to } : {}), details: { ...details, days, earlyReturn, cancelledDays } }, { transaction });
+    for (const alt of back) {
+      // only the change this leave made: the substitute must still be the same person
+      if (alt.overlay_id) await models.TimetableOverlay.destroy({ where: { id: alt.overlay_id, substitute_faculty_id: alt.substitute_faculty_id }, transaction });
+      await alt.update({ hod_status: 'rejected', overlay_id: null }, { transaction });
+    }
+  });
+  const dates = `${asked.from} to ${asked.originalTo}`;
+  await tell({
+    category: 'leave', ...(await mine(row.faculty_id)), recipient_id: row.faculty_id, reference_id: row.id,
+    title: approve ? 'Remaining days cancelled' : 'Request refused',
+    message: approve ? `Your leave from ${dates} is cancelled and your balance is restored.` : `Your leave from ${dates} stays approved. ${remarks}`,
+  });
+  for (const id of new Set(back.map((h) => h.substitute_faculty_id))) {
+    await tell({
+      category: 'leave', recipient_type: 'faculty', recipient_id: id, reference_id: row.id,
+      title: 'Class cover not needed', message: `The leave from ${dates} was cancelled, so you no longer take those classes.`, action_url: await requestsPage(id),
+    });
   }
   res.json({ success: true, data: row });
 });
@@ -657,22 +716,20 @@ export const getForm = asyncHandler(async (req, res) => {
   const hodSigned = seat('hod', ['hod_approved', 'vp_approved', ...IN_FORCE]);
   const viceSigned = seat('vice', ['vp_approved', ...IN_FORCE]);
   const principalSigned = seat('principal', IN_FORCE);
-  const officers = viceSigned || principalSigned ? await officerSignatures() : {};
-  // the covering staff sign their lines once they have accepted
+  const officers = await officerNames();
+  // the covering staff's lines are filled once they have accepted
   const [{ hours, split }] = await withHours([row.get({ plain: true })]);
-  const alternates = await Promise.all(hours.map(async (h) => ({
+  // classes of days given back are no longer covered
+  const alternates = await Promise.all(hours.filter((h) => h.date <= row.to_date).map(async (h) => ({
     date: h.date, period: h.periodLabel, className: h.className, subject: h.subject, faculty: h.substitute,
-    signature: h.status === 'accepted' ? await signatureOf('faculty', h.substituteId) : null,
     signedAt: stamp(detailsOf(row).accepted?.[h.id]),
   })));
   const form = row.get({ plain: true });
   const details = detailsOf(form);
   const [who] = await select('SELECT role_id, email FROM faculty_profiles WHERE faculty_id = :id', { id: row.faculty_id });
   const isVice = Object.values(STAFF_RECORD_OF).includes(String(who?.email).toLowerCase());
-  // the Vice Principal's signature may be saved under the office login
-  const applicantSign = await signatureOf('faculty', row.faculty_id) || (isVice ? (await officerSignatures()).vice : null);
   const hodOwn = !own && !isVice && who?.role_id === 7;
-  // when each signature was given; the applicant's own seat was signed when the form was made
+  // who approved and when; the applicant's own seat is filled when the form is made
   const sent = { at: stamp(form.createdAt), by: applicant.name };
   // forms approved before the time was stored: the alert sent at that very moment has it
   const alerts = await select("SELECT recipient_type type, title, createdAt at FROM push_notifications WHERE category = 'leave' AND reference_id = :id ORDER BY id", { id: row.id });
@@ -682,9 +739,13 @@ export const getForm = asyncHandler(async (req, res) => {
     principal: alerts.find((a) => / approved$/.test(a.title)),
   };
   const sat = { hod: hodSigned, vice: viceSigned, principal: principalSigned };
+  const [head] = await select('SELECT Name name FROM faculty_profiles WHERE faculty_id = :id', { id: row.hod_id || 0 });
+  // the person's own name, not the name of an office login such as "Executive Admin"
+  const names = { hod: head?.name, ...officers };
   const given = (k) => {
-    if (details.signed?.[k]) return { at: stamp(details.signed[k].at), by: details.signed[k].by };
-    return sat[k] && alerted[k] ? { at: stamp(alerted[k].at), by: '' } : null;
+    const signed = details.signed?.[k];
+    if (signed) return { at: stamp(signed.at), by: signed.office ? signed.by : names[k] || signed.by };
+    return sat[k] && alerted[k] ? { at: stamp(alerted[k].at), by: names[k] || '' } : null;
   };
   res.set('Cache-Control', 'no-store');
   res.json({
@@ -697,15 +758,10 @@ export const getForm = asyncHandler(async (req, res) => {
         vice: isVice ? sent : given('vice'),
         principal: own ? sent : given('principal'),
       },
-      form: { ...form, split, details: alternates.length ? { ...details, alternates } : details }, applicant, summary: summarise(all, today()),
+      form: { ...form, split, details: alternates.length ? { ...details, alternates } : hours.length ? { ...details, alternates: [] } : details }, applicant, summary: summarise(all, today()),
+      earlyReturn: details.cancelledDays ? { ...details.cancelledDays, at: stamp(details.cancelledDays.at) } : null,
       office: office ? { by: office.by, at: stamp(office.at) } : null,
       byPrincipal: own,
-      signatures: {
-        applicant: applicantSign,
-        hod: hodOwn ? applicantSign : hodSigned ? await signatureOf('faculty', row.hod_id) : null,
-        vice: isVice ? applicantSign : viceSigned ? officers.vice || null : null,
-        principal: own ? applicantSign : principalSigned ? officers.principal || null : null,
-      },
     },
   });
 });
@@ -725,6 +781,11 @@ export const getApprovals = asyncHandler(async (req, res, next) => {
   const scope = isHod(req) ? 'AND f.department_id = :dept AND s.faculty_id <> :me' : '';
   const values = { dept: req.user.department_id || 0, me };
   const waiting = stage ? await withHours(await formRows(`s.status = :open ${scope}`, { ...values, open: stage[0] })) : [];
+  // and approved forms whose applicant is back early and asks this login to cancel the remaining days
+  const asked = await formRows("s.status = 'approved' AND JSON_UNQUOTE(JSON_EXTRACT(s.details, '$.earlyReturn.status')) = 'requested'", {});
+  const returns = [];
+  for (const form of asked) if (await mayAnswerReturn(req, form)) returns.push(form);
+  waiting.push(...await withHours(returns));
   const covered = staffId(req) ? (await select(`SELECT form_id id FROM hour_alterations WHERE substitute_faculty_id = :me AND form_id IS NOT NULL AND substitute_status = 'accepted'
      UNION SELECT id FROM staff_leave_forms WHERE JSON_CONTAINS(details, JSON_OBJECT('facultyId', :me, 'status', 'accepted'), '$.departmentWork')`, { me })).map((r) => r.id) : [];
   // Approved: what this login has already signed or accepted, wherever it has got to since
@@ -788,7 +849,8 @@ export const decide = asyncHandler(async (req, res, next) => {
   res.json({ success: true, data: row });
 });
 
-/** The Leave Admin gives the final answer for whoever the form is waiting for. */
+/** The Leave Admin answers for whoever the form is waiting for: approving passes that one step, as their approval would. */
+const STEP = { pending: ['hod', 'hod_approved'], hod_approved: ['vice', 'vp_approved'], vp_approved: ['principal', 'approved'] };
 async function officeDecide(req, res, next) {
   const row = await StaffLeaveForm.findByPk(Number(req.params.id) || 0);
   if (!row) return next(new ErrorResponse('Form not found', 404));
@@ -797,15 +859,16 @@ async function officeDecide(req, res, next) {
   const approve = req.body?.approve === true;
   const remarks = text(req.body?.remarks, 500) || null;
   if (!approve && !remarks) return next(new ErrorResponse('Write why the form is rejected', 400));
-  const by = nameOf(req);
+  const [seat, status] = STEP[row.status];
   await sequelize.transaction(async (transaction) => {
+    const details = detailsOf(row);
     await row.update({
-      status: approve ? 'approved' : 'rejected', decided_by: `${by} (Leave Admin)`, remarks,
-      ...(approve ? { details: { ...detailsOf(row), office: { by, at: new Date().toISOString(), waitingFor: row.status } } } : {}),
+      status: approve ? status : 'rejected', decided_by: `${nameOf(req)} (Leave Admin)`, remarks,
+      ...(approve ? { details: { ...details, signed: { ...details.signed, [seat]: { at: new Date().toISOString(), by: 'Leave Admin', office: true } } } } : {}),
     }, { transaction });
     const hours = await models.HourAlteration.findAll({ where: { form_id: row.id }, transaction });
     if (!approve) for (const alt of hours) await alt.update({ hod_status: 'rejected' }, { transaction });
-    else await applyHours(hours, row.faculty_id, transaction);
+    else if (status === 'approved') await applyHours(hours, row.faculty_id, transaction);
   });
   await announce(row);
   res.json({ success: true, data: row });

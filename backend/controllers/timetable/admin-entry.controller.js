@@ -11,7 +11,7 @@ const YEAR = /^(\d{4})-(\d{4})$/;
 
 // The timetable periods are added to: the active one, otherwise the newest
 export const masterOf = async (classId) => {
-  const [row] = await run("SELECT id, academic_year, semester, status, break_period_ids FROM timetable_master WHERE class_id = :c ORDER BY status = 'active' DESC, id DESC LIMIT 1", { c: classId });
+  const [row] = await run("SELECT id, academic_year, semester, status, break_period_ids, DATE_FORMAT(effective_from, '%Y-%m-%d') effective_from FROM timetable_master WHERE class_id = :c ORDER BY status = 'active' DESC, id DESC LIMIT 1", { c: classId });
   return row || null;
 };
 

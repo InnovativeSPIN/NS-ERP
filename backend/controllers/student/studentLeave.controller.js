@@ -1,5 +1,4 @@
 import path from 'path';
-import { Signature } from '../../models/StaffLeaveForm.model.js';
 import asyncHandler from '../../middleware/async.js';
 import ErrorResponse from '../../utils/errorResponse.js';
 import { models } from '../../models/index.js';
@@ -8,7 +7,7 @@ import {
     notifyStudentLeaveEvent,
     notifyFacultyApprovalPending
 } from '../notification.controller.js';
-import { todayIST } from '../../utils/expireLeaves.js';
+import { firstOpenDay, TOO_LATE } from '../../utils/expireLeaves.js';
 import { decideStage } from './studentLeaveApproval.controller.js';
 import { limit, leaveSql } from '../../utils/pastRecords.js';
 
@@ -90,17 +89,6 @@ export const getLeave = asyncHandler(async (req, res, next) => {
 
     if (!leave) return next(new ErrorResponse('Leave application not found', 404));
     const data = leave.get({ plain: true });
-    // the signed form: everyone who approved signs, once the leave is finally approved
-    if (data.overall_status === 'approved') {
-        const signature = async (owner_type, owner_id) =>
-            (owner_id ? (await Signature.findOne({ where: { owner_type, owner_id } }))?.image || null : null);
-        data.signatures = {
-            applicant: await signature('student', studentId),
-            mentor: await signature('faculty', data.mentor_id),
-            classIncharge: await signature('faculty', data.class_incharge_id),
-            hod: await signature('faculty', data.department_admin_id),
-        };
-    }
     res.status(200).json({ success: true, data });
 });
 
@@ -133,7 +121,7 @@ export const applyLeave = asyncHandler(async (req, res, next) => {
             console.error('[APPLY-LEAVE] VALIDATION FAILED: Missing dates or reason');
             return next(new ErrorResponse('Please provide all required fields: startDate, endDate, and reason.', 400));
         }
-        if (String(endDate).slice(0, 10) < todayIST()) return next(new ErrorResponse('That leave date is already over. Choose today or a later day.', 400));
+        if (String(startDate).slice(0, 10) < firstOpenDay()) return next(new ErrorResponse(TOO_LATE, 400));
 
         // Determine IDs based on recipient selection and system assignments
         const approvers = await getTimetableApprovers(student.classId || 0, student.departmentId);

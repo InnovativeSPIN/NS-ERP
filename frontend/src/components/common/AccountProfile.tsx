@@ -1,4 +1,3 @@
-import { SignatureCard } from '@/components/common/SignatureCard';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Briefcase, Check, Edit2, KeyRound, Lock, Mail, Phone, ShieldCheck, User, X, type LucideIcon } from 'lucide-react';
@@ -139,7 +138,6 @@ export default function AccountProfile() {
           </Tabs>
         </div>
       </div>
-      <SignatureCard />
     </>
   );
 }

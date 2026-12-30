@@ -5,7 +5,6 @@ import * as a from '../controllers/faculty/leaveOffice.controller.js';
 
 const router = express.Router();
 router.use(protect);
-router.route('/signature').get(c.getSignature).put(c.saveSignature).delete(c.deleteSignature);
 router.get('/me', c.getMine);
 router.get('/overview', c.getOverview);
 router.get('/approvals', c.getApprovals);
@@ -21,12 +20,14 @@ router.post('/forms/:id/pdf', express.raw({ type: 'application/pdf', limit: '5mb
 router.post('/forms/pdf', a.leaveOffice, express.raw({ type: 'application/pdf', limit: '25mb' }), c.withProofs);
 router.delete('/forms/:id', c.cancelForm);
 router.put('/forms/:id/cancel', c.cancelForm);
-// the leave office: the Leave Admin
-router.put('/forms/:id/reversal', a.leaveOffice, c.decideReversal);
-router.get('/records', a.leaveOffice, a.getRecords);
+// cancellation requests and leave accounts are the Super Admin's; the Leave Admin approves and reports
+router.put('/forms/:id/reversal', a.superAdmin, c.decideReversal);
+router.get('/records', a.officeRecords, a.getRecords);
 router.get('/student-records', a.leaveOffice, a.getStudentRecords);
-router.get('/accounts/:id', a.leaveOffice, a.getAccount);
-router.post('/accounts/:id/adjustments', a.leaveOffice, a.addAdjustment);
+router.get('/accounts/:id', a.superAdmin, a.getAccount);
+router.post('/accounts/:id/adjustments', a.superAdmin, a.addAdjustment);
 router.get('/reports', a.leaveOffice, a.getReport);
 router.put('/forms/:id/decision', c.decide);
+router.put('/forms/:id/return', c.requestReturn);
+router.put('/forms/:id/return/decision', c.decideReturn);
 export default router;

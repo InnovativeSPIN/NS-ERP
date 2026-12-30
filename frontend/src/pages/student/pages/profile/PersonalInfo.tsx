@@ -1,4 +1,3 @@
-import { SignatureCard } from '@/components/common/SignatureCard';
 import { useState, useEffect } from 'react';
 import PageHeader from '@/pages/student/components/layout/PageHeader';
 import SectionCard from '@/pages/student/components/common/SectionCard';
@@ -949,7 +948,6 @@ export default function PersonalInfo() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <SignatureCard />
     </div>
   );
 }

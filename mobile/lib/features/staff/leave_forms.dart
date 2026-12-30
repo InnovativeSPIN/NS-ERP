@@ -25,7 +25,7 @@ const _kinds = {'cl': 'Casual Leave', 'od': 'On-Duty', 'permission': 'One Hour P
 const _status = {
   'substitutes': 'Waiting for substitute staff', 'pending': 'Waiting for HOD', 'hod_approved': 'Waiting for Vice Principal',
   'vp_approved': 'Waiting for Principal', 'approved': 'Approved', 'rejected': 'Rejected', 'cancelled': 'Cancelled',
-  'cancel_requested': 'Cancellation waiting for Leave Admin', 'reversed': 'Reversed',
+  'cancel_requested': 'Cancellation waiting for Super Admin', 'reversed': 'Reversed',
 };
 const _dead = ['rejected', 'cancelled', 'reversed'];
 const _fields = {'cl': 'CL of the month', 'overall_cl': 'Overall CL balance', 'lop': 'Loss of pay', 'od': 'On duty', 'permission': 'Permission'};
@@ -197,11 +197,26 @@ Future<void> _proof(BuildContext context, _Row f) => _send(context, () async {
 
 bool _inForce(_Row f) => f['status'] == 'approved' || f['status'] == 'cancel_requested';
 
+const _returnWords = {'requested': 'waiting for approval', 'approved': 'cancelled', 'refused': 'refused'};
+Map? _asked(_Row f) => (f['details'] as Map?)?['earlyReturn'] as Map?;
+bool _returnWaiting(_Row f) => _asked(f)?['status'] == 'requested';
+/// The first day that can still be given back (not before today, never the first day of the leave), or null.
+DateTime? _returnFrom(_Row f, String today) {
+  if (f['status'] != 'approved' || f['kind'] == 'permission' || (f['details'] as Map?)?['olderLeaveId'] != null || _returnWaiting(f)) return null;
+  final next = DateTime.parse('${f['from_date']}').add(const Duration(days: 1));
+  final now = DateTime.parse(today);
+  final first = next.isAfter(now) ? next : now;
+  return first.isAfter(DateTime.parse('${f['to_date']}')) ? null : first;
+}
+
 List<Widget> _formLines(_Row f) {
   final details = f['details'] as Map? ?? const {};
   return [
     Text('${_dates(f)}${details['half'] != null ? ' (half day, ${details['half']})' : ''}', style: _muted),
     if ('${details['purpose'] ?? ''}'.isNotEmpty) Text('${details['purpose']}'),
+    if (details['earlyReturn'] case final Map r)
+      Text('Days from ${_day(r['from'])} to ${_day(r['originalTo'])}: ${_returnWords[r['status']]}. ${r['reason']}${r['remarks'] == null ? '' : ' • ${r['remarks']}'}',
+          style: const TextStyle(color: AppColors.danger, fontSize: 13)),
     if (f['split'] != null && (f['split']['lop']['days'] as num) > 0) Text(_splitText(f['split']), style: _muted),
     if ('${f['remarks'] ?? ''}' != '' && f['remarks'] != null) Text('Remarks: ${f['remarks']}', style: _muted),
     for (final w in details['departmentWork'] as List? ?? const [])
@@ -215,9 +230,19 @@ class LeaveFormsPage extends ConsumerWidget {
 
   Future<void> _cancel(BuildContext context, WidgetRef ref, _Row f) async {
     final approved = f['status'] == 'approved';
-    final reason = await _ask(context, approved ? 'Ask the Leave Admin to cancel this approved leave?' : 'Cancel this request?', label: approved ? 'Reason' : null, required: approved);
+    final reason = await _ask(context, approved ? 'Ask the Super Admin to cancel this approved leave?' : 'Cancel this request?', label: approved ? 'Reason' : null, required: approved);
     if (reason == null || !context.mounted) return;
-    await _send(context, () => Api.instance.put('/staff-leave/forms/${f['id']}/cancel', data: {'reason': reason}), approved ? 'Sent to the Leave Admin' : 'Cancelled');
+    await _send(context, () => Api.instance.put('/staff-leave/forms/${f['id']}/cancel', data: {'reason': reason}), approved ? 'Sent to the Super Admin' : 'Cancelled');
+    ref.invalidate(myLeaveFormsProvider);
+  }
+
+  /// Back early: cancel the days of an approved leave that are not needed.
+  Future<void> _return(BuildContext context, WidgetRef ref, _Row f, DateTime first) async {
+    final back = await showDatePicker(context: context, helpText: 'I am back from', initialDate: first, firstDate: first, lastDate: DateTime.parse('${f['to_date']}'));
+    if (back == null || !context.mounted) return;
+    final reason = await _ask(context, 'Cancel the leave from ${DateFormat('d MMM yyyy').format(back)}?', label: 'Reason', required: true);
+    if (reason == null || !context.mounted) return;
+    await _send(context, () => Api.instance.put('/staff-leave/forms/${f['id']}/return', data: {'from': DateFormat('yyyy-MM-dd').format(back), 'reason': reason}), 'Sent for approval');
     ref.invalidate(myLeaveFormsProvider);
   }
 
@@ -259,9 +284,9 @@ class LeaveFormsPage extends ConsumerWidget {
 
   Future<void> _cancelOlder(BuildContext context, WidgetRef ref, _Row o) async {
     final approved = o['status'] == 'approved';
-    final reason = await _ask(context, approved ? 'Ask the Leave Admin to cancel this approved leave?' : 'Cancel this request?', label: approved ? 'Reason' : null, required: approved);
+    final reason = await _ask(context, approved ? 'Ask the Super Admin to cancel this approved leave?' : 'Cancel this request?', label: approved ? 'Reason' : null, required: approved);
     if (reason == null || !context.mounted) return;
-    await _send(context, () => Api.instance.put('/staff-leave/older/${o['id']}/cancel', data: {'reason': reason}), approved ? 'Sent to the Leave Admin' : 'Cancelled');
+    await _send(context, () => Api.instance.put('/staff-leave/older/${o['id']}/cancel', data: {'reason': reason}), approved ? 'Sent to the Super Admin' : 'Cancelled');
     ref.invalidate(myLeaveFormsProvider);
   }
 
@@ -303,7 +328,9 @@ class LeaveFormsPage extends ConsumerWidget {
                     Wrap(spacing: 4, children: [
                       if (f['hasProof'] == true) TextButton.icon(icon: const Icon(Icons.attach_file, size: 18), label: const Text('Proof'), onPressed: () => _proof(context, f)),
                       if (_inForce(f)) TextButton.icon(icon: const Icon(Icons.download_outlined, size: 18), label: const Text('Download'), onPressed: () => _download(context, f)),
-                      if (!_dead.contains(f['status']) && f['status'] != 'cancel_requested')
+                      if (_returnFrom(f, '${mine['today']}') case final DateTime first)
+                        TextButton(onPressed: () => _return(context, ref, f, first), child: const Text('Cancel remaining days')),
+                      if (!_dead.contains(f['status']) && f['status'] != 'cancel_requested' && !_returnWaiting(f))
                         TextButton(onPressed: () => _cancel(context, ref, f), child: Text(f['status'] == 'approved' ? 'Request cancellation' : 'Cancel')),
                     ]),
                   ]),
@@ -576,6 +603,13 @@ class LeaveFormDecision extends ConsumerWidget {
   // the server lists only forms this login may decide, the Vice Principal's included
   const LeaveFormDecision(this.form, {super.key});
 
+  Future<void> _decideReturn(BuildContext context, WidgetRef ref, bool approve) async {
+    final remarks = await _ask(context, approve ? 'Cancel the remaining days of ${form['name']}?' : 'Why are you refusing this request?', label: approve ? null : 'Reason', required: !approve);
+    if (remarks == null || !context.mounted) return;
+    await _send(context, () => Api.instance.put('/staff-leave/forms/${form['id']}/return/decision', data: {'approve': approve, 'remarks': remarks}), approve ? 'Days cancelled' : 'Refused');
+    ref.invalidate(leaveFormQueueProvider);
+  }
+
   Future<void> _decide(BuildContext context, WidgetRef ref, bool approve) async {
     final remarks = await _ask(context, '${approve ? 'Approve' : 'Reject'} the ${_kinds[form['kind']]} form of ${form['name']}?', label: approve ? null : 'Reason', required: !approve);
     if (remarks == null || !context.mounted) return;
@@ -592,8 +626,13 @@ class LeaveFormDecision extends ConsumerWidget {
           for (final h in form['hours'] as List? ?? const []) Text('${_day(h['date'])}, period ${h['periodLabel']}: ${h['substitute']}', style: _muted),
           Row(mainAxisAlignment: MainAxisAlignment.end, children: [
               if (form['hasProof'] == true) TextButton.icon(icon: const Icon(Icons.attach_file, size: 18), label: const Text('Proof'), onPressed: () => _proof(context, form)),
-              TextButton(onPressed: () => _decide(context, ref, false), child: const Text('Reject', style: TextStyle(color: AppColors.danger))),
-              TextButton(onPressed: () => _decide(context, ref, true), child: const Text('Approve')),
+              if (_returnWaiting(form)) ...[
+                TextButton(onPressed: () => _decideReturn(context, ref, false), child: const Text('Refuse', style: TextStyle(color: AppColors.danger))),
+                TextButton(onPressed: () => _decideReturn(context, ref, true), child: const Text('Cancel those days')),
+              ] else ...[
+                TextButton(onPressed: () => _decide(context, ref, false), child: const Text('Reject', style: TextStyle(color: AppColors.danger))),
+                TextButton(onPressed: () => _decide(context, ref, true), child: const Text('Approve')),
+              ],
             ]),
         ]),
       );
@@ -601,21 +640,25 @@ class LeaveFormDecision extends ConsumerWidget {
 
 // ---------------- Leave Admin ----------------
 
-/// Waiting forms, cancellation requests, every record, each staff member's account, and the reports.
+/// Leave Admin: waiting forms, records and reports. Super Admin: cancellation requests and leave accounts.
 class LeaveOfficePage extends StatelessWidget {
   final VoidCallback? onLogout;
-  const LeaveOfficePage({super.key, this.onLogout});
+  final bool superAdmin;
+  final int tab;
+  const LeaveOfficePage({super.key, this.onLogout, this.superAdmin = false, this.tab = 0});
 
   @override
   Widget build(BuildContext context) => DefaultTabController(
-        length: 6,
-        child: _Office(onLogout),
+        length: superAdmin ? 2 : 4,
+        initialIndex: tab,
+        child: _Office(onLogout, superAdmin),
       );
 }
 
 class _Office extends StatefulWidget {
   final VoidCallback? onLogout;
-  const _Office(this.onLogout);
+  final bool superAdmin;
+  const _Office(this.onLogout, this.superAdmin);
   @override
   State<_Office> createState() => _OfficeState();
 }
@@ -637,7 +680,7 @@ class _OfficeState extends State<_Office> {
     await _send(context, () async {
       final records = _rows(await Api.instance.data('/staff-leave/records'));
       final staff = _rows(await Api.instance.data('/staff-leave/overview'));
-      _students = _rows(await Api.instance.data('/staff-leave/student-records'));
+      if (!widget.superAdmin) _students = _rows(await Api.instance.data('/staff-leave/student-records'));
       _records = records;
       _staff = staff;
     });
@@ -654,7 +697,7 @@ class _OfficeState extends State<_Office> {
 
   /// The Leave Admin answers for an HOD, the Vice Principal or the Principal.
   Future<void> _decideForm(_Row r, bool approve) async {
-    final remarks = await _ask(context, approve ? 'Approve the ${r['type']} of ${r['name']}? This is the final approval.' : 'Why are you rejecting this form?',
+    final remarks = await _ask(context, approve ? 'Approve this step for ${r['name']}? It then goes to the next approver, or is fully approved if this was the last.' : 'Why are you rejecting this form?',
         label: approve ? null : 'Reason', required: !approve);
     if (remarks == null || !mounted) return;
     await _send(context, () => Api.instance.put('/staff-leave/forms/${r['formId']}/decision', data: {'approve': approve, 'remarks': remarks}), approve ? 'Approved' : 'Rejected');
@@ -802,18 +845,18 @@ class _OfficeState extends State<_Office> {
     final staff = _staff.where(_has).toList();
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Leave Admin'),
+        title: Text(widget.superAdmin ? 'Leave Management' : 'Leave Admin'),
         actions: [if (widget.onLogout != null) IconButton(tooltip: 'Log out', icon: const Icon(Icons.logout), onPressed: widget.onLogout)],
         bottom: TabBar(labelPadding: EdgeInsets.zero, isScrollable: true, tabs: [
-          for (final t in ['Approvals', waiting.isEmpty ? 'Cancellations' : 'Cancellations (${waiting.length})', 'Records', 'Students', 'Accounts', 'Reports'])
+          for (final t in widget.superAdmin ? [waiting.isEmpty ? 'Cancellations' : 'Cancellations (${waiting.length})', 'Accounts'] : ['Approvals', 'Records', 'Students', 'Reports'])
             Tab(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text(t))),
         ]),
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : TabBarView(children: [
-              _approvals(),
-              RefreshIndicator(
+              if (!widget.superAdmin) _approvals(),
+              if (widget.superAdmin) RefreshIndicator(
                 onRefresh: _load,
                 child: ListView(padding: const EdgeInsets.all(16), children: [
                   if (waiting.isEmpty) const Text('No cancellation is waiting for you.'),
@@ -831,7 +874,7 @@ class _OfficeState extends State<_Office> {
                     ),
                 ]),
               ),
-              ListView.builder(
+              if (!widget.superAdmin) ListView.builder(
                 padding: const EdgeInsets.all(16),
                 itemCount: records.length + 1,
                 itemBuilder: (_, i) => i > 0
@@ -845,8 +888,8 @@ class _OfficeState extends State<_Office> {
                           ),
                       ]),
               ),
-              _studentList(),
-              ListView.builder(
+              if (!widget.superAdmin) _studentList(),
+              if (widget.superAdmin) ListView.builder(
                 padding: const EdgeInsets.all(16),
                 itemCount: staff.length + 1,
                 itemBuilder: (_, i) {
@@ -863,7 +906,7 @@ class _OfficeState extends State<_Office> {
                   );
                 },
               ),
-              ListView(padding: const EdgeInsets.all(16), children: [
+              if (!widget.superAdmin) ListView(padding: const EdgeInsets.all(16), children: [
                 DropdownButtonFormField<String>(
                   initialValue: _type,
                   isExpanded: true,

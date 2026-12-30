@@ -10,10 +10,10 @@ type StaffFormData = {
   applicant: { code: string | null; name: string; designation: string | null; department: string | null };
   summary: { clYear: number; overallCl: number; clThisMonth: number; lopYear: number; odYear: number };
   byPrincipal?: boolean;
-  signatures: { applicant: string | null; hod: string | null; vice: string | null; principal: string | null };
   signed: Record<'applicant' | 'hod' | 'vice' | 'principal', Signed | null>;
   hasProof?: boolean;
   office?: { by: string; at: string } | null;
+  earlyReturn?: { from: string; to: string; by: string; at: string } | null;
 };
 type Signed = { at: string | null; by: string };
 type Cell = { x: number; y: number; width: number; height: number };
@@ -34,24 +34,22 @@ const base = {
 };
 const b = (content: string, extra: object = {}) => ({ content, styles: { fontStyle: 'bold' as const, textColor: BLUE, ...extra } });
 
-/** The signature picture with the date and time it was given below it. `foot` is the room the label takes. */
-function drawSignature(doc: jsPDF, image: string | null, cell: Cell, signed?: Signed | null, foot = 8) {
-  const stamp = signed?.at;
-  // a damaged picture is left out; it must not stop the whole form
-  if (image) try {
-    const p = doc.getImageProperties(image);
-    const scale = Math.min((cell.width - 6) / p.width, (cell.height - foot - (stamp ? 2 : 0)) / p.height);
-    const w = p.width * scale;
-    const h = p.height * scale;
-    doc.addImage(image, p.fileType, cell.x + (cell.width - w) / 2, cell.y + 1, w, h);
-  } catch { image = null; }
-  if (!stamp) return;
+/** Who approved, with the date and time. `foot` is the room the label under it takes. */
+function drawSigned(doc: jsPDF, cell: Cell, signed?: Signed | null, foot = 8) {
+  if (!signed?.at) return;
   const bottom = cell.y + cell.height - foot + 2;
   const before = { size: doc.getFontSize(), color: doc.getTextColor() };
   doc.setFontSize(6.5).setTextColor(20);
-  // no saved picture: say who signed, so the box is never empty
-  if (!image) doc.text(signed.by ? `Digitally signed by ${signed.by}` : 'Digitally signed', cell.x + cell.width / 2, bottom - 3, { align: 'center', maxWidth: cell.width - 2 });
-  doc.text(stamp, cell.x + cell.width / 2, bottom, { align: 'center' });
+  if (signed.by) doc.text(signed.by, cell.x + cell.width / 2, bottom - 3, { align: 'center', maxWidth: cell.width - 2 });
+  doc.text(signed.at, cell.x + cell.width / 2, bottom, { align: 'center' });
+  doc.setFontSize(before.size).setTextColor(before.color);
+}
+
+/** A covering colleague's line: only that they agreed. */
+function drawApprovedBy(doc: jsPDF, cell: Cell, name: string) {
+  const before = { size: doc.getFontSize(), color: doc.getTextColor() };
+  doc.setFontSize(8).setTextColor(20);
+  doc.text(`Approved by ${name}`, cell.x + cell.width / 2, cell.y + cell.height / 2, { align: 'center', baseline: 'middle', maxWidth: cell.width - 2 });
   doc.setFontSize(before.size).setTextColor(before.color);
 }
 
@@ -68,21 +66,21 @@ function workTable(doc: jsPDF, works: { name: string; description: string; facul
   });
 }
 
-/** Boxes with a label at the bottom and, where there is one, the signature above it. */
-function signatureRows(doc: jsPDF, startY: number, rows: [string, string | null, (Signed | null)?][][], height: number) {
+/** Boxes with a label at the bottom and, once that person has approved, their name and the time above it. */
+function signatureRows(doc: jsPDF, startY: number, rows: [string, (Signed | null)?][][], height: number) {
   autoTable(doc, {
     ...base,
     startY,
     body: rows.map((r) => r.map(([label]) => b(label, { halign: 'center', valign: 'bottom', minCellHeight: height }))),
     columnStyles: { 0: { cellWidth: 62 }, 1: { cellWidth: 62 }, 2: { cellWidth: 62 } },
-    didDrawCell: (d) => { if (d.section === 'body') { const [, image, signed] = rows[d.row.index][d.column.index]; drawSignature(doc, image, d.cell, signed); } },
+    didDrawCell: (d) => { if (d.section === 'body') drawSigned(doc, d.cell, rows[d.row.index][d.column.index][1]); },
   });
 }
 
 const lastY = (doc: jsPDF) => (doc as any).lastAutoTable.finalY as number;
 
-async function build({ form, applicant, summary, signatures: s, signed: t, byPrincipal, office }: StaffFormData, doc = new jsPDF()) {
-  const principalRow: [string, string | null, (Signed | null)?][] = [['Signature of the Applicant', s.applicant, t.applicant], ['Principal', s.principal, t.principal], ['Secretary', null]];
+async function build({ form, applicant, summary, signed: t, byPrincipal, office, earlyReturn }: StaffFormData, doc = new jsPDF()) {
+  const principalRow: [string, (Signed | null)?][] = [['Signature of the Applicant', t.applicant], ['Principal', t.principal], ['Secretary']];
   const meta = FORMS[form.kind];
   const d = form.details;
   let y = await addCollegeHeader(doc, 6);
@@ -119,14 +117,14 @@ async function build({ form, applicant, summary, signatures: s, signed: t, byPri
       headStyles: { fillColor: [222, 232, 248], textColor: BLUE },
       body: (alternates.length ? alternates : [{}]).map((a: any) => [a.className || '', a.period || '', a.subject || '', a.faculty || '']),
       styles: { ...base.styles, minCellHeight: 13 },
-      // the covering staff sign beside their names
+      // beside each name, that the colleague agreed
       didDrawCell: (c) => {
         const a = c.section === 'body' && c.column.index === 3 ? alternates[c.row.index] : null;
-        if (a?.signature || a?.signedAt) drawSignature(doc, a.signature, { x: c.cell.x + c.cell.width * 0.6, y: c.cell.y, width: c.cell.width * 0.4, height: c.cell.height }, { at: a.signedAt, by: a.faculty }, 4);
+        if (a?.signedAt) drawApprovedBy(doc, { x: c.cell.x + c.cell.width * 0.6, y: c.cell.y, width: c.cell.width * 0.4, height: c.cell.height }, a.faculty);
       },
     });
     workTable(doc, d.departmentWork);
-    signatureRows(doc, lastY(doc), [byPrincipal ? principalRow : [['Staff Signature', s.applicant, t.applicant], ['HOD', s.hod, t.hod], ...(t.vice ? [['Vice Principal', s.vice, t.vice] as (typeof principalRow)[number]] : []), ['Principal', s.principal, t.principal]]], 28);
+    signatureRows(doc, lastY(doc), [byPrincipal ? principalRow : [['Staff Signature', t.applicant], ['HOD', t.hod], ...(t.vice ? [['Vice Principal', t.vice] as (typeof principalRow)[number]] : []), ['Principal', t.principal]]], 28);
   } else {
     autoTable(doc, {
       ...base, startY: y,
@@ -180,22 +178,28 @@ async function build({ form, applicant, summary, signatures: s, signed: t, byPri
       styles: { ...base.styles, fontSize: 9, minCellHeight: alternates.length ? 11 : 9 },
       didDrawCell: (c) => {
         const a = c.section === 'body' && c.column.index === 4 ? rows[c.row.index] : null;
-        if (a?.signature || a?.signedAt) drawSignature(doc, a.signature, c.cell, { at: a.signedAt, by: a.faculty }, 3);
+        if (a?.signedAt) drawApprovedBy(doc, c.cell, a.faculty);
       },
     });
     workTable(doc, d.departmentWork);
     // the two rows give up a little height rather than drop the Principal's box onto a second page
     const room = (doc.internal.pageSize.getHeight() - 14.5 - lastY(doc)) / 2;
     signatureRows(doc, lastY(doc), byPrincipal ? [principalRow] : [
-      [['Signature of the Applicant', s.applicant, t.applicant], ['HOD', s.hod, t.hod], ['Vice Principal', s.vice, t.vice]],
-      [['Principal', s.principal, t.principal], ['Joint Secretary', null], ['Secretary', null]],
+      [['Signature of the Applicant', t.applicant], ['HOD', t.hod], ['Vice Principal', t.vice]],
+      [['Principal', t.principal], ['Joint Secretary'], ['Secretary']],
     ], room >= 18 ? Math.min(23, room) : 23);
   }
-  // approved by the leave office for whoever had not signed yet
-  if (office) {
-    let at = lastY(doc) + 6;
+  // the leave office's approval, and any days given back afterwards
+  const dmy = (iso: string) => iso.split('-').reverse().join('-');
+  const notes = [
+    office && `Approved by the Leave Office: ${office.by}, ${office.at}`,
+    earlyReturn && `Leave from ${dmy(earlyReturn.from)} to ${dmy(earlyReturn.to)} cancelled. Approved by ${earlyReturn.by}, ${earlyReturn.at}`,
+  ].filter(Boolean) as string[];
+  let at = lastY(doc) + 6;
+  for (const note of notes) {
     if (at > 290) { doc.addPage(); at = 20; }
-    doc.setFont('times', 'bold').setFontSize(9).setTextColor(20).text(`Approved by the Leave Office: ${office.by}, ${office.at}`, 12, at);
+    doc.setFont('times', 'bold').setFontSize(9).setTextColor(20).text(note, 12, at);
+    at += 5;
   }
   return doc;
 }

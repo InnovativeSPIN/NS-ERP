@@ -331,6 +331,13 @@ export const updateTimetableMaster = asyncHandler(async (req, res, next) => {
     if (updates.name && updates.name.length > 100) return next(new ErrorResponse('Timetable name can be at most 100 characters', 400));
   }
 
+  // The date the timetable starts from can be changed in any status
+  if (req.body.effective_from !== undefined) {
+    const from = String(req.body.effective_from);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || Number.isNaN(Date.parse(from))) return next(new ErrorResponse('Choose the effective from date', 400));
+    updates.effective_from = from;
+  }
+
   // If any coordinator is being assigned, validate they belong to the department
   if (Object.keys(coordinatorUpdates).length > 0) {
     const departmentId = timetable.department_id;

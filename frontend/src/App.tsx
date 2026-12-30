@@ -141,6 +141,7 @@ const AppRoutes = () => (
 
         {/* Super Admin Routes */}
         <Route path="/admin/superadmin" element={guard(SUPER, <SuperAdminDashboard />)} />
+        <Route path="/admin/superadmin/leave" element={guard(['super-admin', 'superadmin'], <LeaveOffice />)} />
         <Route path="/admin/superadmin/profile" element={guard(SUPER, <SuperAdminLayout><AccountProfile /></SuperAdminLayout>)} />
         <Route path="/admin/superadmin/admins" element={guard(SUPER, <SuperAdminAdmins />)} />
         <Route path="/admin/superadmin/timetable" element={guard(SUPER, <SuperAdminTimeTable />)} />

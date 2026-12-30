@@ -1,3 +1,4 @@
+import { EffectiveFrom } from '@/components/common/EffectiveFrom';
 import { hourName, breakIdList } from '@/utils/periodColumns';
 import { useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
@@ -14,7 +15,7 @@ interface Options {
   periods: { id: number; label: string; start_time: string; end_time: string }[];
 }
 interface ClassMaster {
-  master: { id: number; academic_year: string; semester: number; status: string } | null;
+  master: { id: number; academic_year: string; semester: number; status: string; effective_from: string | null } | null;
   filled: { day: string; period: number }[];
 }
 
@@ -114,6 +115,7 @@ export default function TimetableEntry({ onSaved }: { onSaved: () => void }) {
             <>
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted/50 px-3 py-2 text-sm">
                 <span>{current.master.academic_year}, semester {current.master.semester} · <b className="capitalize">{current.master.status}</b> · {current.filled.length} periods</span>
+                <span className="flex items-center gap-2">Effective from <EffectiveFrom masterId={current.master.id} value={current.master.effective_from} /></span>
                 {current.master.status !== 'active' && (
                   <Button size="sm" variant="outline" disabled={busy || !current.filled.length} onClick={() => act(() => api(`/timetable-master/${current.master!.id}/activate`, { method: 'PATCH' }), 'Timetable activated')}>
                     Activate
