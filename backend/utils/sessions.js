@@ -64,7 +64,9 @@ export const endSessionForToken = async (req) => {
   const token = header?.startsWith('Bearer ') ? header.slice(7) : req.cookies?.token;
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    await AuthSession.destroy({ where: { principal: principalOfToken(decoded), session_hash: hash(decoded.sid) } });
+    const own = { principal: principalOfToken(decoded), session_hash: hash(decoded.sid) };
+    await AuthSession.destroy({ where: own });
+    await sequelize.models.DeviceToken?.destroy({ where: own }); // signing out on a phone stops its notifications
   } catch { /* no usable token: nothing to end */ }
 };
 
@@ -88,6 +90,9 @@ for (const Model of [models.User, models.Faculty, models.Student]) {
   Model.addHook('afterUpdate', 'endSessionOnAccessChange', async (record) => {
     const changed = SIGN_OUT_ON[Model.getTableName()].some((field) =>
       record.changed(field) && String(record.previous(field)) !== String(record.getDataValue(field)));
-    if (changed) await AuthSession.destroy({ where: { principal: principalOfRecord(record) } });
+    if (!changed) return;
+    const where = { principal: principalOfRecord(record) };
+    await AuthSession.destroy({ where });
+    await sequelize.models.DeviceToken?.destroy({ where }); // and no phone of theirs hears from us until it signs in again
   });
 }

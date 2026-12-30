@@ -116,14 +116,11 @@ const deliver = async (subscriptions, message) => {
       })));
 };
 
-// Same rule for phones: only those whose sign-in is still the current one
-const deliverToPhones = async (devices, message) => {
+// A phone keeps receiving after the account signs in somewhere else. Its token is removed by signing out
+// on the phone, and by a password or access change (utils/sessions.js).
+const deliverToPhones = async (targets, message) => {
   const client = messaging();
-  if (!client || !devices.length) return;
-  const sessions = await AuthSession.findAll({ where: { principal: devices.map((d) => d.principal) } });
-  const active = new Map(sessions.map((x) => [x.principal, x.session_hash]));
-  const targets = devices.filter((d) => active.get(d.principal) === d.session_hash);
-  if (!targets.length) return;
+  if (!client || !targets.length) return;
   const result = await client.sendEach(targets.map((d) => ({
     token: d.token,
     notification: { title: String(message.title || 'NS-ERP'), body: String(message.message || '') },
