@@ -1,3 +1,4 @@
+import { hodSignature } from '../../utils/signatures.js';
 import asyncHandler from '../../middleware/async.js';
 import ErrorResponse from '../../utils/errorResponse.js';
 import { models } from '../../models/index.js';
@@ -455,6 +456,8 @@ export const getLeaveDetails = asyncHandler(async (req, res, next) => {
     const data = leave.get({ plain: true });
     const department = await Department.findByPk(leave.class?.department_id || leave.student?.departmentId || 0);
     data.departmentName = department?.short_name || department?.full_name || '';
+    // only the HOD's digital signature goes on the printed form
+    if (data.overall_status === 'approved') data.signatures = { hod: await hodSignature(data.department_admin_id) };
     res.set('Cache-Control', 'no-store');
     res.status(200).json({ success: true, data });
 });

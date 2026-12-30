@@ -203,7 +203,7 @@ const _supportFields = [
   In('category', 'Category', options: ['Office', 'Lab Assistant', 'Attender', 'Electrician', 'Gardener', 'Cleaning', 'Other'], required: true),
   In('staff_code', 'Staff code'),
   In('designation', 'Designation'),
-  In('department', 'Department'),
+  In('department', 'Department', from: '/departments', show: '{short_name}', value: 'short_name'),
   In('gender', 'Gender', options: _gender),
   In('phone', 'Phone'),
   In('alternate_phone', 'Other phone'),

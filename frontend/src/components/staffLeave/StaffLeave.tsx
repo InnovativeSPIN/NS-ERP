@@ -14,7 +14,7 @@ import { downloadStaffForm } from '@/utils/staffLeaveFormPdf';
 import { ask, askText } from '@/utils/dialog';
 
 type Kind = 'cl' | 'od' | 'permission';
-type Summary = { clThisMonth: number; overallCl: number; lopThisMonth: number; lopYear: number; clYear: number; odThisMonth: number; odYear: number; permissionThisMonth: number };
+type Summary = { clThisMonth: number; overallCl: number; lopThisMonth: number; lopYear: number; clYear: number; odThisMonth: number; odYear: number; permissionThisMonth: number; month?: string; next?: Summary };
 type Hour = { id: number; periodSlotId: number; masterId: number; date: string; periodLabel: string; className: string; subject: string; substitute: string; substituteId: number; classId: number; status: 'pending' | 'accepted' | 'rejected' };
 type Split = { cl: { days: number; dates: string[] }; lop: { days: number; dates: string[] } };
 type Form = { split?: Split; id: number; kind: Kind; from_date: string; to_date: string; status: string; remarks: string | null; details: any; hours: Hour[]; hasProof?: boolean; name?: string; department?: string };
@@ -118,12 +118,15 @@ function DateField({ value, onChange, min, label }: { value: string; onChange: (
 }
 
 function Tiles({ s }: { s: Summary }) {
+  // leave is mostly asked for ahead, so the coming month is shown too
+  const n = s.next;
+  const month = n ? new Date(`${n.month}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'short' }) : '';
   const tiles: [string, number, string][] = [
-    ['CL this month', s.clThisMonth, `1 a month, 12 a year · ${s.clYear} used`],
+    ['CL this month', s.clThisMonth, n ? `${month}: ${n.clThisMonth} left · ${s.clYear} used this year` : `1 a month · ${s.clYear} used`],
     ['Overall CL balance', s.overallCl, 'unused CL of earlier months'],
-    ['Loss of pay', s.lopYear, `${s.lopThisMonth} this month`],
-    ['On duty', s.odYear, `${s.odThisMonth} this month`],
-    ['1 hour permission', s.permissionThisMonth, 'left this month'],
+    ['Loss of pay', s.lopYear, n ? `${s.lopThisMonth} this month · ${month}: ${n.lopThisMonth}` : `${s.lopThisMonth} this month`],
+    ['On duty', s.odYear, n ? `${s.odThisMonth} this month · ${month}: ${n.odThisMonth}` : `${s.odThisMonth} this month`],
+    ['1 hour permission', s.permissionThisMonth, n ? `left this month · ${month}: ${n.permissionThisMonth}` : 'left this month'],
   ];
   return (
     <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
@@ -162,7 +165,7 @@ export function StaffLeaveOverview() {
   useEffect(() => { api('/overview').then(setRows).catch((e) => setError(e.message)); }, []);
   if (error) return <p className="my-4 text-sm text-red-600">{error}</p>;
   if (!rows) return null;
-  const sum = (key: keyof Summary) => rows.reduce((n, r) => n + r[key], 0);
+  const sum = (key: Exclude<keyof Summary, 'month' | 'next'>) => rows.reduce((n, r) => n + r[key], 0);
   const shown = rows.filter((r) => `${r.name} ${r.code} ${r.department}`.toLowerCase().includes(search.toLowerCase()));
   return (
     <section className={`${card} my-6`}>

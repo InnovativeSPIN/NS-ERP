@@ -1,8 +1,9 @@
+import { hodSignature, officerSignature } from '../../utils/signatures.js';
 import ErrorResponse from '../../utils/errorResponse.js';
 import asyncHandler from '../../middleware/async.js';
 import { models, sequelize } from '../../models/index.js';
 import { firstOpenDay, TOO_LATE } from '../../utils/expireLeaves.js';
-import { StaffLeaveForm, StaffLeaveAdjustment, StaffLeaveProof } from '../../models/StaffLeaveForm.model.js';
+import { StaffLeaveForm, StaffLeaveAdjustment, StaffLeaveProof, Signature } from '../../models/StaffLeaveForm.model.js';
 import { STAFF_RECORD_OF } from '../../utils/teachingView.js';
 import { summarise, workingDates, clLeft, splitCl, passedSlots, SLOTS, DEAD, IN_FORCE } from '../../utils/staffLeaveRules.js';
 import { todayLocal } from '../../utils/dates.js';
@@ -42,6 +43,35 @@ async function officerNames() {
   }
   return { principal: principal?.name || null, vice };
 }
+
+// ---------- digital signatures (HOD, Vice Principal, Principal) ----------
+const signs = async (req) => ['departmentadmin', 'viceprincipal', 'principal', 'executiveadmin'].includes(role(req))
+  || (role(req) === 'faculty' && (await firstStage(req.user.faculty_id)) !== 'pending' && (await isOfficer(req.user.faculty_id)));
+const isOfficer = async (id) => {
+  const [f] = await select('SELECT role_id, email FROM faculty_profiles WHERE faculty_id = :id', { id });
+  return [4, 7].includes(Number(f?.role_id)) || Object.values(STAFF_RECORD_OF).includes(String(f?.email).toLowerCase());
+};
+
+export const getSignature = asyncHandler(async (req, res) => {
+  const allowed = await signs(req);
+  const row = allowed ? await Signature.findOne({ where: owner(req) }) : null;
+  res.set('Cache-Control', 'no-store');
+  res.json({ success: true, data: { image: row?.image || null, allowed } });
+});
+
+export const saveSignature = asyncHandler(async (req, res, next) => {
+  if (!(await signs(req))) return next(new ErrorResponse('Only the HOD, Vice Principal and Principal have a digital signature', 403));
+  const image = String(req.body?.image || '');
+  if (!/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+=*$/.test(image)) return next(new ErrorResponse('Choose a PNG or JPG picture of your signature', 400));
+  if (image.length > 700_000) return next(new ErrorResponse('That picture is too large. Choose a smaller one.', 400));
+  await Signature.upsert({ ...owner(req), image });
+  res.json({ success: true, data: { image } });
+});
+
+export const deleteSignature = asyncHandler(async (req, res) => {
+  await Signature.destroy({ where: owner(req) });
+  res.json({ success: true, data: {} });
+});
 
 // ---------- balances ----------
 export async function entriesOf(ids, { pendingToo = false } = {}) {
@@ -111,7 +141,13 @@ export const getMine = asyncHandler(async (req, res, next) => {
   // the month's first week, not today: a Sunday has no working date to find the month by
   const month = today().slice(0, 7);
   const clTaken = clUsed(await clMonths(id, `${month}-01`, `${month}-07`)) || null;
-  res.json({ success: true, data: { byPrincipal: await isPrincipal(id), me, today: today(), clUsed: clTaken, summary: await balanceOf(id), forms, older } });
+  // the applicant sees what they applied for at once, approved or not yet; next month too, as most leave is asked ahead
+  const entries = (await entriesOf([id], { pendingToo: true })).get(Number(id)) || [];
+  const adjustments = (await adjustmentsOf([id])).get(Number(id));
+  const summary = summarise(entries, today(), adjustments);
+  const [y, m] = today().split('-').map(Number);
+  summary.next = summarise(entries, new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10), adjustments);
+  res.json({ success: true, data: { byPrincipal: await isPrincipal(id), me, today: today(), clUsed: clTaken, summary, forms, older } });
 });
 
 export const getOverview = asyncHandler(async (req, res, next) => {
@@ -196,11 +232,13 @@ async function applyHours(hours, facultyId, transaction) {
 
 /** Where a form starts: the Principal's own needs no approval, an HOD's goes to the Vice Principal, the Vice Principal's to the Principal. */
 async function firstStage(facultyId) {
-  const [me] = await select('SELECT role_id, email FROM faculty_profiles WHERE faculty_id = :facultyId', { facultyId });
+  const [me] = await select('SELECT role_id, email, department_id FROM faculty_profiles WHERE faculty_id = :facultyId', { facultyId });
   if (Object.values(STAFF_RECORD_OF).includes(String(me?.email).toLowerCase())) return 'vp_approved';
   if (me?.role_id === PRINCIPAL_ROLE) return 'approved';
-  return me?.role_id === 7 ? 'hod_approved' : 'pending';
+  return me?.role_id === 7 || !(await headOf(me?.department_id)) ? 'hod_approved' : 'pending';
 }
+
+const headOf = async (departmentId) => (await select("SELECT faculty_id id FROM faculty_profiles WHERE role_id = 7 AND status = 'active' AND department_id = :d LIMIT 1", { d: departmentId || 0 }))[0]?.id;
 
 const KIND = { cl: 'Leave', od: 'On duty', permission: 'Permission' };
 
@@ -713,7 +751,9 @@ export const getForm = asyncHandler(async (req, res) => {
   // the leave office approved in their place: only those who really signed appear on the form
   const office = detailsOf(row).office;
   const seat = (who, statuses) => !own && (office ? Boolean(detailsOf(row).signed?.[who]) : statuses.includes(row.status));
-  const hodSigned = seat('hod', ['hod_approved', 'vp_approved', ...IN_FORCE]);
+  // a department without a Head has no HOD step, so that box stays empty
+  const noHead = !row.hod_id && !detailsOf(row).signed?.hod && !(await headOf(applicant.departmentId));
+  const hodSigned = !noHead && seat('hod', ['hod_approved', 'vp_approved', ...IN_FORCE]);
   const viceSigned = seat('vice', ['vp_approved', ...IN_FORCE]);
   const principalSigned = seat('principal', IN_FORCE);
   const officers = await officerNames();
@@ -723,6 +763,7 @@ export const getForm = asyncHandler(async (req, res) => {
   const alternates = await Promise.all(hours.filter((h) => h.date <= row.to_date).map(async (h) => ({
     date: h.date, period: h.periodLabel, className: h.className, subject: h.subject, faculty: h.substitute,
     signedAt: stamp(detailsOf(row).accepted?.[h.id]),
+    accepted: h.status === 'accepted',
   })));
   const form = row.get({ plain: true });
   const details = detailsOf(form);
@@ -747,10 +788,19 @@ export const getForm = asyncHandler(async (req, res) => {
     if (signed) return { at: stamp(signed.at), by: signed.office ? signed.by : names[k] || signed.by };
     return sat[k] && alerted[k] ? { at: stamp(alerted[k].at), by: names[k] || '' } : null;
   };
+  // the digital signature is for the HOD, Vice Principal and Principal only, and only where they themselves approved
+  const hodId = hodOwn ? row.faculty_id : row.hod_id;
+  const signature = (k, shown) => (shown && !details.signed?.[k]?.office ? (k === 'hod' ? hodSignature(hodId) : officerSignature(k)) : null);
+  const signatures = {
+    hod: await signature('hod', hodOwn || (!own && given('hod'))),
+    vice: await signature('vice', isVice || (!own && given('vice'))),
+    principal: await signature('principal', own || given('principal')),
+  };
   res.set('Cache-Control', 'no-store');
   res.json({
     success: true,
     data: {
+      signatures,
       hasProof: Boolean(await StaffLeaveProof.count({ where: { form_id: row.id } })),
       signed: {
         applicant: sent,

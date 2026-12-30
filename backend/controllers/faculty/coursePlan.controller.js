@@ -40,13 +40,14 @@ async function nominalRoll(classId) {
   const students = await Student.findAll({
     ...studentsOf(classId),
     attributes: ['rollNumber', 'studentId', 'firstName', 'lastName'],
-    order: [['rollNumber', 'ASC'], ['studentId', 'ASC']],
     raw: true,
   });
+  // the university register number is the long one (9210...); a class roll number such as 1, 2 is not it
+  const registerNo = (s) => [s.studentId, s.rollNumber].find((n) => /^\d{10,}$/.test(n || '')) || s.studentId || s.rollNumber;
   return students.map((s) => ({
-    registerNumber: s.rollNumber || s.studentId,
+    registerNumber: registerNo(s),
     name: [s.firstName, s.lastName].map((part) => String(part || '').trim()).filter((part) => /[a-z]/i.test(part)).join(' '),
-  }));
+  })).sort((a, b) => String(a.registerNumber).localeCompare(String(b.registerNumber), 'en', { numeric: true }));
 }
 
 const summary = async (assignment) => {

@@ -85,8 +85,11 @@ export function WeekGrid({ days, periods, entries, changesFor }: {
                   <td key={p.id}>
                     <button type="button"
                       onClick={() => setOpen({ title: `${day} · ${p.label} ${range(p) && `(${range(p)})`}`, entries: found, live })}
-                      className={`relative h-9 w-full min-w-[56px] truncate rounded-xl border px-2 text-xs font-semibold transition hover:shadow ${found[0].lab ? 'border-green-200 bg-green-50 text-green-900' : 'border-primary/20 bg-primary/5 text-gray-800'} ${live ? 'ring-2 ring-green-500' : ''}`}>
-                      {found.map((e) => cellName(e, typed)).join(' / ')}
+                      className={`relative flex h-9 w-full min-w-[56px] items-stretch overflow-hidden rounded-xl border border-gray-200 text-xs font-semibold transition hover:shadow ${live ? 'ring-2 ring-green-500' : ''}`}>
+                      {/* one box for the hour, split when it holds a lecture and a lab */}
+                      {[...new Map(found.map((e) => [e.lab && found.length > 1 && !/LAB$/.test(cellName(e, typed)) ? `${cellName(e, typed)} LAB` : cellName(e, typed), !!e.lab]))].map(([text, lab], i) => (
+                        <span key={text} className={`flex min-w-0 flex-1 items-center justify-center truncate px-1 ${i ? 'border-l border-white' : ''} ${lab ? 'bg-green-50 text-green-900' : 'bg-primary/5 text-gray-800'}`}>{text}</span>
+                      ))}
                       {live && <span aria-label="Live now" className="absolute right-1 top-1 h-2 w-2 animate-pulse rounded-full bg-green-500" />}
                     </button>
                     {note}

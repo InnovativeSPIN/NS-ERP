@@ -771,8 +771,8 @@ export const getAllMasterPeriodSlots = asyncHandler(async (req, res, next) => {
 });
 
 /**
- * @desc    Classes being taught right now. Students see their own class; faculty and department heads
- *          see their department's classes and any class they themselves are teaching.
+ * @desc    Classes being taught right now, with who is taking them. Students see their own class, faculty the
+ *          ones they are taking, and only the Head of Department all of the department's.
  * @route   GET /api/v1/timetable-display/live
  */
 // ponytail: reads the weekly timetable, not date-specific substitutions; add the overlay join if those matter here
@@ -784,9 +784,9 @@ export const getLiveClasses = asyncHandler(async (req, res) => {
   const holiday = await Holiday.count({ where: { date: new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(now) } });
 
   const student = req.user.role === 'student' ? await models.Student.findByPk(req.user.id) : null;
-  const scope = req.user.role === 'student'
-    ? 'c.id = :classId'
-    : '(c.department_id = :department OR COALESCE(o.substitute_faculty_id, s.faculty_id) = :faculty)';
+  const mine = 'COALESCE(o.substitute_faculty_id, s.faculty_id) = :faculty';
+  const scope = req.user.role === 'student' ? 'c.id = :classId'
+    : String(req.user.role).replace(/-/g, '') === 'departmentadmin' ? `(c.department_id = :department OR ${mine})` : mine;
   const classes = holiday ? [] : await sequelize.query(
     `SELECT c.id classId, c.name className, sub.subject_name subject, sub.subject_code code, f.Name faculty, s.room,
             TIME_FORMAT(${sqlTime('m.semester', 's.period_slot_id', 'start')}, '%H:%i') start, TIME_FORMAT(${sqlTime('m.semester', 's.period_slot_id', 'end')}, '%H:%i') end
@@ -807,7 +807,14 @@ export const getLiveClasses = asyncHandler(async (req, res) => {
       },
     });
 
-  res.json({ success: true, data: classes });
+  // a lecture and a lab running together are one box for the class
+  const byClass = new Map();
+  for (const row of classes) {
+    const seen = byClass.get(row.classId);
+    if (!seen) byClass.set(row.classId, row);
+    else for (const key of ['subject', 'code', 'faculty', 'room']) seen[key] = [...new Set([seen[key], row[key]].filter(Boolean).join(' / ').split(' / '))].join(' / ') || null;
+  }
+  res.json({ success: true, data: [...byClass.values()] });
 });
 
 /**
@@ -823,7 +830,7 @@ export const getTimetableChanges = asyncHandler(async (req, res, next) => {
   if (student && kind !== 'class') return next(new ErrorResponse('Not authorized to access this route', 403));
   const id = Number(student ? req.user.classId : req.params.id === 'me' ? req.user.faculty_id : req.params.id) || 0;
   const rows = await sequelize.query(
-    `SELECT DATE_FORMAT(o.overlay_date, '%Y-%m-%d') date, o.period_slot_id periodSlotId, tm.break_period_ids breakIds,
+    `SELECT DISTINCT DATE_FORMAT(o.overlay_date, '%Y-%m-%d') date, o.period_slot_id periodSlotId, tm.break_period_ids breakIds,
             CONCAT_WS(' ', c.name, c.section) className, sub.subject_name subject,
             was.Name original, now.Name substitute, o.substitute_faculty_id substituteId
        FROM timetable_overlay o
@@ -835,7 +842,7 @@ export const getTimetableChanges = asyncHandler(async (req, res, next) => {
        LEFT JOIN faculty_profiles now ON now.faculty_id = o.substitute_faculty_id
       WHERE o.status = 'active' AND DATE(o.overlay_date) >= :today
         AND ${kind === 'class' ? 'tm.class_id = :id' : '(tms.faculty_id = :id OR o.substitute_faculty_id = :id)'}
-      ORDER BY o.overlay_date, o.period_slot_id`,
+      ORDER BY date, periodSlotId`,
     { replacements: { id, today: todayLocal() }, type: QueryTypes.SELECT }
   );
   res.set('Cache-Control', 'no-store');

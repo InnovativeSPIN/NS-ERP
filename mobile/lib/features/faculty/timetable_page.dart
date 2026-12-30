@@ -67,6 +67,14 @@ class _State extends ConsumerState<FacultyTimetablePage> {
             }
           }
           rows.sort((a, b) => '${a['period']['startTime']}'.compareTo('${b['period']['startTime']}'));
+          // a lecture and a lab of one class in the same hour are one row
+          final hours = <String, List<Map<String, dynamic>>>{};
+          for (final r in rows) {
+            hours.putIfAbsent('${r['period']['id']}|${r['className']}', () => []).add(r);
+          }
+          final grouped = hours.values.toList();
+          String what(Map<String, dynamic> r) =>
+              '${shortName(typed, r['subject']['code'], r['subject']['name'])}  •  ${r['subject']['name']}${r['sessionType'] == 'lab' ? ' (Lab)' : ''}';
           final changes = ref.watch(widget.classId == null ? timetableChangesProvider : classTimetableChangesProvider(widget.classId!)).value ?? const [];
           final altered = changesOn(changes, _days[_day]);
           // hours this teacher covers that day are extra: they are not in their own rows
@@ -120,11 +128,11 @@ class _State extends ConsumerState<FacultyTimetablePage> {
                       ? const EmptyState(icon: Icons.free_breakfast_outlined, title: 'No classes this day')
                       : ListView.separated(
                           padding: const EdgeInsets.all(16),
-                          itemCount: rows.length + covers.length,
+                          itemCount: grouped.length + covers.length,
                           separatorBuilder: (_, __) => const SizedBox(height: 10),
                           itemBuilder: (_, i) {
-                            if (i >= rows.length) {
-                              final c = covers[i - rows.length];
+                            if (i >= grouped.length) {
+                              final c = covers[i - grouped.length];
                               return Card(
                                 child: ListTile(
                                   leading: CircleAvatar(
@@ -136,7 +144,7 @@ class _State extends ConsumerState<FacultyTimetablePage> {
                                 ),
                               );
                             }
-                            final r = rows[i];
+                            final r = grouped[i].first;
                             return Card(
                               child: ListTile(
                                 leading: CircleAvatar(
@@ -144,12 +152,17 @@ class _State extends ConsumerState<FacultyTimetablePage> {
                                   child: Text('${r['period']['label']}',
                                       style: const TextStyle(color: AppColors.maroon, fontWeight: FontWeight.w800)),
                                 ),
-                                title: Text('${shortName(typed, r['subject']['code'], r['subject']['name'])}  •  ${r['subject']['name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                                title: Row(children: [
+                                  for (final (n, x) in grouped[i].indexed)
+                                    Expanded(
+                                        child: Padding(
+                                            padding: EdgeInsets.only(left: n == 0 ? 0 : 8),
+                                            child: Text(what(x), style: const TextStyle(fontWeight: FontWeight.w700)))),
+                                ]),
                                 subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                                   Text(
                                       '${r['className']}  •  ${_hm(r['period']['startTime'])} - ${_hm(r['period']['endTime'])}'
                                       '${widget.source != null && r['faculty'] is Map ? '  •  ${r['faculty']['name']}' : ''}'
-                                      '${r['sessionType'] == 'lab' ? '  •  Lab' : ''}'
                                       '${r['room'] != null ? '  •  ${r['room']}' : ''}'),
                                   for (final c in altered)
                                     if (c['mine'] != true && c['periodSlotId'] == r['period']['id']) changeLine(c),

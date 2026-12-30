@@ -11,6 +11,7 @@ import 'package:image_picker/image_picker.dart';
 import '../core/api.dart';
 import '../core/session.dart';
 import '../core/theme.dart';
+import 'staff/signature_card.dart';
 import '../core/widgets.dart';
 import 'faculty/profile_page.dart';
 
@@ -126,6 +127,7 @@ class AccountProfilePage extends ConsumerWidget {
                   row(Icons.verified_user_outlined, 'Role', role),
                 ])),
             const SizedBox(height: 12),
+            const SignatureCard(),
             FilledButton.icon(
               onPressed: () => context.push(user.isExamCell ? '/exam/change-password' : '/account/change-password'),
               icon: const Icon(Icons.lock_outline),

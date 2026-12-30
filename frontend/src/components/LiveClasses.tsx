@@ -27,7 +27,7 @@ export function LiveClasses({ className = '' }: { className?: string }) {
               <p className="font-semibold text-gray-900">{c.className}</p>
               <p className="text-gray-800">{c.subject || c.code}</p>
               <p className="text-xs text-gray-600">
-                {[c.faculty, c.room, `${formatPeriodTime(c.start)} – ${formatPeriodTime(c.end)}`].filter(Boolean).join(' · ')}
+                {[c.faculty && `Staff: ${c.faculty}`, c.room, `${formatPeriodTime(c.start)} – ${formatPeriodTime(c.end)}`].filter(Boolean).join(' · ')}
               </p>
             </li>
           ))}

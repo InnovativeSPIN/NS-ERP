@@ -88,10 +88,17 @@ class _TimetablePageState extends ConsumerState<TimetablePage> {
                   const Padding(
                       padding: EdgeInsets.symmetric(vertical: 24),
                       child: Center(child: Text('No classes', style: TextStyle(color: AppColors.muted)))),
-                for (final s in today) ...[
-                  Padding(padding: const EdgeInsets.only(bottom: 10), child: _SlotCard(slot: s)),
+                // one row for each hour; a lecture and a lab of the same hour sit side by side in it
+                for (final id in {for (final s in today) _p(s)['id']}) ...[
+                  Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: IntrinsicHeight(
+                        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                          for (final (i, s) in today.where((s) => _p(s)['id'] == id).indexed) Expanded(child: _SlotCard(slot: s, time: i == 0)),
+                        ]),
+                      )),
                   for (final c in altered)
-                    if (c['periodSlotId'] == _p(s)['id']) Padding(padding: const EdgeInsets.fromLTRB(8, 0, 8, 10), child: changeLine(c)),
+                    if (c['periodSlotId'] == id) Padding(padding: const EdgeInsets.fromLTRB(8, 0, 8, 10), child: changeLine(c)),
                 ],
                 Card(
                   child: Column(children: [
@@ -130,7 +137,8 @@ String _personName(dynamic p) {
 
 class _SlotCard extends ConsumerWidget {
   final Map<String, dynamic> slot;
-  const _SlotCard({required this.slot});
+  final bool time; // the hour is written once in a split row
+  const _SlotCard({required this.slot, this.time = true});
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final typed = ref.watch(shortNamesProvider).value ?? const <String, dynamic>{};
@@ -142,7 +150,7 @@ class _SlotCard extends ConsumerWidget {
     return Card(
       child: IntrinsicHeight(
         child: Row(children: [
-          Container(
+          if (time) Container(
             width: 84,
             padding: const EdgeInsets.all(12),
             decoration: const BoxDecoration(
@@ -162,7 +170,7 @@ class _SlotCard extends ConsumerWidget {
             child: Padding(
               padding: const EdgeInsets.all(14),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(subj?['name']?.toString() ?? 'Free period',
+                Text('${subj?['name'] ?? 'Free period'}${'${slot['sessionType']}'.contains('lab') ? '  (Lab)' : ''}',
                     style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
                 if (subj?['code'] != null)
                   Text('${shortName(typed, subj!['code'], subj['name'])}  •  ${subj['code']}',

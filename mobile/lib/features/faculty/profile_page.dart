@@ -11,6 +11,7 @@ import '../../core/api.dart';
 import '../../core/session.dart';
 import '../../core/form_page.dart';
 import '../../core/theme.dart';
+import '../staff/signature_card.dart';
 import '../../core/widgets.dart';
 import 'data.dart';
 
@@ -133,6 +134,7 @@ class FacultyProfilePage extends ConsumerWidget {
                 OutlinedButton.icon(onPressed: removePhoto, icon: const Icon(Icons.delete_outline, size: 16), label: const Text('Remove')),
             ]),
             const SizedBox(height: 16),
+            const SignatureCard(),
             SectionCard(title: 'Work', icon: Icons.badge_outlined, child: Column(children: [
               row('Staff code', m['faculty_college_code']),
               row('AICTE ID', m['AICTE_ID']),

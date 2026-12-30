@@ -6,6 +6,7 @@ import * as a from '../controllers/faculty/leaveOffice.controller.js';
 const router = express.Router();
 router.use(protect);
 router.get('/me', c.getMine);
+router.route('/signature').get(c.getSignature).put(c.saveSignature).delete(c.deleteSignature);
 router.get('/overview', c.getOverview);
 router.get('/approvals', c.getApprovals);
 router.get('/periods', c.getPeriods);

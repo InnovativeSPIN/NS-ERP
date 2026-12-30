@@ -20,6 +20,7 @@ const button = 'rounded-md border border-gray-300 bg-white px-3 py-2 text-sm fon
 
 export default function SupportStaff({ canEdit = false }: { canEdit?: boolean }) {
   const [people, reload] = useLiveData<Person[]>('/support-staff', []);
+  const [allDepartments] = useLiveData<{ short_name: string }[]>('/departments', []);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
   const [department, setDepartment] = useState('');
@@ -145,7 +146,9 @@ export default function SupportStaff({ canEdit = false }: { canEdit?: boolean })
                   name: key, value: open[key] ?? '', disabled: !canEdit, className: `${input} mt-1 block w-full disabled:bg-gray-50`,
                   onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setOpen({ ...open, [key]: e.target.value }),
                 };
-                const options = key === 'category' ? CATEGORIES : key === 'status' ? ['active', 'inactive'] : key === 'gender' ? ['', 'Male', 'Female'] : null;
+                const options = key === 'category' ? CATEGORIES : key === 'status' ? ['active', 'inactive'] : key === 'gender' ? ['', 'Male', 'Female']
+                  // the saved one stays in the list even before the departments arrive
+                  : key === 'department' ? [...new Set(['', ...allDepartments.map((d) => d.short_name), open.department ?? ''])] : null;
                 return (
                   <label key={key} className={`text-sm font-medium text-gray-700 ${key === 'address' ? 'sm:col-span-2' : ''}`}>
                     {label}

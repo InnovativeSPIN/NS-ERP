@@ -53,10 +53,16 @@ export async function periodsFor(facultyId, window) {
 
 /** Who teaches these classes, from any department: faculty_id -> Set of class ids (timetable and subject allocation). */
 export async function handlersOf(classIds) {
+  // the same year of a department can have more than one class record, so their staff count together
   const rows = classIds.length ? await select(
-    `SELECT s.faculty_id id, m.class_id classId FROM timetable_master_slots s
-       JOIN timetable_master m ON m.id = s.master_id AND m.status = 'active' WHERE m.class_id IN (:classIds) AND s.faculty_id IS NOT NULL
-     UNION SELECT faculty_id, class_id FROM faculty_subject_assignments WHERE class_id IN (:classIds) AND status = 'active'`, { classIds }) : [];
+    `WITH same AS (SELECT c.id classId, o.id other FROM classes c JOIN classes o
+                     ON o.id = c.id OR (o.department_id = c.department_id AND CEIL(o.semester / 2) = CEIL(c.semester / 2)
+                                        AND COALESCE(o.section, '') = COALESCE(c.section, ''))
+                    WHERE c.id IN (:classIds))
+     SELECT s.faculty_id id, same.classId FROM same
+       JOIN timetable_master m ON m.class_id = same.other AND m.status = 'active'
+       JOIN timetable_master_slots s ON s.master_id = m.id WHERE s.faculty_id IS NOT NULL
+     UNION SELECT a.faculty_id, same.classId FROM same JOIN faculty_subject_assignments a ON a.class_id = same.other AND a.status = 'active'`, { classIds }) : [];
   const out = new Map();
   for (const r of rows) out.set(r.id, (out.get(r.id) || new Set()).add(r.classId));
   return out;

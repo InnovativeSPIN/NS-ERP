@@ -54,8 +54,17 @@ async function draw(doc: jsPDF, id: number | string) {
       const [, name, at] = boxes[column.index];
       const middle = cell.x + cell.width / 2;
       doc.setFont('times', 'normal').setFontSize(8).setTextColor(20);
-      doc.text(name || '', middle, cell.y + 10, { align: 'center', maxWidth: cell.width - 3 });
-      doc.text(at, middle, cell.y + 19, { align: 'center' });
+      // the HOD alone signs with a picture, above the name and time
+      const image = column.index === boxes.length - 1 ? d.signatures?.hod : null;
+      let pictured = false;
+      if (image) try {
+        const p = doc.getImageProperties(image);
+        const scale = Math.min((cell.width - 6) / p.width, 10 / p.height);
+        doc.addImage(image, p.fileType, middle - (p.width * scale) / 2, cell.y + 2, p.width * scale, p.height * scale);
+        pictured = true;
+      } catch { /* the name and time still print */ }
+      doc.text(name || '', middle, cell.y + (pictured ? 16 : 10), { align: 'center', maxWidth: cell.width - 3 });
+      doc.text(at, middle, cell.y + (pictured ? 22 : 19), { align: 'center' });
     },
   });
   return `Student Leave Form - ${student} - ${d.startDate}.pdf`;

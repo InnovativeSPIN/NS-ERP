@@ -51,11 +51,21 @@ const save = async (write) => {
   }
 };
 
-/** A support worker with a login keeps the same name, post, phone and status there. */
-async function syncLogin(row, status = row.status) {
+const departmentOf = async (code) => {
+  if (!code) return null;
+  const found = await models.Department.findOne({ where: { short_name: code }, attributes: ['id'] });
+  if (!found) throw new ErrorResponse('Choose a department from the list', 400);
+  return found.id;
+};
+
+/**
+ * A support worker with a login keeps the same name, post, phone and status there. The department too:
+ * their leave goes to the HOD of the department on the login. `departmentId` undefined leaves it as it is.
+ */
+async function syncLogin(row, status = row.status, departmentId) {
   if (!row.faculty_id) return;
   await models.Faculty.update(
-    { Name: row.name, designation: row.designation, phone_number: row.phone, status: status === 'active' ? 'active' : 'retired' },
+    { Name: row.name, designation: row.designation, phone_number: row.phone, status: status === 'active' ? 'active' : 'retired', department_id: departmentId },
     { where: { faculty_id: row.faculty_id }, hooks: false });
 }
 
@@ -131,14 +141,19 @@ router.get('/export', viewers, asyncHandler(async (req, res) => {
 }));
 
 router.post('/', editors, asyncHandler(async (req, res) => {
-  const data = await save(() => SupportStaff.create(values(req.body)));
+  const body = values(req.body);
+  await departmentOf(body.department);
+  const data = await save(() => SupportStaff.create(body));
   res.status(201).json({ success: true, data });
 }));
 
 router.put('/:id', editors, asyncHandler(async (req, res) => {
   const row = await find(req.params.id);
-  await save(() => row.update(values(req.body)));
-  await syncLogin(row);
+  const body = values(req.body);
+  // checked before saving; a department that was not sent is not touched
+  const departmentId = 'department' in body ? await departmentOf(body.department) : undefined;
+  await save(() => row.update(body));
+  await syncLogin(row, row.status, departmentId);
   res.json({ success: true, data: row });
 }));
 

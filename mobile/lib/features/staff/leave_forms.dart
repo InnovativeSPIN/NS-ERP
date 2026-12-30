@@ -163,6 +163,10 @@ Future<String?> _ask(BuildContext context, String title, {String? label, bool re
 Widget _tiles(_Row s) => Wrap(spacing: 8, runSpacing: 8, children: [
       for (final (label, key) in const [('CL this month', 'clThisMonth'), ('Overall CL', 'overallCl'), ('Loss of pay', 'lopYear'), ('On duty', 'odYear'), ('Permission left', 'permissionThisMonth')])
         Chip(label: Text('$label: ${s[key]}')),
+      // leave is mostly asked for ahead, so the coming month is shown too
+      if (s['next'] case final Map n)
+        Text('Next month (${n['month']}): CL left ${n['clThisMonth']}, LOP ${n['lopThisMonth']}, OD ${n['odThisMonth']}, permission left ${n['permissionThisMonth']}',
+            style: const TextStyle(fontSize: 12, color: AppColors.muted)),
     ]);
 
 String _splitText(dynamic split) => [

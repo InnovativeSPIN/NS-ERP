@@ -1,4 +1,5 @@
 // The college's staff leave, on-duty and permission forms, filled in: the same PDF the website makes.
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart' show rootBundle;
@@ -31,8 +32,9 @@ pw.Widget _grid(List<List<dynamic>> rows, {List<double>? widths, bool Function(i
       ],
     );
 
-/// Who approved, with the date and time.
-pw.Widget _signed(dynamic at, dynamic by) => pw.Column(mainAxisSize: pw.MainAxisSize.min, children: [
+/// The signature picture where there is one, then who approved and when.
+pw.Widget _signed(dynamic at, dynamic by, dynamic image) => pw.Column(mainAxisSize: pw.MainAxisSize.min, children: [
+      if (at != null && image != null) pw.SizedBox(height: 22, child: pw.Image(pw.MemoryImage(base64Decode('$image'.split(',').last)), fit: pw.BoxFit.contain)),
       if (at != null && '${by ?? ''}'.isNotEmpty) pw.Text(_t(by), textAlign: pw.TextAlign.center, style: const pw.TextStyle(fontSize: 6.5)),
       if (at != null) pw.Text(_t(at), style: const pw.TextStyle(fontSize: 6.5)),
     ]);
@@ -41,7 +43,7 @@ pw.Widget _heading(String text) => pw.Container(
     decoration: pw.BoxDecoration(border: pw.Border.all(color: _blue, width: 0.7)), alignment: pw.Alignment.center, child: _cell(text, bold: true));
 
 /// Signature boxes, three in a row: the name and time above each label.
-pw.Widget _signs(List<List<(String, dynamic)>> rows) => _grid([
+pw.Widget _signs(List<List<(String, dynamic)>> rows, [Map images = const {}]) => _grid([
       for (final row in rows)
         [
           for (final (label, signed) in row)
@@ -49,7 +51,7 @@ pw.Widget _signs(List<List<(String, dynamic)>> rows) => _grid([
               height: 58,
               padding: const pw.EdgeInsets.all(3),
               child: pw.Column(mainAxisAlignment: pw.MainAxisAlignment.end, children: [
-                _signed(signed?['at'], signed?['by']),
+                _signed(signed?['at'], signed?['by'], images[label]),
                 pw.Text(label, style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold, color: _blue)),
               ]),
             ),
@@ -139,7 +141,7 @@ Future<void> _addForm(pw.Document doc, Map data) async {
           for (final a in alternates)
             [
               _day(a['date']), a['period'], a['className'], a['faculty'],
-              a['signedAt'] == null ? '' : 'Approved by ${a['faculty']}',
+              a['accepted'] == true || a['signedAt'] != null ? 'Approved by ${a['faculty']}' : '',
             ],
           if (alternates.isEmpty) ['', '', '', '', ''],
         ], widths: [2, 1, 2, 3, 3], bold: (r, c) => r == 0),
@@ -153,7 +155,7 @@ Future<void> _addForm(pw.Document doc, Map data) async {
       ],
       if (kind == 'permission')
         for (final a in alternates)
-          if (a['signedAt'] != null) pw.Text(_t('Period ${a['period']}: Approved by ${a['faculty']}'), style: const pw.TextStyle(fontSize: 7)),
+          if (a['accepted'] == true || a['signedAt'] != null) pw.Text(_t('Period ${a['period']}: Approved by ${a['faculty']}'), style: const pw.TextStyle(fontSize: 7)),
       _signs(data['byPrincipal'] == true
           ? [principalRow]
           : kind == 'permission'
@@ -161,7 +163,7 @@ Future<void> _addForm(pw.Document doc, Map data) async {
               : [
                   [('Signature of the Applicant', t['applicant']), ('HOD', t['hod']), ('Vice Principal', t['vice'])],
                   [('Principal', t['principal']), ('Joint Secretary', null), ('Secretary', null)],
-                ]),
+                ], {'HOD': data['signatures']?['hod'], 'Vice Principal': data['signatures']?['vice'], 'Principal': data['signatures']?['principal']}),
       // approved by the leave office for whoever had not signed yet
       if (office != null)
         pw.Padding(
@@ -223,7 +225,7 @@ Future<Uint8List> studentLeavePdf(List<Map> leaves) async {
             ('Class Incharge', {'at': stamp(d['class_incharge_approval_date']), 'by': d['classInchargeApprover']?['Name']}),
             ('HOD', {'at': stamp(d['department_admin_approval_date']), 'by': d['deptAdminApprover']?['Name']}),
           ],
-        ]),
+        ], {'HOD': d['signatures']?['hod']}),
       ],
     ));
   }

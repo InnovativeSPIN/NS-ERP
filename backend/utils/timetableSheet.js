@@ -108,8 +108,9 @@ function classSheet({ master, periods, slots }) {
   }
   const lessons = (day, c) => {
     const here = slots.filter((s) => s.day === day && s.period === c.period && s.type !== 'break');
-    const names = [...new Set(here.map(acronym).filter(Boolean))];
-    return names.length ? [names.join('/') + (here.some(isLab) ? ' LAB' : '')] : [];
+    // a lecture and a lab in one hour share the box: "JAVA/JAVA LAB"
+    const names = [...new Set(here.filter(acronym).map((s) => acronym(s) + (isLab(s) && !/LAB$/.test(acronym(s)) ? ' LAB' : '')))];
+    return names.length ? [names.join('/')] : [];
   };
   const rooms = slots.map((s) => s.room).filter(Boolean);
   const room = master.room || rooms.sort((a, b) => rooms.filter((r) => r === b).length - rooms.filter((r) => r === a).length)[0] || '';

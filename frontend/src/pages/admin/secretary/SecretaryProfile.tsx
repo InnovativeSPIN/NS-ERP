@@ -1,3 +1,4 @@
+import { SignatureCard } from '@/components/common/SignatureCard';
 import { useState, useRef, useEffect } from "react";
 import ProfilePhotoControl from '@/components/common/ProfilePhotoControl';
 import { useAuth } from "@/contexts/AuthContext";
@@ -4132,6 +4133,7 @@ export default function SecretaryProfile() {
           </Tabs>
         </motion.div>
       </div>
+      <SignatureCard />
     </AdminLayout>
   );
 }
