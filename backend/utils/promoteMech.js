@@ -8,8 +8,6 @@ import { isCurrentBatch } from '../services/promotionAll.js';
 const KEY = 'mech_even_sem_2026';
 // after the even semester ends this must never run (say, on a freshly restored database)
 const LAST_DAY = new Date(2027, 4, 1);
-// second to fourth years' attendance in the new semester starts here
-const ATTENDANCE_FROM = '2027-01-04';
 
 export async function promoteMech(now = new Date()) {
   if (now >= LAST_DAY || await models.SystemSetting.findByPk(KEY)) return;
@@ -27,12 +25,7 @@ export async function promoteMech(now = new Date()) {
 
   await sequelize.transaction(async (transaction) => {
     for (const group of odd.values()) {
-      const { runId } = await promote(group, 'Server update 2026-12-31', transaction);
-      const moved = await models.StudentSemesterHistory.findAll({ where: { runId }, attributes: ['toClassId', 'toSemester'], raw: true, transaction });
-      for (const classId of new Set(moved.filter((m) => m.toSemester >= 3).map((m) => m.toClassId).filter(Boolean))) {
-        await sequelize.query('INSERT IGNORE INTO attendance_starts (class_id, start_date) VALUES (:classId, :from)',
-          { replacements: { classId, from: ATTENDANCE_FROM }, transaction });
-      }
+      await promote(group, 'Server update 2026-12-31', transaction);
     }
     // empty odd-semester classes left over from earlier set-ups would still be listed as current
     await sequelize.query(`UPDATE classes c SET c.status = 'inactive' WHERE c.department_id = :d AND c.status = 'active' AND c.semester % 2 = 1

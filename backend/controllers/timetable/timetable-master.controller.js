@@ -1,4 +1,3 @@
-import { setAttendanceStart } from '../../utils/attendanceStart.js';
 import { notify, pageFor } from '../../utils/webPush.js';
 import ErrorResponse from '../../utils/errorResponse.js';
 import asyncHandler from '../../middleware/async.js';
@@ -340,9 +339,6 @@ export const updateTimetableMaster = asyncHandler(async (req, res, next) => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || Number.isNaN(Date.parse(from))) return next(new ErrorResponse('Choose the effective from date', 400));
     updates.effective_from = from;
   }
-  // the phone's edit form always sends the date: only a different one moves the start of attendance
-  const newStart = updates.effective_from && updates.effective_from !== new Date(timetable.effective_from).toISOString().slice(0, 10) ? updates.effective_from : null;
-
   // If any coordinator is being assigned, validate they belong to the department
   if (Object.keys(coordinatorUpdates).length > 0) {
     const departmentId = timetable.department_id;
@@ -369,7 +365,6 @@ export const updateTimetableMaster = asyncHandler(async (req, res, next) => {
 
   // Update timetable
   await timetable.update(updates);
-  const attendance = newStart ? await setAttendanceStart(timetable.class_id, newStart) : null;
 
   // Sync faculty flags based on new assignments
   if (Object.keys(coordinatorUpdates).length > 0) {
@@ -425,7 +420,7 @@ export const updateTimetableMaster = asyncHandler(async (req, res, next) => {
 
   res.status(200).json({
     success: true,
-    message: attendance ? `Saved. Attendance starts on ${newStart.split('-').reverse().join('-')}: ${attendance.moved} earlier record(s) filed under the previous semester, ${attendance.restored} brought back.` : 'Timetable master updated successfully',
+    message: 'Timetable master updated successfully',
     data: result,
   });
 });

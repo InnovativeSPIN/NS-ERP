@@ -366,7 +366,7 @@ class TimetableMastersPage extends ConsumerWidget {
           'from': '${t['effective_from'] ?? ''}'.split('T').first,
           'revision_no': t['revision_no'] ?? '',
         },
-        fields: [const Field('name', 'Timetable name (empty: class name)'), const Field('from', 'Effective from (changing it restarts attendance)', kind: FieldKind.date), ..._coordinators(staff), const Field('revision_no', 'Revision number')],
+        fields: [const Field('name', 'Timetable name (empty: class name)'), const Field('from', 'Effective from', kind: FieldKind.date), ..._coordinators(staff), const Field('revision_no', 'Revision number')],
         onSave: (v, _) => Api.instance.patch('$_base/${t['id']}', data: {
           if (v['name'] != '${t['name'] ?? ''}') 'name': v['name'],
           if (v['from']!.isNotEmpty) 'effective_from': v['from'],
