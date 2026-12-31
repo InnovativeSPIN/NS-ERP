@@ -35,3 +35,16 @@ export async function archiveExistingSubjectsOnce() {
   await models.SystemSetting.upsert({ key, value: { archived: n, at: new Date().toISOString() } });
   console.log(`Subjects: ${n} existing subjects moved to past records`);
 }
+
+/**
+ * Once: takes back the archiving of subjects, which on the college server hid current-semester, M.E. and past course
+ * details. Subjects taught only to classes that promotion has closed still list as earlier. The ids are kept.
+ */
+export async function restoreArchivedSubjectsOnce() {
+  const key = 'subjects_restored_2026';
+  if (await models.SystemSetting.findByPk(key)) return;
+  const ids = (await models.Subject.findAll({ where: { status: 'archived' }, attributes: ['id'], raw: true })).map((r) => r.id);
+  if (ids.length) await models.Subject.update({ status: 'active' }, { where: { id: ids }, hooks: false });
+  await models.SystemSetting.create({ key, value: { ids, at: new Date().toISOString() } });
+  console.log(`Subjects: ${ids.length} hidden subject(s) shown again`);
+}

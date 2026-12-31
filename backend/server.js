@@ -127,7 +127,7 @@ import { firstYearToSH } from './utils/firstYear.js';
 import { ensureRecordLock } from './utils/recordLock.js';
 import { expireLeavesDaily } from './utils/expireLeaves.js';
 import { ensureLeaveAdmin } from './utils/leaveAdmin.js';
-import { archiveExistingSubjectsOnce } from './utils/archiveSubjects.js';
+import { archiveExistingSubjectsOnce, restoreArchivedSubjectsOnce } from './utils/archiveSubjects.js';
 import { dropSingleSectionLettersOnce } from './utils/classNames.js';
 initModels();
 
@@ -168,6 +168,7 @@ connectDB().then(async () => {
   await resetHodLeave().catch((err) => console.error('IT HOD leave not reset:', err.message));
   await ensureLeaveAdmin().catch((err) => console.error('Leave Admin not added:', err.message));
   await archiveExistingSubjectsOnce();
+  await restoreArchivedSubjectsOnce().catch((err) => console.error('Hidden subjects not restored:', err.message));
   await dropSingleSectionLettersOnce();
   console.log('Database connected successfully');
   startScheduler();
