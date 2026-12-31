@@ -4,7 +4,6 @@ import { models } from '../../models/index.js';
 import { Op } from 'sequelize';
 import { notifyClassIncharge, notifyStudentPortfolioResult } from '../../utils/portfolioNotification.js';
 import getAssignedClassIdForFaculty from '../../utils/getAssignedClassIdForFaculty.js';
-import { limit, studentEventSql } from '../../utils/pastRecords.js';
 const { StudentSport, StudentEvent, Student, User, Faculty, TimetableMaster } = models;
 
 const getStudentId = async (userOrId, next) => {
@@ -192,7 +191,7 @@ export const getMyEvents = asyncHandler(async (req, res, next) => {
     if (req.query.approvalStatus) where.approvalStatus = req.query.approvalStatus;
 
     const events = await StudentEvent.findAll({
-        where: limit(req.user, where, studentEventSql(`\`${StudentEvent.name}\``)),
+        where,
         include: [{ model: Faculty, as: 'approvedBy', attributes: [['Name', 'name']] }],
         order: [['eventDate', 'DESC']]
     });
@@ -315,7 +314,7 @@ export const getClassInchargeEvents = asyncHandler(async (req, res, next) => {
     if (approvalStatus) where.approvalStatus = approvalStatus;
 
     const events = await StudentEvent.findAll({
-        where: limit(req.user, where, studentEventSql(`\`${StudentEvent.name}\``)),
+        where,
         include: [
             {
                 model: Student,

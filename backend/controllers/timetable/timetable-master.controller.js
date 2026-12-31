@@ -5,7 +5,6 @@ import asyncHandler from '../../middleware/async.js';
 import { models, sequelize } from '../../models/index.js';
 import { Op, QueryTypes, DataTypes } from 'sequelize';
 import { usualBreakIds } from '../../utils/hourLabels.js';
-import { limit as current, openClassSql, seesPast, isClosedClass } from '../../utils/pastRecords.js';
 
 const {
   TimetableMaster,
@@ -214,11 +213,9 @@ export const getTimetableMasters = asyncHandler(async (req, res, next) => {
 
   where.id = { [Op.notIn]: sequelize.literal('(SELECT master_id FROM deleted_timetables)') };
 
-  // timetables of classes closed by promotion are past
-  const shown = current(req.user, where, openClassSql(`\`${TimetableMaster.name}\`.\`class_id\``));
-  const total = await TimetableMaster.count({ where: shown });
+  const total = await TimetableMaster.count({ where });
   const timetables = await TimetableMaster.findAll({
-    where: shown,
+    where,
     include: [
       { model: ClassModel, as: 'class' },
       { model: Department, as: 'department' },
@@ -276,7 +273,7 @@ export const getTimetableMaster = asyncHandler(async (req, res, next) => {
     ],
   });
 
-  if (!timetable || (!seesPast(req.user) && await isClosedClass(timetable.class_id))) {
+  if (!timetable) {
     return next(new ErrorResponse(`Timetable master not found with id ${req.params.id}`, 404));
   }
 

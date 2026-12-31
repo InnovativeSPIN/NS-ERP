@@ -1,18 +1,21 @@
 // Who may see an earlier semester's records. Nothing is deleted: promotion only changes what is "current".
-// Only the super admin sees everything. Everyone else, students included, sees the current semester and
-// any arrear still standing. HODs can be given the super admin's one-day permission.
+// Admins see everything, and students see their own attendance and marks of every completed semester
+// (view only). Faculty and mentors see the current semester, plus (mentors) the just-finished semester's
+// exam results and any standing arrear. HODs need the super admin's one-day permission.
 import { Op, literal } from 'sequelize';
 import { models, sequelize } from '../models/index.js';
 
-const ADMINS = ['superadmin'];
+const ADMINS = ['superadmin', 'executiveadmin', 'academicadmin', 'examcelladmin', 'secretary'];
 export const roleKey = (user) => String(user?.role?.role_name || user?.role || '').toLowerCase().replace(/[-_\s]/g, '');
 export const seesPast = (user) => ADMINS.includes(roleKey(user));
+/** A student looking at their own attendance and marks. */
+export const ownRecords = (user, studentId) => roleKey(user) === 'student' && Number(studentId) === Number(user.id);
 
 // The conditions below are SQL, with `alias` as the table's alias. They contain no user input.
 /** The student's semester now; someone who has graduated has finished their last one. */
 const semesterOf = (studentColumn) => `(SELECT p.semester + (p.status = 'graduated') FROM student_profile p WHERE p.id = ${studentColumn})`;
 export const currentSql = (alias, studentColumn = 'student_id') => `${alias}.semester >= ${semesterOf(`${alias}.${studentColumn}`)}`;
-export const resultsSql = (alias) => `(${alias}.semester >= ${semesterOf(`${alias}.studentId`)} OR (${alias}.status = 'fail'
+export const resultsSql = (alias) => `(${alias}.semester >= ${semesterOf(`${alias}.studentId`)} - 1 OR (${alias}.status = 'fail'
   AND NOT EXISTS (SELECT 1 FROM student_marks later WHERE later.studentId = ${alias}.studentId AND later.subjectId = ${alias}.subjectId AND later.status = 'pass')))`;
 /** A leave is past once it is decided and the student has been promoted since it was made. */
 export const leaveSql = (alias) => `(${alias}.overall_status = 'pending' OR ${alias}.createdAt >= COALESCE((SELECT MAX(h.createdAt)
@@ -32,11 +35,6 @@ const promotions = (facultyColumn) => `FROM promotion_runs r JOIN faculty_profil
 export const paperSql = (alias) => `(${alias}.status <> 'approved' OR NOT EXISTS (SELECT 1 ${promotions(`${alias}.facultyId`)}
   AND r.fromSemester = ${alias}.semester AND r.createdAt >= ${alias}.createdAt))`;
 export const dutySql = (alias) => `${alias}.date >= COALESCE((SELECT DATE(MAX(r.createdAt)) ${promotions(`${alias}.facultyId`)}), '1000-01-01')`;
-
-/** Events dated before the student's last promotion, or the faculty member's department's, are past. */
-export const studentEventSql = (alias) => `${alias}.eventDate >= COALESCE((SELECT DATE(MAX(h.createdAt)) FROM student_semester_history h
-  WHERE h.studentId = ${alias}.studentId AND h.undoneAt IS NULL AND h.outcome <> 'detained'), '1000-01-01')`;
-export const facultyEventSql = (alias) => `${alias}.event_date >= COALESCE((SELECT DATE(MAX(r.createdAt)) ${promotions(`${alias}.faculty_id`)}), '1000-01-01')`;
 
 export const isClosedClass = async (classId) => (await models.Class.findByPk(classId, { attributes: ['status'], raw: true }))?.status === 'inactive';
 

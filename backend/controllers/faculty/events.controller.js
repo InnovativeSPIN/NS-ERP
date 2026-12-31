@@ -5,7 +5,6 @@ import asyncHandler from '../../middleware/async.js';
 import { models } from '../../models/index.js';
 import { Op } from 'sequelize';
 import { createOnce } from '../../utils/createOnce.js';
-import { limit, facultyEventSql } from '../../utils/pastRecords.js';
 
 const { Faculty, FacultyEvents } = models;
 
@@ -79,7 +78,7 @@ export const getMyEvents = asyncHandler(async (req, res, next) => {
         return res.status(200).json({ success: true, data: [] });
     }
 
-    const eventRows = await FacultyEvents.findAll({ where: limit(req.user, whereClause, facultyEventSql(`\`${FacultyEvents.name}\``)), order: [['event_date', 'DESC']] });
+    const eventRows = await FacultyEvents.findAll({ where: whereClause, order: [['event_date', 'DESC']] });
 
     // Normalize response: include an `id` property for frontend convenience
     const events = eventRows.map(r => {
@@ -384,7 +383,7 @@ export const getEventsByCategory = asyncHandler(async (req, res, next) => {
     const where = { category: req.params.category };
     if (req.user.faculty_id) where.faculty_id = req.user.faculty_id;
 
-    const eventRows = await FacultyEvents.findAll({ where: limit(req.user, where, facultyEventSql(`\`${FacultyEvents.name}\``)), order: [['event_date', 'DESC']] });
+    const eventRows = await FacultyEvents.findAll({ where, order: [['event_date', 'DESC']] });
 
     const events = eventRows.map(r => {
         const plain = r.get ? r.get({ plain: true }) : r;

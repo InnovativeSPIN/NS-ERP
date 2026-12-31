@@ -71,6 +71,7 @@ const navItemsByRole: Record<string, NavItem[]> = {
     { label: 'Circulars', path: '/admin/executive/announcements', icon: <Bell className="h-5 w-5" /> },
     { label: 'Reports', path: '/admin/executive/reports', icon: <FileText className="h-5 w-5" /> },
     { label: 'Hour Alteration Report', path: '/admin/executive/hour-alteration-report', icon: <FileText className="h-5 w-5" /> },
+    { label: 'Past Records', path: '/admin/executive/past-records', icon: <FileText className="h-5 w-5" /> },
     { label: 'Security', path: '/admin/change-password', icon: <ShieldCheck className="h-5 w-5" /> },
   ],
   academic: [
@@ -80,11 +81,13 @@ const navItemsByRole: Record<string, NavItem[]> = {
     { label: 'Departments', path: '/admin/academic/departments', icon: <Building2 className="h-5 w-5" /> },
     { label: 'Circulars', path: '/admin/academic/announcements', icon: <Bell className="h-5 w-5" /> },
     { label: 'Reports', path: '/admin/academic/reports', icon: <FileText className="h-5 w-5" /> },
+    { label: 'Past Records', path: '/admin/academic/past-records', icon: <FileText className="h-5 w-5" /> },
     { label: 'Security', path: '/admin/change-password', icon: <ShieldCheck className="h-5 w-5" /> },
   ],
   "exam_cell_admin": [
     { label: 'Dashboard', path: '/admin/exam-cell', icon: <LayoutDashboard className="h-5 w-5" /> },
     { label: 'Submissions', path: '/admin/exam-cell/submissions', icon: <FileText className="h-5 w-5" /> },
+    { label: 'Past Records', path: '/admin/exam-cell/past-records', icon: <FileText className="h-5 w-5" /> },
     { label: 'Results', path: '/admin/exam-cell/results', icon: <GraduationCap className="h-5 w-5" /> },
     { label: 'Notifications', path: '/admin/exam-cell/notifications', icon: <Bell className="h-5 w-5" /> },
     { label: 'Profile', path: '/admin/exam-cell/profile', icon: <User className="h-5 w-5" /> },

@@ -655,6 +655,7 @@ List<(String, List<Entry>)> principalMenu({required bool edit}) => [
         _e(Icons.event_available_outlined, 'Staff Leave Approvals', const PrincipalApprovalsPage()),
         _e(Icons.task_alt, 'Pending Approvals', pendingApprovals),
         _e(Icons.history, 'Recent Activity', activities),
+        _e(Icons.inventory_2_outlined, 'Past Records', pastRecords),
         if (edit) ...[
           _e(Icons.backup_outlined, 'Backup & Security', backup),
           _e(Icons.restore, 'Backups & Restore', const BackupsPage()),
@@ -673,6 +674,7 @@ final academicMenu = <(String, List<Entry>)>[
     _e(Icons.apartment_outlined, 'Departments', departments(edit: true, delete: false)),
     _e(Icons.campaign_outlined, 'Circulars', announcements()),
     _e(Icons.bar_chart_outlined, 'Reports', reports),
+    _e(Icons.inventory_2_outlined, 'Past Records', pastRecords),
   ]),
 ];
 

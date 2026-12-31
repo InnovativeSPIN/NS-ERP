@@ -39,9 +39,12 @@ router.get('/:studentId', asyncHandler(async (req, res, next) => {
     const data = await buildPerformance(student, { publishedOnly: false, past: granted, results: false, currentOnly: !granted });
     return res.json({ success: true, data: { ...data, pastAccess: access } });
   }
-  // earlier semesters are the super admin's; everyone else keeps only the arrears still standing
-  const past = seesPast(req.user);
-  res.json({ success: true, data: await buildPerformance(student, { publishedOnly: isStudent, past, results: false }) });
+  // a student sees every semester of their own (the id was checked above)
+  const past = seesPast(req.user) || isStudent;
+  // the last exam results stay with the student's mentor
+  const results = past
+    || Boolean(req.user.faculty_id && await models.MentorAllocation.count({ where: { faculty_id: req.user.faculty_id, student_id: student.id, status: 'active' } }));
+  res.json({ success: true, data: await buildPerformance(student, { publishedOnly: isStudent, past, results }) });
 }));
 
 export default router;
