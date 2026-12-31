@@ -93,7 +93,7 @@ import { AuthSession } from './utils/sessions.js';
 import { PushSubscription, DeviceToken, phonePushReady } from './utils/webPush.js';
 import { ensureAttendanceStart } from './utils/attendanceStart.js';
 import { importTimetables } from './utils/importTimetables.js';
-import { promoteMech } from './utils/promoteMech.js';
+import { promoteMech, undoMePromotion } from './utils/promoteMech.js';
 import { publishWaitingTimetables } from './utils/publishTimetable.js';
 import { resetHodLeave } from './controllers/faculty/staffLeaveForm.controller.js';
 import { DeletedTimetable } from './controllers/timetable/timetable-master.controller.js';
@@ -162,6 +162,7 @@ connectDB().then(async () => {
   await firstYearToSH();
   await ensureRecordLock(); // promoted semesters are view-only
   await promoteMech().catch((err) => console.error('MECH not moved to the even semester:', err.message));
+  await undoMePromotion().catch((err) => console.error('M.E. MECH promotion not undone:', err.message));
   await importTimetables(); // after the promotion, so they land in the new classes
   await publishWaitingTimetables().catch((err) => console.error('Draft timetables not published:', err.message));
   await resetHodLeave().catch((err) => console.error('IT HOD leave not reset:', err.message));
