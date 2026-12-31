@@ -148,6 +148,7 @@ export default function TimetableSlotsManagement() {
   const [slots, setSlots] = useState<TimetableSlot[]>([]);
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [faculties, setFaculties] = useState<Faculty[]>([]);
+  const [allStaff, setAllStaff] = useState<Faculty[]>([]); // for CSV uploads: any code in the college
   const [timetableName, setTimetableName] = useState<string>("");
   const [semester, setSemester] = useState<number>();
   const [uploadErrors, setUploadErrors] = useState<{ row: number; reason: string }[]>([]);
@@ -239,7 +240,7 @@ export default function TimetableSlotsManagement() {
         }
 
         // Subjects and faculty of this class (the same lists the timetable in-charge gets)
-        const listOf = async (what: 'subjects' | 'faculty') => {
+        const listOf = async (what: 'subjects' | 'faculty' | 'faculty?all=1') => {
           const res = await fetch(`/api/v1/timetable-master/${masterId}/slots/${what}`, {
             headers: { Authorization: `Bearer ${authToken}` },
           });
@@ -250,6 +251,7 @@ export default function TimetableSlotsManagement() {
         const facultiesData: Faculty[] = await listOf('faculty');
 
         setFaculties(facultiesData);
+        setAllStaff(await listOf('faculty?all=1'));
 
         fetchSlots();
       } catch (error) {
@@ -1054,7 +1056,7 @@ export default function TimetableSlotsManagement() {
       console.log("[BULK UPLOAD] Reading file...");
       const { slots: slotsToCreate, failed: failedRows, unlinked } = parseTimetableCsv(await file.text(), {
         subjects,
-        faculties,
+        faculties: [...faculties, ...allStaff],
         isBreak: isPeriodBreak,
         semester,
       });
@@ -1067,7 +1069,7 @@ export default function TimetableSlotsManagement() {
       if (slotsToCreate.length === 0) throw new Error("No slots found in CSV");
 
       console.log("[BULK UPLOAD] Sending to API...");
-      const response = await fetch(
+      const send = (allowClash = false) => fetch(
         `/api/v1/timetable-master/${masterId}/slots/bulk`,
         {
           method: "POST",
@@ -1075,9 +1077,14 @@ export default function TimetableSlotsManagement() {
             "Content-Type": "application/json",
             Authorization: `Bearer ${authToken}`,
           },
-          body: JSON.stringify({ slots: slotsToCreate }),
+          body: JSON.stringify({ slots: slotsToCreate, allowClash }),
         }
       );
+      let response = await send();
+      if (response.status === 409) {
+        const clash = await response.clone().json().catch(() => ({}));
+        if (clash.clashes && await ask(`${clash.message}\n\nUpload anyway?`, 'Teacher clash')) response = await send(true);
+      }
 
       console.log("[BULK UPLOAD] Response status:", response.status);
 

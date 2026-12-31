@@ -417,11 +417,10 @@ export default function SubjectManagement() {
                             <option value="Theory+Practical">Theory + Practical</option>
                           </select>
                           <input
-                            type="number"
-                            min="1"
-                            max="10"
-                            value={editingSubject.credits}
-                            onChange={(e) => setEditingSubject(prev => prev ? { ...prev, credits: parseInt(e.target.value) } : null)}
+                            type="text"
+                            inputMode="numeric"
+                            value={editingSubject.credits || ''}
+                            onChange={(e) => setEditingSubject(prev => prev ? { ...prev, credits: Math.min(10, Number(e.target.value.replace(/\D/g, ''))) } : null)}
                             className="w-full bg-background border border-border rounded px-3 py-2 text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                             placeholder="Credits"
                           />
@@ -599,12 +598,13 @@ export default function SubjectManagement() {
                       Credits *
                     </label>
                     <input
-                      type="number"
+                      type="text"
                       required
-                      min="1"
-                      max="10"
-                      value={subjectForm.credits}
-                      onChange={(e) => setSubjectForm(prev => ({ ...prev, credits: parseInt(e.target.value) }))}
+                      inputMode="numeric"
+                      pattern="[1-9]|10"
+                      title="A number from 1 to 10"
+                      value={subjectForm.credits || ''}
+                      onChange={(e) => setSubjectForm(prev => ({ ...prev, credits: Math.min(10, Number(e.target.value.replace(/\D/g, ''))) }))}
                       className="w-full bg-background border border-border rounded-lg px-4 py-2 text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                     />
                   </div>

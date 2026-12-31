@@ -807,7 +807,7 @@ export const getForm = asyncHandler(async (req, res) => {
         vice: isVice ? sent : given('vice'),
         principal: own ? sent : given('principal'),
       },
-      form: { ...form, split, details: alternates.length ? { ...details, alternates } : hours.length ? { ...details, alternates: [] } : details }, applicant, summary: summarise(all, today()),
+      form: { ...form, split, details: alternates.length ? { ...details, alternates } : hours.length ? { ...details, alternates: [] } : details }, applicant, summary: summarise(all, form.from_date),
       earlyReturn: details.cancelledDays ? { ...details.cancelledDays, at: stamp(details.cancelledDays.at) } : null,
       office: office ? { by: office.by, at: stamp(office.at) } : null,
       byPrincipal: own,

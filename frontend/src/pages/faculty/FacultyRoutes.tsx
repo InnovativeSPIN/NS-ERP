@@ -58,7 +58,7 @@ const FacultyRoutes = () => (
               <Route path="profile" element={<Profile />} />
               <Route path="change-password" element={<ChangePassword />} />
               <Route path="timetable" element={<TimetableView />} />
-              <Route path="planner" element={<Planner />} />
+              <Route path="planner" element={<StaffLeaveLayout><Planner /></StaffLeaveLayout>} />
               <Route path="timetable-management" element={<TimetableManagement />} />
               <Route path="timetable-management/:masterId/slots" element={<FacultyTimetableSlotsManagement />} />
 

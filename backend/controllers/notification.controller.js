@@ -1,3 +1,4 @@
+import { startedSql } from '../utils/attendanceStart.js';
 import { hourNames } from '../utils/hourLabels.js';
 import { parseDateOnly, todayLocal, weekdayOf } from '../utils/dates.js';
 import asyncHandler from '../middleware/async.js';
@@ -276,6 +277,7 @@ export const notifyPendingAttendance = async (dateStr, departmentId = null) => {
          LEFT JOIN subjects sub ON sub.id = COALESCE(tov.substitute_subject_id, tms.subject_id)
          LEFT JOIN faculty_profiles f ON f.faculty_id = COALESCE(tov.substitute_faculty_id, tms.faculty_id)
          WHERE tm.status = 'active'
+           AND ${startedSql('tm.class_id', ':dateStr')}
            ${departmentId ? 'AND tm.department_id = :departmentId' : ''}
            AND COALESCE(tov.substitute_subject_id, tms.subject_id) IS NOT NULL
            AND NOT EXISTS (

@@ -224,6 +224,7 @@ Widget supportStaff({bool edit = false}) => ResourcePage(Res(
       add: edit ? _supportFields : const [],
       edit: edit ? _supportFields : const [],
       deletePath: edit ? '/support-staff/{id}' : null,
+      top: [if (edit) const Act('Create logins', '/faculty/support-logins', method: 'POST')],
     ));
 
 // ---------------- structure ----------------
@@ -551,17 +552,18 @@ const _eventFields = [
   In('notes', 'Notes', kind: _area),
 ];
 
-Widget planner({bool edit = false}) => ResourcePage(Res(
+// The website's activity planner: everyone adds their own events; the office and HODs may also share one.
+Widget planner({bool share = false}) => ResourcePage(Res(
       'Planner',
-      '/principal/events',
+      '/planner',
       root: 'data.events',
       line: '{title}',
       sub: '{category} • {event_date} {start_time} • {venue}',
       filters: const ['category'],
-      add: edit ? _eventFields : const [],
-      addPath: '/principal/events',
-      edit: edit ? _eventFields : const [],
-      deletePath: edit ? '/principal/events/{id}' : null,
+      add: [..._eventFields, if (share) const In('shared', 'Show to everyone', options: ['No', 'Yes'])],
+      addPath: '/planner',
+      edit: _eventFields,
+      deletePath: '/planner/{id}',
     ));
 
 // ---------------- menus ----------------
@@ -608,7 +610,7 @@ final superMenu = <(String, List<Entry>)>[
     _e(Icons.inventory_2_outlined, 'Past Records', pastRecords),
     _e(Icons.lock_open_outlined, 'Access Requests', accessRequests),
     _e(Icons.beach_access_outlined, 'Holidays', holidays),
-    _e(Icons.event_outlined, 'Planner', planner(edit: true)),
+    _e(Icons.event_outlined, 'Planner', planner(share: true)),
     _e(Icons.campaign_outlined, 'Announcements', announcements(all: true)),
   ]),
   ('System', [
@@ -633,7 +635,7 @@ List<(String, List<Entry>)> principalMenu({required bool edit}) => [
         _e(Icons.menu_book_outlined, 'Course Plan Report', const CollegeCoursePlansPage()),
         _e(Icons.logout, 'Transfer Certificates', transferCertificates(issue: edit)),
         _e(Icons.engineering_outlined, 'Support Staff', supportStaff()),
-        _e(Icons.event_outlined, 'Planner', planner(edit: edit)),
+        _e(Icons.event_outlined, 'Planner', planner(share: edit)),
         _e(Icons.currency_rupee, 'Fees Pending', feesPending),
       ]),
       ('Attendance and results', [
@@ -1112,6 +1114,7 @@ List<(String, List<Entry>)> teachingExtras({required bool hod, bool placementCoo
   ('Teaching', [
     if (!hod) _e(Icons.campaign_outlined, 'Post Circulars', announcements()),
     _e(Icons.work_history_outlined, 'Workload', workload),
+    if (!hod) _e(Icons.event_outlined, 'Planner', planner()),
     _e(Icons.description_outlined, 'Course Plan Templates', staffCourseTemplates),
     if (hod) _e(Icons.summarize_outlined, 'Attendance Report Download', const AttendanceReportPage()),
     if (hod) _e(Icons.alarm_on_outlined, 'First Hour & Hours Today', const FirstHourPage()),
@@ -1149,7 +1152,7 @@ final hodExtras = <(String, List<Entry>)>[
     _e(Icons.monitor_heart_outlined, 'Attendance Monitor', dailyMonitor),
     _e(Icons.table_chart_outlined, 'Department Attendance', attendanceOverview),
     _e(Icons.school_outlined, 'Semester Results', semesterResults),
-    _e(Icons.event_outlined, 'Planner', planner()),
+    _e(Icons.event_outlined, 'Planner', planner(share: true)),
     _e(Icons.inventory_2_outlined, 'Past Record Access', pastAccessMine),
     _e(Icons.history_edu, 'Past Students', pastStudents),
     _e(Icons.campaign_outlined, 'Post Announcements', announcements()),

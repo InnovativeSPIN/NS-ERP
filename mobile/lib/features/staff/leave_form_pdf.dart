@@ -118,7 +118,7 @@ Future<void> _addForm(pw.Document doc, Map data) async {
         if (kind == 'cl') ...[
           _grid([
             ['', 'Leave availed this year (Days)', 'Leave in credit (Days)', 'Leave required (No. of days with date)'],
-            ['Casual Leave (CL)', _n(sum['clYear']), _n((sum['clThisMonth'] as num) + (sum['overallCl'] as num)), _part(split?['cl'])],
+            ['Casual Leave (CL)', _n(sum['clYear']), _n(sum['overallCl']), _part(split?['cl'])],
             ['Special Leave / Vacation Leave', '', '', need('Special')],
             ['Medical Leave (ML)', '', '', need('ML')],
             ['Loss of Pay (LOP)', _n(sum['lopYear']), '', _part(split?['lop'])],

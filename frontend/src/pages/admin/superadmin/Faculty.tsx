@@ -66,13 +66,13 @@ export default function SuperAdminFaculty() {
 
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
   const createLogins = async () => {
-    if (!await ask('Give every staff member who has never signed in the login of their email with the password faculty123? Support staff with no email sign in with their name. Staff who have signed in keep their own password. They must change faculty123 at their first sign-in.', 'Create staff logins')) return;
+    if (!await ask('Give every staff member who has never signed in the login of their email with the password faculty123? Support staff with no login get name@nscet.org. Staff who have signed in keep their own password. They must change faculty123 at their first sign-in.', 'Create staff logins')) return;
     try {
       const res = await fetch('/api/v1/faculty/create-logins', { method: 'POST' });
       const body = await res.json();
       if (!res.ok) throw new Error(body.error || body.message || 'Could not create the logins');
       const r = body.data;
-      await notify(`${r.given} staff can now sign in with their email and faculty123.\n${r.support.length} support staff can sign in with their name and faculty123.\n${r.alreadyInUse} already use the app and keep their password.${r.noEmail ? `\n${r.noEmail} have no email in the list and were skipped.` : ''}`, 'Staff logins');
+      await notify(`${r.given} staff can now sign in with their email and faculty123.\n${r.support.length} support staff got a name@nscet.org login with faculty123.\n${r.alreadyInUse} already use the app and keep their password.${r.noEmail ? `\n${r.noEmail} have no email in the list and were skipped.` : ''}`, 'Staff logins');
       if (r.support.length) downloadTemporaryPasswords(r.support.map((p: { name: string; login: string }) => ({ email: p.login, password: 'faculty123' })));
     } catch (e) { await notify((e as Error).message); }
   };

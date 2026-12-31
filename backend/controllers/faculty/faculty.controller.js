@@ -1272,7 +1272,17 @@ export const getMySubjects = asyncHandler(async (req, res, next) => {
   }
 });
 
-/** Logins for support staff added by the Super Admin who have none yet: their email, or their name when they have no email. Returns who got one. */
+// Support staff sign in as <name>@nscet.org: "Mrs. S. Kavitha" -> kavitha (no title, no initials)
+const supportSlug = (name) => String(name).replace(/^\s*((mr|mrs|ms|miss|dr|prof)\b\.?\s*)+/i, '').split(/[\s.]+/).filter((w) => w.length > 1)
+  .join('').toLowerCase().replace(/[^a-z]/g, '') || 'staff';
+const freeAddress = (name, taken) => {
+  let email = `${supportSlug(name)}@nscet.org`;
+  for (let n = 2; taken.has(email); n += 1) email = `${supportSlug(name)}${n}@nscet.org`;
+  taken.add(email);
+  return email;
+};
+
+/** Logins for support staff added by the Super Admin who have none yet, as <name>@nscet.org. Returns who got one. */
 export async function giveSupportLogins(result = { noLoginNeeded: 0 }) {
 
   const { SupportStaff, NO_LOGIN } = await import('../../routes/support-staff.routes.js');
@@ -1280,7 +1290,9 @@ export async function giveSupportLogins(result = { noLoginNeeded: 0 }) {
   const support = [];
   const asked = await SupportStaff.findAll({ where: { faculty_id: null, status: 'active' }, order: [['id', 'ASC']] });
   const [{ id: adminDepartment } = {}] = await sequelize.query("SELECT id FROM departments WHERE short_name = 'ADMIN' LIMIT 1", { type: sequelize.QueryTypes.SELECT });
-  const taken = new Set((await Faculty.findAll({ attributes: ['faculty_college_code'] })).map((f) => String(f.faculty_college_code || '').toLowerCase()));
+  const everyone = await Faculty.findAll({ attributes: ['faculty_college_code', 'email'] });
+  const taken = new Set(everyone.map((f) => String(f.faculty_college_code || '').toLowerCase()));
+  const addresses = new Set(everyone.map((f) => String(f.email || '').toLowerCase()));
   for (const row of asked) {
     if (NO_LOGIN.includes(row.category)) { result.noLoginNeeded += 1; continue; }
     const email = String(row.email || '').trim().toLowerCase();
@@ -1289,17 +1301,41 @@ export async function giveSupportLogins(result = { noLoginNeeded: 0 }) {
     let login = String(row.name).trim().replace(/\s+/g, ' ');
     for (let n = 2; taken.has(login.toLowerCase()); n += 1) login = `${String(row.name).trim()} ${n}`;
     taken.add(login.toLowerCase());
+    const address = freeAddress(row.name, addresses);
     const [department] = row.department ? await sequelize.query('SELECT id FROM departments WHERE short_name = :d LIMIT 1', { replacements: { d: row.department }, type: sequelize.QueryTypes.SELECT }) : [];
     const account = await Faculty.create({
-      Name: row.name, faculty_college_code: login, email: email || `support${row.id}@nscet.local`, password: 'faculty123', role_id: 5, staff_type: 'non_teaching',
+      Name: row.name, faculty_college_code: login, email: address, password: 'faculty123', role_id: 5, staff_type: 'non_teaching',
       designation: row.designation, phone_number: row.phone, department_id: department?.id || adminDepartment || null,
       gender: ['Male', 'Female', 'Other'].includes(row.gender) ? row.gender : null, status: 'active',
     });
-    await row.update({ faculty_id: account.faculty_id }, { hooks: false });
-    support.push({ name: row.name, login: email || login });
+    await row.update({ faculty_id: account.faculty_id, email: address }, { hooks: false });
+    support.push({ name: row.name, login: address });
   }
   return support;
 }
+
+// @desc      Support staff only: a login for each one without, and <name>@nscet.org for those on another address.
+//            Nobody's password is changed. Attenders, electricians, gardeners and cleaning staff get no new login.
+// @route     POST /api/v1/faculty/support-logins
+export const createSupportLogins = asyncHandler(async (req, res) => {
+  const { SupportStaff, syncFromFaculty } = await import('../../routes/support-staff.routes.js');
+  await syncFromFaculty();
+  const created = await giveSupportLogins();
+  const rows = await SupportStaff.findAll({ where: { status: 'active', faculty_id: { [Op.ne]: null } }, order: [['id', 'ASC']] });
+  const accounts = await Faculty.findAll({ where: { faculty_id: rows.map((r) => r.faculty_id), role_id: 5, staff_type: 'non_teaching' }, attributes: ['faculty_id', 'email'] });
+  const addresses = new Set((await Faculty.findAll({ attributes: ['email'] })).map((f) => String(f.email || '').toLowerCase()));
+  const renamed = [];
+  for (const account of accounts.filter((a) => !/@nscet\.org$/i.test(a.email || ''))) {
+    const row = rows.find((r) => r.faculty_id === account.faculty_id);
+    const address = freeAddress(row.name, addresses);
+    await account.update({ email: address });
+    await row.update({ email: address }, { hooks: false });
+    renamed.push({ name: row.name, login: address });
+  }
+  const list = [...created, ...renamed].map((s) => `${s.name}: ${s.login}`).join('\n');
+  res.set('Cache-Control', 'no-store');
+  res.json({ success: true, data: { created, renamed }, message: `${created.length} login(s) created, ${renamed.length} changed to @nscet.org.${list ? `\n${list}` : ''}` });
+});
 
 // @desc      Give every staff member who has never signed in the starting login: their email and faculty123.
 //            Anyone who has signed in keeps their own password. Attenders, electricians, gardeners and cleaning staff get none.

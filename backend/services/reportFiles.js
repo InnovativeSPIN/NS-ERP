@@ -15,7 +15,7 @@ export const REPORTS = {
     sql: `SELECT d.short_name,
         (SELECT COUNT(*) FROM student_profile s WHERE s.departmentId = d.id),
         (SELECT COUNT(*) FROM faculty_profiles f WHERE f.department_id = d.id AND f.status <> 'retired'),
-        (SELECT ROUND(100 * SUM(a.status IN ${PRESENT}) / COUNT(*), 1) FROM student_attendance a JOIN classes c ON c.id = a.class_id WHERE c.department_id = d.id),
+        (SELECT ROUND(100 * SUM(a.status IN ${PRESENT}) / COUNT(*), 1) FROM student_attendance a JOIN classes c ON c.id = a.class_id WHERE c.department_id = d.id AND a.semester >= COALESCE(c.semester, a.semester)),
         (SELECT ROUND(100 * SUM(m.status = 'pass') / COUNT(*), 1) FROM student_marks m JOIN student_profile s ON s.id = m.studentId WHERE s.departmentId = d.id)
       FROM departments d ORDER BY d.id`,
   },
@@ -24,6 +24,7 @@ export const REPORTS = {
     columns: ['Register No', 'Name', 'Class', 'Hours', 'Present', 'Attendance %'],
     sql: `SELECT s.rollNumber, CONCAT(s.firstName, ' ', s.lastName), c.name, COUNT(*), SUM(a.status IN ${PRESENT}), ROUND(100 * SUM(a.status IN ${PRESENT}) / COUNT(*), 1)
       FROM student_attendance a JOIN student_profile s ON s.id = a.student_id JOIN classes c ON c.id = a.class_id
+      WHERE a.semester >= COALESCE(c.semester, a.semester)
       GROUP BY s.id, s.rollNumber, s.firstName, s.lastName, c.name ORDER BY c.name, s.rollNumber`,
   },
   'faculty-attendance': {

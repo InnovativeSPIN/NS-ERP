@@ -10,6 +10,8 @@ import {
   activateTimetableMaster,
   deactivateTimetableMaster,
   deleteTimetableMaster,
+  getDeletedTimetables,
+  restoreTimetableMaster,
 } from '../../controllers/timetable/timetable-master.controller.js';
 import { getEntryOptions, getClassMaster, createClassMaster, addPeriod } from '../../controllers/timetable/admin-entry.controller.js';
 import {
@@ -51,6 +53,10 @@ router.get('/admin/class/:classId', authorize('superadmin'), getClassMaster);
 router.post('/admin/class/:classId', authorize('superadmin'), createClassMaster);
 router.post('/admin/periods', authorize('superadmin'), addPeriod);
 
+// Deleted in the last hour (before /:id)
+router.get('/deleted', authorize('department-admin'), getDeletedTimetables);
+router.post('/:id/restore', authorize('department-admin'), ownTimetable, restoreTimetableMaster);
+
 // Get single timetable master
 router.get('/:id', getTimetableMaster);
 
@@ -66,7 +72,7 @@ router.patch('/:id/activate', authorize('department-admin', 'timetable-incharge'
 // Deactivate timetable master
 router.patch('/:id/deactivate', authorize('department-admin', 'timetable-incharge'), ownTimetable, deactivateTimetableMaster);
 
-// Delete timetable master (only draft)
+// Delete timetable master (hidden; the HOD can undo for one hour)
 router.delete('/:id', authorize('department-admin', 'timetable-incharge'), ownTimetable, deleteTimetableMaster);
 
 // Break configuration endpoints

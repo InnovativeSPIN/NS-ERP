@@ -119,14 +119,14 @@ function AccountView({ id }: { id: number }) {
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-6">
-        {([['CL this month', a.clThisMonth], ['Overall CL', a.overallCl], ['CL used this year', a.clYear], ['On duty this year', a.odYear], ['LOP this year', a.lopYear], ['Permission left', a.permissionThisMonth]] as const).map(([label, value]) => (
+        {([['Available CL', a.clThisMonth], ['Overall CL of 12', a.overallCl], ['CL taken this year', a.clYear], ['On duty taken', a.odYear], ['Loss of pay taken', a.lopYear], ['Available permission', a.permissionThisMonth]] as const).map(([label, value]) => (
           <div key={label} className="rounded-xl border bg-white p-3"><p className="text-xs font-semibold text-gray-600">{label}</p><p className="text-2xl font-bold text-[#511414]">{value}</p></div>
         ))}
       </div>
       <form onSubmit={save} className={`${card} grid gap-3 md:grid-cols-4`}>
         <h3 className="font-serif text-lg font-bold md:col-span-4">Add a credit or deduction</h3>
         <label className="text-xs font-semibold text-gray-600">What to change<Pick label="What to change" value={form.field} onChange={(field) => setForm({ ...form, field })} options={FIELDS} /></label>
-        <label className="text-xs font-semibold text-gray-600">Days (+ credit, - deduct)<input required type="number" step="0.5" className={input} value={form.days} onChange={(e) => setForm({ ...form, days: e.target.value })} /></label>
+        <label className="text-xs font-semibold text-gray-600">Days (+ credit, - deduct)<input required type="text" inputMode="decimal" pattern="-?\d+(\.5)?" title="Like 1, 0.5 or -2" className={input} value={form.days} onChange={(e) => setForm({ ...form, days: e.target.value.replace(/[^0-9.-]/g, '') })} /></label>
         <label className="text-xs font-semibold text-gray-600">Month<Pick label="Month" value={form.month} onChange={(month) => setForm({ ...form, month })} options={monthOptions()} /></label>
         <label className="text-xs font-semibold text-gray-600">Why<input required maxLength={500} className={input} value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} /></label>
         <div className="md:col-span-4"><button type="submit" disabled={busy} className={primary}>Save change</button></div>
@@ -335,7 +335,7 @@ export default function LeaveOffice() {
         ) : (
           <section className={`${card} space-y-3`}>
             <input className={input} placeholder="Search staff name, code or department" aria-label="Search staff" value={search} onChange={(e) => setSearch(e.target.value)} />
-            <Table head={['Staff', 'Department', 'CL this month', 'Overall CL', 'CL used', 'On duty', 'LOP', '']}>
+            <Table head={['Staff', 'Department', 'Available CL', 'Overall CL', 'CL taken', 'OD taken', 'LOP taken', '']}>
               {staff.filter((s) => has(`${s.name} ${s.code} ${s.department}`)).map((s) => (
                 <tr key={s.id}>
                   {[s.name, s.department, s.clThisMonth, s.overallCl, s.clYear, s.odYear, s.lopYear].map((v, i) => <td key={i} className="px-2 py-1.5">{v}</td>)}

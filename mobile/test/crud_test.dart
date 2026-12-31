@@ -92,10 +92,10 @@ void main() {
       await h.crud('Holidays', () => holidays, add: {'date': '2027-01-26', 'name': 'ZZQA Holiday'}, token: 'ZZQA', list: '/holidays');
       await h.crud(
         'Planner',
-        () => planner(edit: true),
+        () => planner(),
         add: {'title': 'ZZQA Event', 'category': 'Academic', 'event_date': '2027-02-01', 'start_time': '10:00', 'venue': 'ZZ Hall', 'notes': 'ZZQA'},
         token: 'ZZQA',
-        list: '/principal/events',
+        list: '/planner',
         root: 'data.events',
         edit: {'title': 'ZZQA Event edited'},
       );
@@ -139,10 +139,10 @@ void main() {
       await h.login('principal');
       await h.crud(
         'Principal: Planner',
-        () => planner(edit: true),
+        () => planner(),
         add: {'title': 'ZZQC Event', 'category': 'Events', 'event_date': '2027-03-01'},
         token: 'ZZQC',
-        list: '/principal/events',
+        list: '/planner',
         root: 'data.events',
       );
 

@@ -298,7 +298,7 @@ export const ENTITIES = {
       }
       const subject = await departmentSubject(row.subject, cls.department_id);
       const faculty = await facultyByEmail(row.facultyEmail);
-      const busy = await facultyBusy(faculty.faculty_id, day, period);
+      const busy = await facultyBusy(faculty.faculty_id, day, period, cls.id, cls.semester);
       if (busy) throw new Error(`${row.facultyEmail} already has ${busy} on ${day} hour ${hour}`);
       return {
         key,

@@ -11,7 +11,7 @@ const YEAR = /^(\d{4})-(\d{4})$/;
 
 // The timetable periods are added to: the active one, otherwise the newest
 export const masterOf = async (classId) => {
-  const [row] = await run("SELECT id, academic_year, semester, status, break_period_ids, DATE_FORMAT(effective_from, '%Y-%m-%d') effective_from FROM timetable_master WHERE class_id = :c ORDER BY status = 'active' DESC, id DESC LIMIT 1", { c: classId });
+  const [row] = await run("SELECT id, academic_year, semester, status, break_period_ids, DATE_FORMAT(effective_from, '%Y-%m-%d') effective_from FROM timetable_master WHERE class_id = :c AND id NOT IN (SELECT master_id FROM deleted_timetables) ORDER BY status = 'active' DESC, id DESC LIMIT 1", { c: classId });
   return row || null;
 };
 
@@ -37,10 +37,14 @@ const findClass = async (id) => {
 };
 
 // A faculty member cannot take two classes in the same period of an active or draft timetable
-export const facultyBusy = async (facultyId, day, period, exceptClass = 0) => {
-  const [row] = await run(`SELECT c.name FROM timetable_master_slots s JOIN timetable_master tm ON tm.id = s.master_id JOIN classes c ON c.id = tm.class_id
-    WHERE s.faculty_id = :f AND s.day = :d AND s.period_slot_id = :p AND tm.status <> 'inactive' AND c.status = 'active' AND c.id <> :x LIMIT 1`, { f: facultyId, d: day, p: period, x: exceptClass });
-  return row?.name || null;
+// Only a class's current-semester timetable counts: one of a finished semester, even if left switched on, never does. And semesters that run together are all odd or
+// all even (semester 1 starts late, so it can still be running beside an even one).
+export const facultyBusy = async (facultyId, day, period, exceptClass = 0, semester = null) => {
+  const [row] = await run(`SELECT c.name, tm.semester FROM timetable_master_slots s JOIN timetable_master tm ON tm.id = s.master_id JOIN classes c ON c.id = tm.class_id
+    WHERE s.faculty_id = :f AND s.day = :d AND s.period_slot_id = :p AND tm.status <> 'inactive' AND c.status = 'active' AND c.id <> :x AND tm.semester = c.semester
+      AND (tm.semester = 1 OR MOD(tm.semester, 2) = COALESCE(MOD(COALESCE(:s, (SELECT semester FROM classes WHERE id = :x)), 2), MOD(tm.semester, 2)))
+    LIMIT 1`, { f: facultyId, d: day, p: period, x: exceptClass, s: semester });
+  return row ? `${row.name} (${['I', 'II', 'III', 'IV'][Math.ceil(row.semester / 2) - 1] || ''} year, semester ${row.semester})` : null;
 };
 
 export const getEntryOptions = asyncHandler(async (req, res) => {
@@ -68,7 +72,7 @@ export const createClassMaster = asyncHandler(async (req, res) => {
 export const addPeriod = asyncHandler(async (req, res, next) => {
   const cls = await findClass(req.body.class_id);
   const { day, period_slot_id, faculty_id } = req.body;
-  const busy = faculty_id && await facultyBusy(faculty_id, day, period_slot_id);
+  const busy = faculty_id && await facultyBusy(faculty_id, day, period_slot_id, cls.id, cls.semester);
   if (busy) throw new ErrorResponse(`That faculty member already has ${busy} in this period`, 409);
   const master = (await masterOf(cls.id)) || await createMasterFor(cls, req.body.academic_year);
   req.params = { masterId: master.id };

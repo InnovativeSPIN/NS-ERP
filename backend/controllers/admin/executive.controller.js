@@ -83,7 +83,7 @@ export const getExecutiveCharts = async (req, res) => {
       SELECT d.short_name dept, c.semester,
         (SELECT ROUND(100 * SUM(m.totalScore >= 50) / COUNT(*)) FROM student_internal_marks m JOIN student_profile s ON s.id = m.studentId
           WHERE s.classId = c.id AND m.semester = c.semester AND m.status <> 'draft') result,
-        (SELECT ROUND(100 * SUM(a.status IN ('present','late','od','duty_leave')) / COUNT(*)) FROM student_attendance a WHERE a.class_id = c.id) attendance
+        (SELECT ROUND(100 * SUM(a.status IN ('present','late','od','duty_leave')) / COUNT(*)) FROM student_attendance a WHERE a.class_id = c.id AND a.semester >= COALESCE(c.semester, a.semester)) attendance
       FROM classes c JOIN departments d ON d.id = c.department_id WHERE c.status = 'active' ORDER BY c.semester, d.id`,
       { type: sequelize.QueryTypes.SELECT });
     const label = { 'AI&DS': 'AI & DS', CIVIL: 'Civil', MECH: 'Mech' };

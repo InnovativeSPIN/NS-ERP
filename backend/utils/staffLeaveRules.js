@@ -1,5 +1,5 @@
-// One casual leave and one hour of permission a month. A CL day beyond the month's one is loss of pay,
-// and a month that ends with its CL unused adds one to the overall CL balance.
+// One casual leave and one hour of permission a month, neither carried into the next. A CL day beyond the
+// month's one is loss of pay. The overall CL balance is the year's twelve less what was taken.
 export const START_MONTH = '2026-12'; // the month this began; nothing before it is counted
 export const SLOTS = { morning: ['09:30', '10:30'], evening: ['15:45', '16:45'] };
 /** The permission times of `date` that are already over at `now` (HH:MM), when `date` is today. */
@@ -16,11 +16,6 @@ export function workingDates(from, to) {
   return out;
 }
 
-const nextMonth = (m) => {
-  const [y, n] = m.split('-').map(Number);
-  return n === 12 ? `${y + 1}-01` : `${y}-${String(n + 1).padStart(2, '0')}`;
-};
-
 /** Whether a timetable hour ({ start, end: 'HH:MM', period_slot_id, break_period_ids }) falls in the form's part of the day. */
 export function inWindow(hour, { half, slot }) {
   if (slot) return hour.start < SLOTS[slot][1] && hour.end > SLOTS[slot][0];
@@ -35,7 +30,7 @@ export function inWindow(hour, { half, slot }) {
 
 /**
  * `entries`: approved { kind: 'cl'|'lop'|'od'|'permission', from, to, half? } of one person. `today`: YYYY-MM-DD.
- * A staff member earns one CL a month (12 a year); a half day uses 0.5.
+ * A staff member has one CL a month and 12 a year; a half day uses 0.5.
  */
 export function summarise(entries, today, adjustments = []) {
   // the Super Admin's manual credits (+) and deductions (-), each against one month
@@ -59,8 +54,6 @@ export function summarise(entries, today, adjustments = []) {
   }
   const taken = (m) => cl.get(m) || 0;
   const chosen = (prefix) => lop.filter(([d]) => d.startsWith(prefix)).reduce((n, [, days]) => n + days, 0);
-  let overallCl = 0;
-  for (let m = START_MONTH; m < month; m = nextMonth(m)) overallCl += Math.max(0, allowance(m) - taken(m));
   let lopYear = chosen(year);
   let clYear = 0;
   for (const [m, days] of cl) {
@@ -71,7 +64,7 @@ export function summarise(entries, today, adjustments = []) {
   return {
     month,
     clThisMonth: Math.max(0, allowance(month) - taken(month)),
-    overallCl: Math.max(0, overallCl + changed('overall_cl')),
+    overallCl: Math.max(0, 12 - clYear + changed('overall_cl', year)),
     lopThisMonth: Math.max(0, taken(month) - Math.max(0, allowance(month))) + chosen(month) + changed('lop', month),
     lopYear: lopYear + changed('lop', year),
     clYear,

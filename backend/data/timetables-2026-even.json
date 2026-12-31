@@ -1,0 +1,4780 @@
+[
+ {
+  "key": "2026-even:MECH:II MECH",
+  "department": "MECH",
+  "class": "II MECH",
+  "effective_from": "2027-01-04",
+  "room": "CR 12",
+  "coordinator": null,
+  "breaks": [
+   3,
+   6,
+   9
+  ],
+  "subjects": {
+   "CS25C16": {
+    "name": "Applied Data Science",
+    "faculty": {
+     "code": "NS20T46",
+     "name": "Mr. S. Kodeeswaran"
+    },
+    "lab": false
+   },
+   "ME25401": {
+    "name": "Thermal Engineering - I",
+    "faculty": {
+     "code": "NS50T01",
+     "name": "Dr. A. Vembathurajesh"
+    },
+    "lab": false
+   },
+   "ME25C09": {
+    "name": "Kinematics and Dynamics of Machines",
+    "faculty": {
+     "code": "NS20T01",
+     "name": "Dr.C.Shyamlal"
+    },
+    "lab": false
+   },
+   "ME25402": {
+    "name": "Manufacturing Processes-I",
+    "faculty": {
+     "code": "NS50T24",
+     "name": "Dr. B. Radha Krishnan"
+    },
+    "lab": false
+   },
+   "CE25C12": {
+    "name": "Fluid Mechanics and Machinery",
+    "faculty": {
+     "code": "NS50T16",
+     "name": "Mr. S. Harikishore"
+    },
+    "lab": false
+   },
+   "EN25C04": {
+    "name": "English Communication Skills Laboratory - II",
+    "faculty": {
+     "code": "NS6606TT7",
+     "name": "Mrs. T. Subathamani"
+    },
+    "lab": true
+   },
+   "ME25C10": {
+    "name": "Standards in Mechanical Engineering",
+    "faculty": {
+     "code": "ME14",
+     "name": "Mr. V. Sivaganesan"
+    },
+    "lab": false
+   },
+   "PLC 2": {
+    "name": "Placement",
+    "faculty": null,
+    "lab": false
+   },
+   "LIB 2": {
+    "name": "Library",
+    "faculty": null,
+    "lab": false
+   }
+  },
+  "slots": [
+   {
+    "day": "Monday",
+    "period": 1,
+    "subject": "CS25C16",
+    "faculty": {
+     "code": "NS20T46",
+     "name": "Mr. S. Kodeeswaran"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 12",
+    "notes": "Alternate: Naan Mudhalvan (NM) - Dr. A. Vennimalai Rajan"
+   },
+   {
+    "day": "Monday",
+    "period": 2,
+    "subject": "ME25401",
+    "faculty": {
+     "code": "NS50T01",
+     "name": "Dr. A. Vembathurajesh"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 12",
+    "notes": "Alternate: Naan Mudhalvan (NM) - Dr. A. Vennimalai Rajan"
+   },
+   {
+    "day": "Monday",
+    "period": 4,
+    "subject": "ME25C09",
+    "faculty": {
+     "code": "NS20T01",
+     "name": "Dr.C.Shyamlal"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 12",
+    "notes": "Alternate: Naan Mudhalvan (NM) - Dr. A. Vennimalai Rajan"
+   },
+   {
+    "day": "Monday",
+    "period": 5,
+    "subject": "ME25402",
+    "faculty": {
+     "code": "NS50T24",
+     "name": "Dr. B. Radha Krishnan"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 12",
+    "notes": "Alternate: Naan Mudhalvan (NM) - Dr. A. Vennimalai Rajan"
+   },
+   {
+    "day": "Monday",
+    "period": 7,
+    "subject": "CE25C12",
+    "faculty": {
+     "code": "NS50T16",
+     "name": "Mr. S. Harikishore"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 12",
+    "notes": null
+   },
+   {
+    "day": "Monday",
+    "period": 8,
+    "subject": "CE25C12",
+    "faculty": {
+     "code": "NS50T16",
+     "name": "Mr. S. Harikishore"
+    },
+    "session": "lab",
+    "lab": true,
+    "group": "A",
+    "room": null,
+    "notes": "FMM LAB - continues in Period 10"
+   },
+   {
+    "day": "Monday",
+    "period": 8,
+    "subject": "EN25C04",
+    "faculty": {
+     "code": "NS6606TT7",
+     "name": "Mrs. T. Subathamani"
+    },
+    "session": "lab",
+    "lab": true,
+    "group": "B",
+    "room": null,
+    "notes": "ECS LAB - continues in Period 10"
+   },
+   {
+    "day": "Monday",
+    "period": 10,
+    "subject": "CE25C12",
+    "faculty": {
+     "code": "NS50T16",
+     "name": "Mr. S. Harikishore"
+    },
+    "session": "lab",
+    "lab": true,
+    "group": "A",
+    "room": null,
+    "notes": "FMM LAB - continued from Period 8"
+   },
+   {
+    "day": "Monday",
+    "period": 10,
+    "subject": "EN25C04",
+    "faculty": {
+     "code": "NS6606TT7",
+     "name": "Mrs. T. Subathamani"
+    },
+    "session": "lab",
+    "lab": true,
+    "group": "B",
+    "room": null,
+    "notes": "ECS LAB - continued from Period 8"
+   },
+   {
+    "day": "Tuesday",
+    "period": 1,
+    "subject": "ME25402",
+    "faculty": {
+     "code": "NS50T24",
+     "name": "Dr. B. Radha Krishnan"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 12",
+    "notes": null
+   },
+   {
+    "day": "Tuesday",
+    "period": 2,
+    "subject": "CE25C12",
+    "faculty": {
+     "code": "NS50T16",
+     "name": "Mr. S. Harikishore"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 12",
+    "notes": null
+   },
+   {
+    "day": "Tuesday",
+    "period": 4,
+    "subject": "CS25C16",
+    "faculty": {
+     "code": "NS20T46",
+     "name": "Mr. S. Kodeeswaran"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 12",
+    "notes": null
+   },
+   {
+    "day": "Tuesday",
+    "period": 5,
+    "subject": "ME25C09",
+    "faculty": {
+     "code": "NS20T01",
+     "name": "Dr.C.Shyamlal"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 12",
+    "notes": null
+   },
+   {
+    "day": "Tuesday",
+    "period": 7,
+    "subject": "ME25401",
+    "faculty": {
+     "code": "NS50T01",
+     "name": "Dr. A. Vembathurajesh"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 12",
+    "notes": null
+   },
+   {
+    "day": "Tuesday",
+    "period": 8,
+    "subject": "ME25C09",
+    "faculty": {
+     "code": "NS20T01",
+     "name": "Dr.C.Shyamlal"
+    },
+    "session": "lab",
+    "lab": true,
+    "group": "A",
+    "room": null,
+    "notes": "KDM LAB - continues in Period 10"
+   },
+   {
+    "day": "Tuesday",
+    "period": 8,
+    "subject": "ME25402",
+    "faculty": {
+     "code": "NS50T21",
+     "name": "Dr. A. Vennimalai Rajan"
+    },
+    "session": "lab",
+    "lab": true,
+    "group": "B",
+    "room": null,
+    "notes": "MP-1 LAB - continues in Period 10; Faculty: Dr. A. Vennimalai Rajan"
+   },
+   {
+    "day": "Tuesday",
+    "period": 10,
+    "subject": "ME25C09",
+    "faculty": {
+     "code": "NS20T01",
+     "name": "Dr.C.Shyamlal"
+    },
+    "session": "lab",
+    "lab": true,
+    "group": "A",
+    "room": null,
+    "notes": "KDM LAB - continued from Period 8"
+   },
+   {
+    "day": "Tuesday",
+    "period": 10,
+    "subject": "ME25402",
+    "faculty": {
+     "code": "NS50T21",
+     "name": "Dr. A. Vennimalai Rajan"
+    },
+    "session": "lab",
+    "lab": true,
+    "group": "B",
+    "room": null,
+    "notes": "MP-1 LAB - continued from Period 8; Faculty: Dr. A. Vennimalai Rajan"
+   },
+   {
+    "day": "Wednesday",
+    "period": 1,
+    "subject": "CS25C16",
+    "faculty": {
+     "code": "NS20T46",
+     "name": "Mr. S. Kodeeswaran"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 12",
+    "notes": null
+   },
+   {
+    "day": "Wednesday",
+    "period": 2,
+    "subject": "ME25C09",
+    "faculty": {
+     "code": "NS20T01",
+     "name": "Dr.C.Shyamlal"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 12",
+    "notes": null
+   },
+   {
+    "day": "Wednesday",
+    "period": 4,
+    "subject": "ME25C10",
+    "faculty": {
+     "code": "ME14",
+     "name": "Mr. V. Sivaganesan"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 12",
+    "notes": null
+   },
+   {
+    "day": "Wednesday",
+    "period": 5,
+    "subject": "CE25C12",
+    "faculty": {
+     "code": "NS50T16",
+     "name": "Mr. S. Harikishore"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 12",
+    "notes": null
+   },
+   {
+    "day": "Wednesday",
+    "period": 7,
+    "subject": "ME25401",
+    "faculty": {
+     "code": "NS50T01",
+     "name": "Dr. A. Vembathurajesh"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 12",
+    "notes": null
+   },
+   {
+    "day": "Wednesday",
+    "period": 8,
+    "subject": "ME25402",
+    "faculty": {
+     "code": "NS50T21",
+     "name": "Dr. A. Vennimalai Rajan"
+    },
+    "session": "lab",
+    "lab": true,
+    "group": "A",
+    "room": null,
+    "notes": "MP-1 LAB - continues in Period 10; Faculty: Dr. A. Vennimalai Rajan"
+   },
+   {
+    "day": "Wednesday",
+    "period": 8,
+    "subject": "ME25C09",
+    "faculty": {
+     "code": "NS20T01",
+     "name": "Dr.C.Shyamlal"
+    },
+    "session": "lab",
+    "lab": true,
+    "group": "B",
+    "room": null,
+    "notes": "KDM LAB - continues in Period 10"
+   },
+   {
+    "day": "Wednesday",
+    "period": 10,
+    "subject": "ME25402",
+    "faculty": {
+     "code": "NS50T21",
+     "name": "Dr. A. Vennimalai Rajan"
+    },
+    "session": "lab",
+    "lab": true,
+    "group": "A",
+    "room": null,
+    "notes": "MP-1 LAB - continued from Period 8; Faculty: Dr. A. Vennimalai Rajan"
+   },
+   {
+    "day": "Wednesday",
+    "period": 10,
+    "subject": "ME25C09",
+    "faculty": {
+     "code": "NS20T01",
+     "name": "Dr.C.Shyamlal"
+    },
+    "session": "lab",
+    "lab": true,
+    "group": "B",
+    "room": null,
+    "notes": "KDM LAB - continued from Period 8"
+   },
+   {
+    "day": "Thursday",
+    "period": 1,
+    "subject": "ME25401",
+    "faculty": {
+     "code": "NS50T01",
+     "name": "Dr. A. Vembathurajesh"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 12",
+    "notes": null
+   },
+   {
+    "day": "Thursday",
+    "period": 2,
+    "subject": "CE25C12",
+    "faculty": {
+     "code": "NS50T16",
+     "name": "Mr. S. Harikishore"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 12",
+    "notes": null
+   },
+   {
+    "day": "Thursday",
+    "period": 4,
+    "subject": "ME25C09",
+    "faculty": {
+     "code": "NS20T01",
+     "name": "Dr.C.Shyamlal"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 12",
+    "notes": null
+   },
+   {
+    "day": "Thursday",
+    "period": 5,
+    "subject": "ME25C10",
+    "faculty": {
+     "code": "ME14",
+     "name": "Mr. V. Sivaganesan"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 12",
+    "notes": null
+   },
+   {
+    "day": "Thursday",
+    "period": 7,
+    "subject": "ME25402",
+    "faculty": {
+     "code": "NS50T24",
+     "name": "Dr. B. Radha Krishnan"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 12",
+    "notes": null
+   },
+   {
+    "day": "Thursday",
+    "period": 8,
+    "subject": "EN25C04",
+    "faculty": {
+     "code": "NS6606TT7",
+     "name": "Mrs. T. Subathamani"
+    },
+    "session": "lab",
+    "lab": true,
+    "group": "A",
+    "room": null,
+    "notes": "ECS LAB - continues in Period 10"
+   },
+   {
+    "day": "Thursday",
+    "period": 8,
+    "subject": "CE25C12",
+    "faculty": {
+     "code": "NS50T16",
+     "name": "Mr. S. Harikishore"
+    },
+    "session": "lab",
+    "lab": true,
+    "group": "B",
+    "room": null,
+    "notes": "FMM LAB - continues in Period 10"
+   },
+   {
+    "day": "Thursday",
+    "period": 10,
+    "subject": "EN25C04",
+    "faculty": {
+     "code": "NS6606TT7",
+     "name": "Mrs. T. Subathamani"
+    },
+    "session": "lab",
+    "lab": true,
+    "group": "A",
+    "room": null,
+    "notes": "ECS LAB - continued from Period 8"
+   },
+   {
+    "day": "Thursday",
+    "period": 10,
+    "subject": "CE25C12",
+    "faculty": {
+     "code": "NS50T16",
+     "name": "Mr. S. Harikishore"
+    },
+    "session": "lab",
+    "lab": true,
+    "group": "B",
+    "room": null,
+    "notes": "FMM LAB - continued from Period 8"
+   },
+   {
+    "day": "Friday",
+    "period": 1,
+    "subject": "ME25401",
+    "faculty": {
+     "code": "NS50T01",
+     "name": "Dr. A. Vembathurajesh"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 12",
+    "notes": null
+   },
+   {
+    "day": "Friday",
+    "period": 2,
+    "subject": "PLC 2",
+    "faculty": null,
+    "session": "activity",
+    "lab": false,
+    "group": null,
+    "room": "CR 12",
+    "notes": "Placement / ADS (CS25C16 - NS20T46 Mr. S. Kodeeswaran)"
+   },
+   {
+    "day": "Friday",
+    "period": 4,
+    "subject": "LIB 2",
+    "faculty": null,
+    "session": "activity",
+    "lab": false,
+    "group": null,
+    "room": "CR 12",
+    "notes": "Library / FMM (CE25C12 - NS50T16 Mr. S. Harikishore); Library faculty: Dr. S. Sinthan"
+   },
+   {
+    "day": "Friday",
+    "period": 5,
+    "subject": "ME25C09",
+    "faculty": {
+     "code": "NS20T01",
+     "name": "Dr.C.Shyamlal"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 12",
+    "notes": null
+   },
+   {
+    "day": "Friday",
+    "period": 7,
+    "subject": "ME25402",
+    "faculty": {
+     "code": "NS50T24",
+     "name": "Dr. B. Radha Krishnan"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 12",
+    "notes": null
+   },
+   {
+    "day": "Friday",
+    "period": 8,
+    "subject": "CE25C12",
+    "faculty": {
+     "code": "NS50T16",
+     "name": "Mr. S. Harikishore"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 12",
+    "notes": null
+   },
+   {
+    "day": "Friday",
+    "period": 10,
+    "subject": "ME25C10",
+    "faculty": {
+     "code": "ME14",
+     "name": "Mr. V. Sivaganesan"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 12",
+    "notes": null
+   },
+   {
+    "day": "Saturday",
+    "period": 1,
+    "subject": "ME25C10",
+    "faculty": {
+     "code": "ME14",
+     "name": "Mr. V. Sivaganesan"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 12",
+    "notes": null
+   },
+   {
+    "day": "Saturday",
+    "period": 2,
+    "subject": "CE25C12",
+    "faculty": {
+     "code": "NS50T16",
+     "name": "Mr. S. Harikishore"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 12",
+    "notes": null
+   },
+   {
+    "day": "Saturday",
+    "period": 4,
+    "subject": "ME25C09",
+    "faculty": {
+     "code": "NS20T01",
+     "name": "Dr.C.Shyamlal"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 12",
+    "notes": null
+   },
+   {
+    "day": "Saturday",
+    "period": 5,
+    "subject": "ME25401",
+    "faculty": {
+     "code": "NS50T01",
+     "name": "Dr. A. Vembathurajesh"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 12",
+    "notes": null
+   },
+   {
+    "day": "Saturday",
+    "period": 7,
+    "subject": "ME25402",
+    "faculty": {
+     "code": "NS50T24",
+     "name": "Dr. B. Radha Krishnan"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 12",
+    "notes": null
+   },
+   {
+    "day": "Saturday",
+    "period": 8,
+    "subject": "CS25C16",
+    "faculty": {
+     "code": "NS20T46",
+     "name": "Mr. S. Kodeeswaran"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 12",
+    "notes": null
+   },
+   {
+    "day": "Saturday",
+    "period": 10,
+    "subject": "CS25C16",
+    "faculty": {
+     "code": "NS20T46",
+     "name": "Mr. S. Kodeeswaran"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 12",
+    "notes": null
+   }
+  ]
+ },
+ {
+  "key": "2026-even:MECH:III MECH",
+  "department": "MECH",
+  "class": "III MECH",
+  "effective_from": "2027-01-04",
+  "room": "CR 13",
+  "coordinator": null,
+  "breaks": [
+   3,
+   5,
+   8
+  ],
+  "subjects": {
+   "CME397": {
+    "name": "Surface Engineering",
+    "faculty": {
+     "code": "ME18",
+     "name": "Dr. B. Nagarajan"
+    },
+    "lab": false
+   },
+   "CME384": {
+    "name": "Power Plant Engineering",
+    "faculty": {
+     "code": "NS20T03",
+     "name": "Kowsalya"
+    },
+    "lab": false
+   },
+   "CME388": {
+    "name": "Industrial safety",
+    "faculty": {
+     "code": "NS50T01",
+     "name": "Dr. A. Vembathurajesh"
+    },
+    "lab": false
+   },
+   "ME3691": {
+    "name": "Heat and Mass Transfer",
+    "faculty": {
+     "code": "ME14",
+     "name": "Mr. V. Sivaganesan"
+    },
+    "lab": false
+   },
+   "ME3681": {
+    "name": "CAD/CAM Laboratory",
+    "faculty": {
+     "code": "NS50T01",
+     "name": "Dr. A. Vembathurajesh"
+    },
+    "lab": true
+   },
+   "CME334": {
+    "name": "Vehicle Health Monitoring Maintenance and Safety",
+    "faculty": {
+     "code": "NS50T16",
+     "name": "Mr. S. Harikishore"
+    },
+    "lab": false
+   },
+   "LIB": {
+    "name": "Library",
+    "faculty": {
+     "code": "NSNEW06",
+     "name": "Dr. S. Sinthan"
+    },
+    "lab": false
+   },
+   "ME3682": {
+    "name": "Heat Transfer Laboratory",
+    "faculty": {
+     "code": "NS50T21",
+     "name": "Dr. A. Vennimalai Rajan"
+    },
+    "lab": true
+   },
+   "PLC": {
+    "name": "Placement",
+    "faculty": null,
+    "lab": false
+   }
+  },
+  "slots": [
+   {
+    "day": "Monday",
+    "period": 1,
+    "subject": "CME397",
+    "faculty": {
+     "code": "ME18",
+     "name": "Dr. B. Nagarajan"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 13",
+    "notes": null
+   },
+   {
+    "day": "Monday",
+    "period": 2,
+    "subject": "CME384",
+    "faculty": {
+     "code": "NS20T03",
+     "name": "Kowsalya"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 13",
+    "notes": null
+   },
+   {
+    "day": "Monday",
+    "period": 4,
+    "subject": "CME388",
+    "faculty": {
+     "code": "NS50T01",
+     "name": "Dr. A. Vembathurajesh"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 13",
+    "notes": null
+   },
+   {
+    "day": "Monday",
+    "period": 6,
+    "subject": "ME3691",
+    "faculty": {
+     "code": "ME14",
+     "name": "Mr. V. Sivaganesan"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 13",
+    "notes": null
+   },
+   {
+    "day": "Monday",
+    "period": 7,
+    "subject": "ME3681",
+    "faculty": {
+     "code": "NS50T01",
+     "name": "Dr. A. Vembathurajesh"
+    },
+    "session": "lab",
+    "lab": true,
+    "group": null,
+    "room": null,
+    "notes": null
+   },
+   {
+    "day": "Monday",
+    "period": 9,
+    "subject": "ME3681",
+    "faculty": {
+     "code": "NS50T01",
+     "name": "Dr. A. Vembathurajesh"
+    },
+    "session": "lab",
+    "lab": true,
+    "group": null,
+    "room": null,
+    "notes": null
+   },
+   {
+    "day": "Monday",
+    "period": 10,
+    "subject": "ME3681",
+    "faculty": {
+     "code": "NS50T01",
+     "name": "Dr. A. Vembathurajesh"
+    },
+    "session": "lab",
+    "lab": true,
+    "group": null,
+    "room": null,
+    "notes": null
+   },
+   {
+    "day": "Tuesday",
+    "period": 1,
+    "subject": "ME3691",
+    "faculty": {
+     "code": "ME14",
+     "name": "Mr. V. Sivaganesan"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 13",
+    "notes": null
+   },
+   {
+    "day": "Tuesday",
+    "period": 2,
+    "subject": "CME388",
+    "faculty": {
+     "code": "NS50T01",
+     "name": "Dr. A. Vembathurajesh"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 13",
+    "notes": null
+   },
+   {
+    "day": "Tuesday",
+    "period": 4,
+    "subject": "CME384",
+    "faculty": {
+     "code": "NS20T03",
+     "name": "Kowsalya"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 13",
+    "notes": null
+   },
+   {
+    "day": "Tuesday",
+    "period": 6,
+    "subject": "CME334",
+    "faculty": {
+     "code": "NS50T16",
+     "name": "Mr. S. Harikishore"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 13",
+    "notes": null
+   },
+   {
+    "day": "Tuesday",
+    "period": 7,
+    "subject": "CME397",
+    "faculty": {
+     "code": "ME18",
+     "name": "Dr. B. Nagarajan"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 13",
+    "notes": null
+   },
+   {
+    "day": "Tuesday",
+    "period": 9,
+    "subject": "ME3691",
+    "faculty": {
+     "code": "ME14",
+     "name": "Mr. V. Sivaganesan"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 13",
+    "notes": null
+   },
+   {
+    "day": "Tuesday",
+    "period": 10,
+    "subject": "CME384",
+    "faculty": {
+     "code": "NS20T03",
+     "name": "Kowsalya"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 13",
+    "notes": null
+   },
+   {
+    "day": "Wednesday",
+    "period": 1,
+    "subject": "CME388",
+    "faculty": {
+     "code": "NS50T01",
+     "name": "Dr. A. Vembathurajesh"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 13",
+    "notes": null
+   },
+   {
+    "day": "Wednesday",
+    "period": 2,
+    "subject": "CME334",
+    "faculty": {
+     "code": "NS50T16",
+     "name": "Mr. S. Harikishore"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 13",
+    "notes": null
+   },
+   {
+    "day": "Wednesday",
+    "period": 4,
+    "subject": "CME388",
+    "faculty": {
+     "code": "NS50T01",
+     "name": "Dr. A. Vembathurajesh"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 13",
+    "notes": null
+   },
+   {
+    "day": "Wednesday",
+    "period": 6,
+    "subject": "CME397",
+    "faculty": {
+     "code": "ME18",
+     "name": "Dr. B. Nagarajan"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 13",
+    "notes": null
+   },
+   {
+    "day": "Wednesday",
+    "period": 7,
+    "subject": "ME3691",
+    "faculty": {
+     "code": "ME14",
+     "name": "Mr. V. Sivaganesan"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 13",
+    "notes": null
+   },
+   {
+    "day": "Wednesday",
+    "period": 9,
+    "subject": "CME334",
+    "faculty": {
+     "code": "NS50T16",
+     "name": "Mr. S. Harikishore"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 13",
+    "notes": null
+   },
+   {
+    "day": "Wednesday",
+    "period": 10,
+    "subject": "CME384",
+    "faculty": {
+     "code": "NS20T03",
+     "name": "Kowsalya"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 13",
+    "notes": null
+   },
+   {
+    "day": "Thursday",
+    "period": 1,
+    "subject": "CME397",
+    "faculty": {
+     "code": "ME18",
+     "name": "Dr. B. Nagarajan"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 13",
+    "notes": null
+   },
+   {
+    "day": "Thursday",
+    "period": 2,
+    "subject": "CME384",
+    "faculty": {
+     "code": "NS20T03",
+     "name": "Kowsalya"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 13",
+    "notes": null
+   },
+   {
+    "day": "Thursday",
+    "period": 4,
+    "subject": "CME388",
+    "faculty": {
+     "code": "NS50T01",
+     "name": "Dr. A. Vembathurajesh"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 13",
+    "notes": null
+   },
+   {
+    "day": "Thursday",
+    "period": 6,
+    "subject": "CME334",
+    "faculty": {
+     "code": "NS50T16",
+     "name": "Mr. S. Harikishore"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 13",
+    "notes": null
+   },
+   {
+    "day": "Thursday",
+    "period": 7,
+    "subject": "ME3691",
+    "faculty": {
+     "code": "ME14",
+     "name": "Mr. V. Sivaganesan"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 13",
+    "notes": null
+   },
+   {
+    "day": "Thursday",
+    "period": 9,
+    "subject": "CME397",
+    "faculty": {
+     "code": "ME18",
+     "name": "Dr. B. Nagarajan"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 13",
+    "notes": null
+   },
+   {
+    "day": "Thursday",
+    "period": 10,
+    "subject": "ME3691",
+    "faculty": {
+     "code": "ME14",
+     "name": "Mr. V. Sivaganesan"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 13",
+    "notes": null
+   },
+   {
+    "day": "Friday",
+    "period": 1,
+    "subject": "CME384",
+    "faculty": {
+     "code": "NS20T03",
+     "name": "Kowsalya"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 13",
+    "notes": "Alternate: Naan Mudhalvan (NM) - Mr. V. Sivaganesan"
+   },
+   {
+    "day": "Friday",
+    "period": 2,
+    "subject": "LIB",
+    "faculty": {
+     "code": "NSNEW06",
+     "name": "Dr. S. Sinthan"
+    },
+    "session": "activity",
+    "lab": false,
+    "group": null,
+    "room": "CR 13",
+    "notes": "Library / Industrial safety (CME388) - Dr. A. Vembathurajesh; Alternate: Naan Mudhalvan (NM) - Mr. V. Sivaganesan"
+   },
+   {
+    "day": "Friday",
+    "period": 4,
+    "subject": "CME397",
+    "faculty": {
+     "code": "ME18",
+     "name": "Dr. B. Nagarajan"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 13",
+    "notes": "Alternate: Naan Mudhalvan (NM) - Mr. V. Sivaganesan"
+   },
+   {
+    "day": "Friday",
+    "period": 6,
+    "subject": "CME334",
+    "faculty": {
+     "code": "NS50T16",
+     "name": "Mr. S. Harikishore"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 13",
+    "notes": null
+   },
+   {
+    "day": "Friday",
+    "period": 7,
+    "subject": "ME3682",
+    "faculty": {
+     "code": "NS50T21",
+     "name": "Dr. A. Vennimalai Rajan"
+    },
+    "session": "lab",
+    "lab": true,
+    "group": null,
+    "room": null,
+    "notes": null
+   },
+   {
+    "day": "Friday",
+    "period": 9,
+    "subject": "ME3682",
+    "faculty": {
+     "code": "NS50T21",
+     "name": "Dr. A. Vennimalai Rajan"
+    },
+    "session": "lab",
+    "lab": true,
+    "group": null,
+    "room": null,
+    "notes": null
+   },
+   {
+    "day": "Friday",
+    "period": 10,
+    "subject": "ME3682",
+    "faculty": {
+     "code": "NS50T21",
+     "name": "Dr. A. Vennimalai Rajan"
+    },
+    "session": "lab",
+    "lab": true,
+    "group": null,
+    "room": null,
+    "notes": null
+   },
+   {
+    "day": "Saturday",
+    "period": 1,
+    "subject": "CME388",
+    "faculty": {
+     "code": "NS50T01",
+     "name": "Dr. A. Vembathurajesh"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 13",
+    "notes": null
+   },
+   {
+    "day": "Saturday",
+    "period": 2,
+    "subject": "CME384",
+    "faculty": {
+     "code": "NS20T03",
+     "name": "Kowsalya"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 13",
+    "notes": null
+   },
+   {
+    "day": "Saturday",
+    "period": 4,
+    "subject": "CME397",
+    "faculty": {
+     "code": "ME18",
+     "name": "Dr. B. Nagarajan"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 13",
+    "notes": null
+   },
+   {
+    "day": "Saturday",
+    "period": 6,
+    "subject": "ME3691",
+    "faculty": {
+     "code": "ME14",
+     "name": "Mr. V. Sivaganesan"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 13",
+    "notes": null
+   },
+   {
+    "day": "Saturday",
+    "period": 7,
+    "subject": "CME334",
+    "faculty": {
+     "code": "NS50T16",
+     "name": "Mr. S. Harikishore"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 13",
+    "notes": null
+   },
+   {
+    "day": "Saturday",
+    "period": 9,
+    "subject": "PLC",
+    "faculty": null,
+    "session": "activity",
+    "lab": false,
+    "group": null,
+    "room": "CR 13",
+    "notes": null
+   },
+   {
+    "day": "Saturday",
+    "period": 10,
+    "subject": "CME334",
+    "faculty": {
+     "code": "NS50T16",
+     "name": "Mr. S. Harikishore"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR 13",
+    "notes": null
+   }
+  ]
+ },
+ {
+  "key": "2026-even:MECH:IV MECH",
+  "department": "MECH",
+  "class": "IV MECH",
+  "effective_from": "2027-01-04",
+  "room": "CR 14",
+  "coordinator": null,
+  "breaks": [
+   3,
+   5,
+   8
+  ],
+  "subjects": {
+   "ME3811": {
+    "name": "Project work / Internship",
+    "faculty": {
+     "code": "NS50T24",
+     "name": "Dr. B. Radha Krishnan"
+    },
+    "lab": false
+   }
+  },
+  "slots": [
+   {
+    "day": "Monday",
+    "period": 1,
+    "subject": "ME3811",
+    "faculty": {
+     "code": "NS50T24",
+     "name": "Dr. B. Radha Krishnan"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR 14",
+    "notes": "Project work / Internship"
+   },
+   {
+    "day": "Monday",
+    "period": 2,
+    "subject": "ME3811",
+    "faculty": {
+     "code": "NS50T24",
+     "name": "Dr. B. Radha Krishnan"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR 14",
+    "notes": "Project work / Internship"
+   },
+   {
+    "day": "Monday",
+    "period": 4,
+    "subject": "ME3811",
+    "faculty": {
+     "code": "NS50T24",
+     "name": "Dr. B. Radha Krishnan"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR 14",
+    "notes": "Project work / Internship"
+   },
+   {
+    "day": "Monday",
+    "period": 6,
+    "subject": "ME3811",
+    "faculty": {
+     "code": "NS50T24",
+     "name": "Dr. B. Radha Krishnan"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR 14",
+    "notes": "Project work / Internship"
+   },
+   {
+    "day": "Monday",
+    "period": 7,
+    "subject": "ME3811",
+    "faculty": {
+     "code": "NS50T24",
+     "name": "Dr. B. Radha Krishnan"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR 14",
+    "notes": "Project work / Internship"
+   },
+   {
+    "day": "Monday",
+    "period": 9,
+    "subject": "ME3811",
+    "faculty": {
+     "code": "NS50T24",
+     "name": "Dr. B. Radha Krishnan"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR 14",
+    "notes": "Project work / Internship"
+   },
+   {
+    "day": "Monday",
+    "period": 10,
+    "subject": "ME3811",
+    "faculty": {
+     "code": "NS50T24",
+     "name": "Dr. B. Radha Krishnan"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR 14",
+    "notes": "Project work / Internship"
+   },
+   {
+    "day": "Tuesday",
+    "period": 1,
+    "subject": "ME3811",
+    "faculty": {
+     "code": "NS50T24",
+     "name": "Dr. B. Radha Krishnan"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR 14",
+    "notes": "Project work / Internship"
+   },
+   {
+    "day": "Tuesday",
+    "period": 2,
+    "subject": "ME3811",
+    "faculty": {
+     "code": "NS50T24",
+     "name": "Dr. B. Radha Krishnan"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR 14",
+    "notes": "Project work / Internship"
+   },
+   {
+    "day": "Tuesday",
+    "period": 4,
+    "subject": "ME3811",
+    "faculty": {
+     "code": "NS50T24",
+     "name": "Dr. B. Radha Krishnan"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR 14",
+    "notes": "Project work / Internship"
+   },
+   {
+    "day": "Tuesday",
+    "period": 6,
+    "subject": "ME3811",
+    "faculty": {
+     "code": "NS50T24",
+     "name": "Dr. B. Radha Krishnan"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR 14",
+    "notes": "Project work / Internship"
+   },
+   {
+    "day": "Tuesday",
+    "period": 7,
+    "subject": "ME3811",
+    "faculty": {
+     "code": "NS50T24",
+     "name": "Dr. B. Radha Krishnan"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR 14",
+    "notes": "Project work / Internship"
+   },
+   {
+    "day": "Tuesday",
+    "period": 9,
+    "subject": "ME3811",
+    "faculty": {
+     "code": "NS50T24",
+     "name": "Dr. B. Radha Krishnan"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR 14",
+    "notes": "Project work / Internship"
+   },
+   {
+    "day": "Tuesday",
+    "period": 10,
+    "subject": "ME3811",
+    "faculty": {
+     "code": "NS50T24",
+     "name": "Dr. B. Radha Krishnan"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR 14",
+    "notes": "Project work / Internship"
+   },
+   {
+    "day": "Wednesday",
+    "period": 1,
+    "subject": "ME3811",
+    "faculty": {
+     "code": "NS50T24",
+     "name": "Dr. B. Radha Krishnan"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR 14",
+    "notes": "Project work / Internship"
+   },
+   {
+    "day": "Wednesday",
+    "period": 2,
+    "subject": "ME3811",
+    "faculty": {
+     "code": "NS50T24",
+     "name": "Dr. B. Radha Krishnan"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR 14",
+    "notes": "Project work / Internship"
+   },
+   {
+    "day": "Wednesday",
+    "period": 4,
+    "subject": "ME3811",
+    "faculty": {
+     "code": "NS50T24",
+     "name": "Dr. B. Radha Krishnan"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR 14",
+    "notes": "Project work / Internship"
+   },
+   {
+    "day": "Wednesday",
+    "period": 6,
+    "subject": "ME3811",
+    "faculty": {
+     "code": "NS50T24",
+     "name": "Dr. B. Radha Krishnan"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR 14",
+    "notes": "Project work / Internship"
+   },
+   {
+    "day": "Wednesday",
+    "period": 7,
+    "subject": "ME3811",
+    "faculty": {
+     "code": "NS50T24",
+     "name": "Dr. B. Radha Krishnan"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR 14",
+    "notes": "Project work / Internship"
+   },
+   {
+    "day": "Wednesday",
+    "period": 9,
+    "subject": "ME3811",
+    "faculty": {
+     "code": "NS50T24",
+     "name": "Dr. B. Radha Krishnan"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR 14",
+    "notes": "Project work / Internship"
+   },
+   {
+    "day": "Wednesday",
+    "period": 10,
+    "subject": "ME3811",
+    "faculty": {
+     "code": "NS50T24",
+     "name": "Dr. B. Radha Krishnan"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR 14",
+    "notes": "Project work / Internship"
+   },
+   {
+    "day": "Thursday",
+    "period": 1,
+    "subject": "ME3811",
+    "faculty": {
+     "code": "NS50T24",
+     "name": "Dr. B. Radha Krishnan"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR 14",
+    "notes": "Project work / Internship"
+   },
+   {
+    "day": "Thursday",
+    "period": 2,
+    "subject": "ME3811",
+    "faculty": {
+     "code": "NS50T24",
+     "name": "Dr. B. Radha Krishnan"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR 14",
+    "notes": "Project work / Internship"
+   },
+   {
+    "day": "Thursday",
+    "period": 4,
+    "subject": "ME3811",
+    "faculty": {
+     "code": "NS50T24",
+     "name": "Dr. B. Radha Krishnan"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR 14",
+    "notes": "Project work / Internship"
+   },
+   {
+    "day": "Thursday",
+    "period": 6,
+    "subject": "ME3811",
+    "faculty": {
+     "code": "NS50T24",
+     "name": "Dr. B. Radha Krishnan"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR 14",
+    "notes": "Project work / Internship"
+   },
+   {
+    "day": "Thursday",
+    "period": 7,
+    "subject": "ME3811",
+    "faculty": {
+     "code": "NS50T24",
+     "name": "Dr. B. Radha Krishnan"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR 14",
+    "notes": "Project work / Internship"
+   },
+   {
+    "day": "Thursday",
+    "period": 9,
+    "subject": "ME3811",
+    "faculty": {
+     "code": "NS50T24",
+     "name": "Dr. B. Radha Krishnan"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR 14",
+    "notes": "Project work / Internship"
+   },
+   {
+    "day": "Thursday",
+    "period": 10,
+    "subject": "ME3811",
+    "faculty": {
+     "code": "NS50T24",
+     "name": "Dr. B. Radha Krishnan"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR 14",
+    "notes": "Project work / Internship"
+   },
+   {
+    "day": "Friday",
+    "period": 1,
+    "subject": "ME3811",
+    "faculty": {
+     "code": "NS50T24",
+     "name": "Dr. B. Radha Krishnan"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR 14",
+    "notes": "Project work / Internship"
+   },
+   {
+    "day": "Friday",
+    "period": 2,
+    "subject": "ME3811",
+    "faculty": {
+     "code": "NS50T24",
+     "name": "Dr. B. Radha Krishnan"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR 14",
+    "notes": "Project work / Internship"
+   },
+   {
+    "day": "Friday",
+    "period": 4,
+    "subject": "ME3811",
+    "faculty": {
+     "code": "NS50T24",
+     "name": "Dr. B. Radha Krishnan"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR 14",
+    "notes": "Project work / Internship"
+   },
+   {
+    "day": "Friday",
+    "period": 6,
+    "subject": "ME3811",
+    "faculty": {
+     "code": "NS50T24",
+     "name": "Dr. B. Radha Krishnan"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR 14",
+    "notes": "Project work / Internship"
+   },
+   {
+    "day": "Friday",
+    "period": 7,
+    "subject": "ME3811",
+    "faculty": {
+     "code": "NS50T24",
+     "name": "Dr. B. Radha Krishnan"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR 14",
+    "notes": "Project work / Internship"
+   },
+   {
+    "day": "Friday",
+    "period": 9,
+    "subject": "ME3811",
+    "faculty": {
+     "code": "NS50T24",
+     "name": "Dr. B. Radha Krishnan"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR 14",
+    "notes": "Project work / Internship"
+   },
+   {
+    "day": "Friday",
+    "period": 10,
+    "subject": "ME3811",
+    "faculty": {
+     "code": "NS50T24",
+     "name": "Dr. B. Radha Krishnan"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR 14",
+    "notes": "Project work / Internship"
+   },
+   {
+    "day": "Saturday",
+    "period": 1,
+    "subject": null,
+    "faculty": null,
+    "session": "activity",
+    "lab": false,
+    "group": null,
+    "room": null,
+    "notes": "LIB / NET"
+   },
+   {
+    "day": "Saturday",
+    "period": 2,
+    "subject": null,
+    "faculty": null,
+    "session": "activity",
+    "lab": false,
+    "group": null,
+    "room": null,
+    "notes": "LIB / NET"
+   },
+   {
+    "day": "Saturday",
+    "period": 4,
+    "subject": null,
+    "faculty": null,
+    "session": "activity",
+    "lab": false,
+    "group": null,
+    "room": null,
+    "notes": "LIB / NET"
+   },
+   {
+    "day": "Saturday",
+    "period": 6,
+    "subject": null,
+    "faculty": null,
+    "session": "activity",
+    "lab": false,
+    "group": null,
+    "room": null,
+    "notes": "LIB / NET"
+   },
+   {
+    "day": "Saturday",
+    "period": 7,
+    "subject": null,
+    "faculty": null,
+    "session": "activity",
+    "lab": false,
+    "group": null,
+    "room": null,
+    "notes": "LIB / NET"
+   },
+   {
+    "day": "Saturday",
+    "period": 9,
+    "subject": null,
+    "faculty": null,
+    "session": "activity",
+    "lab": false,
+    "group": null,
+    "room": null,
+    "notes": "LIB / NET"
+   },
+   {
+    "day": "Saturday",
+    "period": 10,
+    "subject": null,
+    "faculty": null,
+    "session": "activity",
+    "lab": false,
+    "group": null,
+    "room": null,
+    "notes": "LIB / NET"
+   }
+  ]
+ },
+ {
+  "key": "2026-even:CSE:II CSE",
+  "department": "CSE",
+  "class": "II CSE",
+  "effective_from": "2027-01-04",
+  "room": "CR-11",
+  "coordinator": {
+   "code": "NS20T41",
+   "name": "Mrs. V. Anusuya"
+  },
+  "breaks": [
+   3,
+   6,
+   9
+  ],
+  "subjects": {
+   "MA25C07": {
+    "name": "Probability and Statistics",
+    "faculty": {
+     "code": null,
+     "name": "Mrs. N. Shanmuga Priya"
+    },
+    "lab": false
+   },
+   "CS25C12": {
+    "name": "Algorithms",
+    "faculty": {
+     "code": "NS20T47",
+     "name": "Mrs. T. Rathimala"
+    },
+    "lab": false
+   },
+   "CS25C14": {
+    "name": "Theory of Computation",
+    "faculty": {
+     "code": "NS20T03",
+     "name": "Dr. J. Mathalai Raj"
+    },
+    "lab": false
+   },
+   "CS25C15": {
+    "name": "Standards in Computer Science",
+    "faculty": {
+     "code": "NS70T01",
+     "name": "Dr. M. Sathya"
+    },
+    "lab": false
+   },
+   "AD25201": {
+    "name": "Python for Data Science",
+    "faculty": {
+     "code": "NS20T40",
+     "name": "Mrs. M. Venkata Lakshmi"
+    },
+    "lab": false
+   },
+   "CS25C13": {
+    "name": "Database Management Systems",
+    "faculty": {
+     "code": "NS20T29",
+     "name": "Mrs. R. Archana"
+    },
+    "lab": false
+   },
+   "EN25C03": {
+    "name": "English Communication Skills Laboratory - II",
+    "faculty": {
+     "code": null,
+     "name": "Dr. P. Malarvizhi"
+    },
+    "lab": true
+   }
+  },
+  "slots": [
+   {
+    "day": "Monday",
+    "period": 1,
+    "subject": "CS25C14",
+    "faculty": {
+     "code": "NS20T03",
+     "name": "Dr. J. Mathalai Raj"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-11",
+    "notes": "Alternate: Naan Mudhalvan (NM) - Mrs. V. Anusuya"
+   },
+   {
+    "day": "Monday",
+    "period": 2,
+    "subject": "MA25C07",
+    "faculty": {
+     "code": null,
+     "name": "Mrs. N. Shanmuga Priya"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-11",
+    "notes": "Alternate: Naan Mudhalvan (NM) - Mrs. V. Anusuya"
+   },
+   {
+    "day": "Monday",
+    "period": 4,
+    "subject": "CS25C13",
+    "faculty": {
+     "code": "NS20T29",
+     "name": "Mrs. R. Archana"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-11",
+    "notes": "Alternate: Naan Mudhalvan (NM) - Mrs. V. Anusuya"
+   },
+   {
+    "day": "Monday",
+    "period": 5,
+    "subject": "CS25C12",
+    "faculty": {
+     "code": "NS20T47",
+     "name": "Mrs. T. Rathimala"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-11",
+    "notes": "Alternate: Naan Mudhalvan (NM) - Mrs. V. Anusuya"
+   },
+   {
+    "day": "Monday",
+    "period": 7,
+    "subject": "MA25C07",
+    "faculty": {
+     "code": null,
+     "name": "Mrs. N. Shanmuga Priya"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-11",
+    "notes": null
+   },
+   {
+    "day": "Monday",
+    "period": 8,
+    "subject": "CS25C12",
+    "faculty": {
+     "code": "NS20T47",
+     "name": "Mrs. T. Rathimala"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-11",
+    "notes": null
+   },
+   {
+    "day": "Monday",
+    "period": 10,
+    "subject": "AD25201",
+    "faculty": {
+     "code": "NS20T40",
+     "name": "Mrs. M. Venkata Lakshmi"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-11",
+    "notes": null
+   },
+   {
+    "day": "Tuesday",
+    "period": 1,
+    "subject": null,
+    "faculty": {
+     "code": "NS20T47",
+     "name": "Mrs. T. Rathimala"
+    },
+    "session": "activity",
+    "lab": false,
+    "group": null,
+    "room": "CR-11",
+    "notes": "Fractal Course"
+   },
+   {
+    "day": "Tuesday",
+    "period": 2,
+    "subject": null,
+    "faculty": {
+     "code": "NS20T47",
+     "name": "Mrs. T. Rathimala"
+    },
+    "session": "activity",
+    "lab": false,
+    "group": null,
+    "room": "CR-11",
+    "notes": "Fractal Course"
+   },
+   {
+    "day": "Tuesday",
+    "period": 4,
+    "subject": "CS25C14",
+    "faculty": {
+     "code": "NS20T03",
+     "name": "Dr. J. Mathalai Raj"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-11",
+    "notes": null
+   },
+   {
+    "day": "Tuesday",
+    "period": 5,
+    "subject": "MA25C07",
+    "faculty": {
+     "code": null,
+     "name": "Mrs. N. Shanmuga Priya"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-11",
+    "notes": null
+   },
+   {
+    "day": "Tuesday",
+    "period": 7,
+    "subject": "CS25C13",
+    "faculty": {
+     "code": "NS20T29",
+     "name": "Mrs. R. Archana"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-11",
+    "notes": null
+   },
+   {
+    "day": "Tuesday",
+    "period": 8,
+    "subject": "AD25201",
+    "faculty": {
+     "code": "NS20T40",
+     "name": "Mrs. M. Venkata Lakshmi"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-11",
+    "notes": null
+   },
+   {
+    "day": "Tuesday",
+    "period": 10,
+    "subject": "CS25C15",
+    "faculty": {
+     "code": "NS70T01",
+     "name": "Dr. M. Sathya"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-11",
+    "notes": null
+   },
+   {
+    "day": "Wednesday",
+    "period": 1,
+    "subject": "AD25201",
+    "faculty": {
+     "code": "NS20T40",
+     "name": "Mrs. M. Venkata Lakshmi"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-11",
+    "notes": null
+   },
+   {
+    "day": "Wednesday",
+    "period": 2,
+    "subject": "CS25C12",
+    "faculty": {
+     "code": "NS20T47",
+     "name": "Mrs. T. Rathimala"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-11",
+    "notes": null
+   },
+   {
+    "day": "Wednesday",
+    "period": 4,
+    "subject": "CS25C13",
+    "faculty": {
+     "code": "NS20T29",
+     "name": "Mrs. R. Archana"
+    },
+    "session": "lab",
+    "lab": true,
+    "group": "A",
+    "room": "CR-11",
+    "notes": null
+   },
+   {
+    "day": "Wednesday",
+    "period": 4,
+    "subject": "AD25201",
+    "faculty": {
+     "code": "NS20T40",
+     "name": "Mrs. M. Venkata Lakshmi"
+    },
+    "session": "lab",
+    "lab": true,
+    "group": "B",
+    "room": "CR-11",
+    "notes": null
+   },
+   {
+    "day": "Wednesday",
+    "period": 5,
+    "subject": "CS25C13",
+    "faculty": {
+     "code": "NS20T29",
+     "name": "Mrs. R. Archana"
+    },
+    "session": "lab",
+    "lab": true,
+    "group": "A",
+    "room": "CR-11",
+    "notes": null
+   },
+   {
+    "day": "Wednesday",
+    "period": 5,
+    "subject": "AD25201",
+    "faculty": {
+     "code": "NS20T40",
+     "name": "Mrs. M. Venkata Lakshmi"
+    },
+    "session": "lab",
+    "lab": true,
+    "group": "B",
+    "room": "CR-11",
+    "notes": null
+   },
+   {
+    "day": "Wednesday",
+    "period": 7,
+    "subject": "CS25C14",
+    "faculty": {
+     "code": "NS20T03",
+     "name": "Dr. J. Mathalai Raj"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-11",
+    "notes": null
+   },
+   {
+    "day": "Wednesday",
+    "period": 8,
+    "subject": "CS25C13",
+    "faculty": {
+     "code": "NS20T29",
+     "name": "Mrs. R. Archana"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-11",
+    "notes": null
+   },
+   {
+    "day": "Wednesday",
+    "period": 10,
+    "subject": "MA25C07",
+    "faculty": {
+     "code": null,
+     "name": "Mrs. N. Shanmuga Priya"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-11",
+    "notes": null
+   },
+   {
+    "day": "Thursday",
+    "period": 1,
+    "subject": "CS25C14",
+    "faculty": {
+     "code": "NS20T03",
+     "name": "Dr. J. Mathalai Raj"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-11",
+    "notes": null
+   },
+   {
+    "day": "Thursday",
+    "period": 2,
+    "subject": "CS25C13",
+    "faculty": {
+     "code": "NS20T29",
+     "name": "Mrs. R. Archana"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-11",
+    "notes": null
+   },
+   {
+    "day": "Thursday",
+    "period": 4,
+    "subject": "EN25C03",
+    "faculty": {
+     "code": null,
+     "name": "Dr. P. Malarvizhi"
+    },
+    "session": "lab",
+    "lab": true,
+    "group": null,
+    "room": "CR-11",
+    "notes": null
+   },
+   {
+    "day": "Thursday",
+    "period": 5,
+    "subject": "EN25C03",
+    "faculty": {
+     "code": null,
+     "name": "Dr. P. Malarvizhi"
+    },
+    "session": "lab",
+    "lab": true,
+    "group": null,
+    "room": "CR-11",
+    "notes": null
+   },
+   {
+    "day": "Thursday",
+    "period": 7,
+    "subject": "MA25C07",
+    "faculty": {
+     "code": null,
+     "name": "Mrs. N. Shanmuga Priya"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-11",
+    "notes": null
+   },
+   {
+    "day": "Thursday",
+    "period": 8,
+    "subject": null,
+    "faculty": null,
+    "session": "activity",
+    "lab": false,
+    "group": null,
+    "room": "CR-11",
+    "notes": "Placement Hour"
+   },
+   {
+    "day": "Thursday",
+    "period": 10,
+    "subject": "AD25201",
+    "faculty": {
+     "code": "NS20T40",
+     "name": "Mrs. M. Venkata Lakshmi"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-11",
+    "notes": null
+   },
+   {
+    "day": "Friday",
+    "period": 1,
+    "subject": "CS25C13",
+    "faculty": {
+     "code": "NS20T29",
+     "name": "Mrs. R. Archana"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-11",
+    "notes": null
+   },
+   {
+    "day": "Friday",
+    "period": 2,
+    "subject": "AD25201",
+    "faculty": {
+     "code": "NS20T40",
+     "name": "Mrs. M. Venkata Lakshmi"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-11",
+    "notes": null
+   },
+   {
+    "day": "Friday",
+    "period": 4,
+    "subject": null,
+    "faculty": {
+     "code": "NS20T47",
+     "name": "Mrs. T. Rathimala"
+    },
+    "session": "activity",
+    "lab": false,
+    "group": null,
+    "room": "CR-11",
+    "notes": "Fractal Course"
+   },
+   {
+    "day": "Friday",
+    "period": 5,
+    "subject": null,
+    "faculty": {
+     "code": "NS20T47",
+     "name": "Mrs. T. Rathimala"
+    },
+    "session": "activity",
+    "lab": false,
+    "group": null,
+    "room": "CR-11",
+    "notes": "Fractal Course"
+   },
+   {
+    "day": "Friday",
+    "period": 7,
+    "subject": "CS25C12",
+    "faculty": {
+     "code": "NS20T47",
+     "name": "Mrs. T. Rathimala"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-11",
+    "notes": null
+   },
+   {
+    "day": "Friday",
+    "period": 8,
+    "subject": "MA25C07",
+    "faculty": {
+     "code": null,
+     "name": "Mrs. N. Shanmuga Priya"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-11",
+    "notes": null
+   },
+   {
+    "day": "Friday",
+    "period": 10,
+    "subject": "CS25C14",
+    "faculty": {
+     "code": "NS20T03",
+     "name": "Dr. J. Mathalai Raj"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-11",
+    "notes": null
+   },
+   {
+    "day": "Saturday",
+    "period": 1,
+    "subject": "CS25C13",
+    "faculty": {
+     "code": "NS20T29",
+     "name": "Mrs. R. Archana"
+    },
+    "session": "lab",
+    "lab": true,
+    "group": "A",
+    "room": "CR-11",
+    "notes": null
+   },
+   {
+    "day": "Saturday",
+    "period": 1,
+    "subject": "AD25201",
+    "faculty": {
+     "code": "NS20T40",
+     "name": "Mrs. M. Venkata Lakshmi"
+    },
+    "session": "lab",
+    "lab": true,
+    "group": "B",
+    "room": "CR-11",
+    "notes": null
+   },
+   {
+    "day": "Saturday",
+    "period": 2,
+    "subject": "CS25C13",
+    "faculty": {
+     "code": "NS20T29",
+     "name": "Mrs. R. Archana"
+    },
+    "session": "lab",
+    "lab": true,
+    "group": "A",
+    "room": "CR-11",
+    "notes": null
+   },
+   {
+    "day": "Saturday",
+    "period": 2,
+    "subject": "AD25201",
+    "faculty": {
+     "code": "NS20T40",
+     "name": "Mrs. M. Venkata Lakshmi"
+    },
+    "session": "lab",
+    "lab": true,
+    "group": "B",
+    "room": "CR-11",
+    "notes": null
+   },
+   {
+    "day": "Saturday",
+    "period": 4,
+    "subject": "CS25C14",
+    "faculty": {
+     "code": "NS20T03",
+     "name": "Dr. J. Mathalai Raj"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-11",
+    "notes": null
+   },
+   {
+    "day": "Saturday",
+    "period": 5,
+    "subject": null,
+    "faculty": {
+     "code": "NS20T41",
+     "name": "Mrs. V. Anusuya"
+    },
+    "session": "activity",
+    "lab": false,
+    "group": null,
+    "room": "CR-11",
+    "notes": "Library / Sports"
+   },
+   {
+    "day": "Saturday",
+    "period": 7,
+    "subject": "CS25C13",
+    "faculty": {
+     "code": "NS20T29",
+     "name": "Mrs. R. Archana"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-11",
+    "notes": null
+   },
+   {
+    "day": "Saturday",
+    "period": 8,
+    "subject": "MA25C07",
+    "faculty": {
+     "code": null,
+     "name": "Mrs. N. Shanmuga Priya"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-11",
+    "notes": null
+   },
+   {
+    "day": "Saturday",
+    "period": 10,
+    "subject": "CS25C12",
+    "faculty": {
+     "code": "NS20T47",
+     "name": "Mrs. T. Rathimala"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-11",
+    "notes": null
+   }
+  ]
+ },
+ {
+  "key": "2026-even:CSE:III CSE",
+  "department": "CSE",
+  "class": "III CSE",
+  "effective_from": "2027-01-04",
+  "room": "CR-10",
+  "coordinator": {
+   "code": "NS20T35",
+   "name": "Ms. S. Abirami Kayathiri"
+  },
+  "breaks": [
+   3,
+   5,
+   8
+  ],
+  "subjects": {
+   "CCS356": {
+    "name": "Object Oriented Software Engineering",
+    "faculty": {
+     "code": "NS20T42",
+     "name": "Mrs. V. Vinothini"
+    },
+    "lab": false
+   },
+   "CS3691": {
+    "name": "Embedded Systems and IoT",
+    "faculty": {
+     "code": "NS40T07",
+     "name": "Mr. S. Prathap"
+    },
+    "lab": false
+   },
+   "OCE351": {
+    "name": "Environmental and Social Impact Assessment",
+    "faculty": {
+     "code": "NS10T31",
+     "name": "Mrs. K. Benita Merlin Isabella"
+    },
+    "lab": false
+   },
+   "CCS336": {
+    "name": "Cloud Services Management",
+    "faculty": {
+     "code": "NS20T47",
+     "name": "Mrs. T. Rathimala"
+    },
+    "lab": false
+   },
+   "CCS341": {
+    "name": "Data Warehousing",
+    "faculty": {
+     "code": "NS20T09",
+     "name": "Mr. L. S. Vignesh"
+    },
+    "lab": false
+   },
+   "CCS375": {
+    "name": "Web Technologies",
+    "faculty": {
+     "code": "NS20T25",
+     "name": "Dr. K. Velkumar"
+    },
+    "lab": false
+   },
+   "MX3089": {
+    "name": "Industrial Safety",
+    "faculty": {
+     "code": "NS20T03",
+     "name": "Mrs. Kowsalya"
+    },
+    "lab": false
+   }
+  },
+  "slots": [
+   {
+    "day": "Monday",
+    "period": 1,
+    "subject": "CCS356",
+    "faculty": {
+     "code": "NS20T42",
+     "name": "Mrs. V. Vinothini"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-10",
+    "notes": null
+   },
+   {
+    "day": "Monday",
+    "period": 2,
+    "subject": null,
+    "faculty": null,
+    "session": "activity",
+    "lab": false,
+    "group": null,
+    "room": "CR-10",
+    "notes": "Placement Hour"
+   },
+   {
+    "day": "Monday",
+    "period": 4,
+    "subject": "CS3691",
+    "faculty": {
+     "code": "NS40T07",
+     "name": "Mr. S. Prathap"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-10",
+    "notes": null
+   },
+   {
+    "day": "Monday",
+    "period": 6,
+    "subject": "CCS341",
+    "faculty": {
+     "code": "NS20T09",
+     "name": "Mr. L. S. Vignesh"
+    },
+    "session": "lab",
+    "lab": true,
+    "group": null,
+    "room": "CR-10",
+    "notes": null
+   },
+   {
+    "day": "Monday",
+    "period": 7,
+    "subject": "CCS341",
+    "faculty": {
+     "code": "NS20T09",
+     "name": "Mr. L. S. Vignesh"
+    },
+    "session": "lab",
+    "lab": true,
+    "group": null,
+    "room": "CR-10",
+    "notes": null
+   },
+   {
+    "day": "Monday",
+    "period": 9,
+    "subject": "CCS375",
+    "faculty": {
+     "code": "NS20T25",
+     "name": "Dr. K. Velkumar"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-10",
+    "notes": null
+   },
+   {
+    "day": "Monday",
+    "period": 10,
+    "subject": "OCE351",
+    "faculty": {
+     "code": "NS10T31",
+     "name": "Mrs. K. Benita Merlin Isabella"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-10",
+    "notes": null
+   },
+   {
+    "day": "Tuesday",
+    "period": 1,
+    "subject": "CCS375",
+    "faculty": {
+     "code": "NS20T25",
+     "name": "Dr. K. Velkumar"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-10",
+    "notes": null
+   },
+   {
+    "day": "Tuesday",
+    "period": 2,
+    "subject": null,
+    "faculty": {
+     "code": "NS20T42",
+     "name": "Mrs. V. Vinothini"
+    },
+    "session": "activity",
+    "lab": false,
+    "group": null,
+    "room": "CR-10",
+    "notes": "Mini Project"
+   },
+   {
+    "day": "Tuesday",
+    "period": 4,
+    "subject": null,
+    "faculty": {
+     "code": "NS20T42",
+     "name": "Mrs. V. Vinothini"
+    },
+    "session": "activity",
+    "lab": false,
+    "group": null,
+    "room": "CR-10",
+    "notes": "Mini Project"
+   },
+   {
+    "day": "Tuesday",
+    "period": 6,
+    "subject": "CS3691",
+    "faculty": {
+     "code": "NS40T07",
+     "name": "Mr. S. Prathap"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-10",
+    "notes": null
+   },
+   {
+    "day": "Tuesday",
+    "period": 7,
+    "subject": "MX3089",
+    "faculty": {
+     "code": "NS20T03",
+     "name": "Mrs. Kowsalya"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-10",
+    "notes": null
+   },
+   {
+    "day": "Tuesday",
+    "period": 9,
+    "subject": "CCS356",
+    "faculty": {
+     "code": "NS20T42",
+     "name": "Mrs. V. Vinothini"
+    },
+    "session": "lab",
+    "lab": true,
+    "group": "A",
+    "room": "CR-10",
+    "notes": null
+   },
+   {
+    "day": "Tuesday",
+    "period": 9,
+    "subject": "CCS336",
+    "faculty": {
+     "code": "NS20T47",
+     "name": "Mrs. T. Rathimala"
+    },
+    "session": "lab",
+    "lab": true,
+    "group": "B",
+    "room": "CR-10",
+    "notes": null
+   },
+   {
+    "day": "Tuesday",
+    "period": 10,
+    "subject": "CCS356",
+    "faculty": {
+     "code": "NS20T42",
+     "name": "Mrs. V. Vinothini"
+    },
+    "session": "lab",
+    "lab": true,
+    "group": "A",
+    "room": "CR-10",
+    "notes": null
+   },
+   {
+    "day": "Tuesday",
+    "period": 10,
+    "subject": "CCS336",
+    "faculty": {
+     "code": "NS20T47",
+     "name": "Mrs. T. Rathimala"
+    },
+    "session": "lab",
+    "lab": true,
+    "group": "B",
+    "room": "CR-10",
+    "notes": null
+   },
+   {
+    "day": "Wednesday",
+    "period": 1,
+    "subject": "OCE351",
+    "faculty": {
+     "code": "NS10T31",
+     "name": "Mrs. K. Benita Merlin Isabella"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-10",
+    "notes": null
+   },
+   {
+    "day": "Wednesday",
+    "period": 2,
+    "subject": "CCS341",
+    "faculty": {
+     "code": "NS20T09",
+     "name": "Mr. L. S. Vignesh"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-10",
+    "notes": null
+   },
+   {
+    "day": "Wednesday",
+    "period": 4,
+    "subject": "CS3691",
+    "faculty": {
+     "code": "NS40T07",
+     "name": "Mr. S. Prathap"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-10",
+    "notes": null
+   },
+   {
+    "day": "Wednesday",
+    "period": 6,
+    "subject": "CCS356",
+    "faculty": {
+     "code": "NS20T42",
+     "name": "Mrs. V. Vinothini"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-10",
+    "notes": null
+   },
+   {
+    "day": "Wednesday",
+    "period": 7,
+    "subject": "CCS336",
+    "faculty": {
+     "code": "NS20T47",
+     "name": "Mrs. T. Rathimala"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-10",
+    "notes": null
+   },
+   {
+    "day": "Wednesday",
+    "period": 9,
+    "subject": "CCS375",
+    "faculty": {
+     "code": "NS20T25",
+     "name": "Dr. K. Velkumar"
+    },
+    "session": "lab",
+    "lab": true,
+    "group": "A",
+    "room": "CR-10",
+    "notes": null
+   },
+   {
+    "day": "Wednesday",
+    "period": 9,
+    "subject": "CS3691",
+    "faculty": {
+     "code": "NS40T07",
+     "name": "Mr. S. Prathap"
+    },
+    "session": "lab",
+    "lab": true,
+    "group": "B",
+    "room": "CR-10",
+    "notes": null
+   },
+   {
+    "day": "Wednesday",
+    "period": 10,
+    "subject": "CCS375",
+    "faculty": {
+     "code": "NS20T25",
+     "name": "Dr. K. Velkumar"
+    },
+    "session": "lab",
+    "lab": true,
+    "group": "A",
+    "room": "CR-10",
+    "notes": null
+   },
+   {
+    "day": "Wednesday",
+    "period": 10,
+    "subject": "CS3691",
+    "faculty": {
+     "code": "NS40T07",
+     "name": "Mr. S. Prathap"
+    },
+    "session": "lab",
+    "lab": true,
+    "group": "B",
+    "room": "CR-10",
+    "notes": null
+   },
+   {
+    "day": "Thursday",
+    "period": 1,
+    "subject": "CCS356",
+    "faculty": {
+     "code": "NS20T42",
+     "name": "Mrs. V. Vinothini"
+    },
+    "session": "lab",
+    "lab": true,
+    "group": "A",
+    "room": "CR-10",
+    "notes": null
+   },
+   {
+    "day": "Thursday",
+    "period": 1,
+    "subject": "CCS336",
+    "faculty": {
+     "code": "NS20T47",
+     "name": "Mrs. T. Rathimala"
+    },
+    "session": "lab",
+    "lab": true,
+    "group": "B",
+    "room": "CR-10",
+    "notes": null
+   },
+   {
+    "day": "Thursday",
+    "period": 2,
+    "subject": "CCS356",
+    "faculty": {
+     "code": "NS20T42",
+     "name": "Mrs. V. Vinothini"
+    },
+    "session": "lab",
+    "lab": true,
+    "group": "A",
+    "room": "CR-10",
+    "notes": null
+   },
+   {
+    "day": "Thursday",
+    "period": 2,
+    "subject": "CCS336",
+    "faculty": {
+     "code": "NS20T47",
+     "name": "Mrs. T. Rathimala"
+    },
+    "session": "lab",
+    "lab": true,
+    "group": "B",
+    "room": "CR-10",
+    "notes": null
+   },
+   {
+    "day": "Thursday",
+    "period": 4,
+    "subject": "CCS375",
+    "faculty": {
+     "code": "NS20T25",
+     "name": "Dr. K. Velkumar"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-10",
+    "notes": null
+   },
+   {
+    "day": "Thursday",
+    "period": 6,
+    "subject": "CCS341",
+    "faculty": {
+     "code": "NS20T09",
+     "name": "Mr. L. S. Vignesh"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-10",
+    "notes": null
+   },
+   {
+    "day": "Thursday",
+    "period": 7,
+    "subject": "CCS336",
+    "faculty": {
+     "code": "NS20T47",
+     "name": "Mrs. T. Rathimala"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-10",
+    "notes": null
+   },
+   {
+    "day": "Thursday",
+    "period": 9,
+    "subject": "CCS375",
+    "faculty": {
+     "code": "NS20T25",
+     "name": "Dr. K. Velkumar"
+    },
+    "session": "lab",
+    "lab": true,
+    "group": "A",
+    "room": "CR-10",
+    "notes": null
+   },
+   {
+    "day": "Thursday",
+    "period": 9,
+    "subject": "CS3691",
+    "faculty": {
+     "code": "NS40T07",
+     "name": "Mr. S. Prathap"
+    },
+    "session": "lab",
+    "lab": true,
+    "group": "B",
+    "room": "CR-10",
+    "notes": null
+   },
+   {
+    "day": "Thursday",
+    "period": 10,
+    "subject": "CCS375",
+    "faculty": {
+     "code": "NS20T25",
+     "name": "Dr. K. Velkumar"
+    },
+    "session": "lab",
+    "lab": true,
+    "group": "A",
+    "room": "CR-10",
+    "notes": null
+   },
+   {
+    "day": "Thursday",
+    "period": 10,
+    "subject": "CS3691",
+    "faculty": {
+     "code": "NS40T07",
+     "name": "Mr. S. Prathap"
+    },
+    "session": "lab",
+    "lab": true,
+    "group": "B",
+    "room": "CR-10",
+    "notes": null
+   },
+   {
+    "day": "Friday",
+    "period": 1,
+    "subject": "CCS336",
+    "faculty": {
+     "code": "NS20T47",
+     "name": "Mrs. T. Rathimala"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-10",
+    "notes": "Alternate: Naan Mudhalvan (NM) - Mrs. V. Vinothini"
+   },
+   {
+    "day": "Friday",
+    "period": 2,
+    "subject": "OCE351",
+    "faculty": {
+     "code": "NS10T31",
+     "name": "Mrs. K. Benita Merlin Isabella"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-10",
+    "notes": "Alternate: Naan Mudhalvan (NM) - Mrs. V. Vinothini"
+   },
+   {
+    "day": "Friday",
+    "period": 4,
+    "subject": "CCS356",
+    "faculty": {
+     "code": "NS20T42",
+     "name": "Mrs. V. Vinothini"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-10",
+    "notes": "Alternate: Naan Mudhalvan (NM) - Mrs. V. Vinothini"
+   },
+   {
+    "day": "Friday",
+    "period": 6,
+    "subject": "CS3691",
+    "faculty": {
+     "code": "NS40T07",
+     "name": "Mr. S. Prathap"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-10",
+    "notes": "Alternate: Naan Mudhalvan (NM) - Mrs. V. Vinothini"
+   },
+   {
+    "day": "Friday",
+    "period": 7,
+    "subject": "OCE351",
+    "faculty": {
+     "code": "NS10T31",
+     "name": "Mrs. K. Benita Merlin Isabella"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-10",
+    "notes": null
+   },
+   {
+    "day": "Friday",
+    "period": 9,
+    "subject": "MX3089",
+    "faculty": {
+     "code": "NS20T03",
+     "name": "Mrs. Kowsalya"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-10",
+    "notes": null
+   },
+   {
+    "day": "Friday",
+    "period": 10,
+    "subject": "CCS336",
+    "faculty": {
+     "code": "NS20T47",
+     "name": "Mrs. T. Rathimala"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-10",
+    "notes": null
+   },
+   {
+    "day": "Saturday",
+    "period": 1,
+    "subject": "CCS336",
+    "faculty": {
+     "code": "NS20T47",
+     "name": "Mrs. T. Rathimala"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-10",
+    "notes": null
+   },
+   {
+    "day": "Saturday",
+    "period": 2,
+    "subject": "CS3691",
+    "faculty": {
+     "code": "NS40T07",
+     "name": "Mr. S. Prathap"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-10",
+    "notes": null
+   },
+   {
+    "day": "Saturday",
+    "period": 4,
+    "subject": null,
+    "faculty": {
+     "code": "NS20T42",
+     "name": "Mrs. V. Vinothini"
+    },
+    "session": "activity",
+    "lab": false,
+    "group": null,
+    "room": "CR-10",
+    "notes": "Library / Sports"
+   },
+   {
+    "day": "Saturday",
+    "period": 6,
+    "subject": null,
+    "faculty": {
+     "code": "NS20T42",
+     "name": "Mrs. V. Vinothini"
+    },
+    "session": "activity",
+    "lab": false,
+    "group": null,
+    "room": "CR-10",
+    "notes": "Mini Project"
+   },
+   {
+    "day": "Saturday",
+    "period": 7,
+    "subject": null,
+    "faculty": {
+     "code": "NS20T42",
+     "name": "Mrs. V. Vinothini"
+    },
+    "session": "activity",
+    "lab": false,
+    "group": null,
+    "room": "CR-10",
+    "notes": "Mini Project"
+   },
+   {
+    "day": "Saturday",
+    "period": 9,
+    "subject": "CCS375",
+    "faculty": {
+     "code": "NS20T25",
+     "name": "Dr. K. Velkumar"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-10",
+    "notes": null
+   },
+   {
+    "day": "Saturday",
+    "period": 10,
+    "subject": "CCS356",
+    "faculty": {
+     "code": "NS20T42",
+     "name": "Mrs. V. Vinothini"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-10",
+    "notes": null
+   }
+  ]
+ },
+ {
+  "key": "2026-even:CSE:IV CSE",
+  "department": "CSE",
+  "class": "IV CSE",
+  "effective_from": "2027-01-04",
+  "room": "CR-9",
+  "coordinator": {
+   "code": "NS20T40",
+   "name": "Mrs. M. Venkata Lakshmi"
+  },
+  "breaks": [
+   3,
+   5,
+   8
+  ],
+  "subjects": {
+   "CS3811": {
+    "name": "Project Work / Internship",
+    "faculty": {
+     "code": "NS70T01",
+     "name": "Dr. M. Sathya"
+    },
+    "lab": false
+   }
+  },
+  "slots": [
+   {
+    "day": "Monday",
+    "period": 1,
+    "subject": "CS3811",
+    "faculty": {
+     "code": "NS70T01",
+     "name": "Dr. M. Sathya"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR-9",
+    "notes": "With Mrs. M. Venkata Lakshmi"
+   },
+   {
+    "day": "Monday",
+    "period": 2,
+    "subject": "CS3811",
+    "faculty": {
+     "code": "NS70T01",
+     "name": "Dr. M. Sathya"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR-9",
+    "notes": "With Mrs. M. Venkata Lakshmi"
+   },
+   {
+    "day": "Monday",
+    "period": 4,
+    "subject": "CS3811",
+    "faculty": {
+     "code": "NS70T01",
+     "name": "Dr. M. Sathya"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR-9",
+    "notes": "With Mrs. M. Venkata Lakshmi"
+   },
+   {
+    "day": "Monday",
+    "period": 6,
+    "subject": "CS3811",
+    "faculty": {
+     "code": "NS70T01",
+     "name": "Dr. M. Sathya"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR-9",
+    "notes": "With Mrs. M. Venkata Lakshmi"
+   },
+   {
+    "day": "Monday",
+    "period": 7,
+    "subject": "CS3811",
+    "faculty": {
+     "code": "NS70T01",
+     "name": "Dr. M. Sathya"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR-9",
+    "notes": "With Mrs. M. Venkata Lakshmi"
+   },
+   {
+    "day": "Monday",
+    "period": 9,
+    "subject": "CS3811",
+    "faculty": {
+     "code": "NS70T01",
+     "name": "Dr. M. Sathya"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR-9",
+    "notes": "With Mrs. M. Venkata Lakshmi"
+   },
+   {
+    "day": "Monday",
+    "period": 10,
+    "subject": "CS3811",
+    "faculty": {
+     "code": "NS70T01",
+     "name": "Dr. M. Sathya"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR-9",
+    "notes": "With Mrs. M. Venkata Lakshmi"
+   },
+   {
+    "day": "Tuesday",
+    "period": 1,
+    "subject": "CS3811",
+    "faculty": {
+     "code": "NS70T01",
+     "name": "Dr. M. Sathya"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR-9",
+    "notes": "With Mrs. M. Venkata Lakshmi"
+   },
+   {
+    "day": "Tuesday",
+    "period": 2,
+    "subject": "CS3811",
+    "faculty": {
+     "code": "NS70T01",
+     "name": "Dr. M. Sathya"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR-9",
+    "notes": "With Mrs. M. Venkata Lakshmi"
+   },
+   {
+    "day": "Tuesday",
+    "period": 4,
+    "subject": "CS3811",
+    "faculty": {
+     "code": "NS70T01",
+     "name": "Dr. M. Sathya"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR-9",
+    "notes": "With Mrs. M. Venkata Lakshmi"
+   },
+   {
+    "day": "Tuesday",
+    "period": 6,
+    "subject": "CS3811",
+    "faculty": {
+     "code": "NS70T01",
+     "name": "Dr. M. Sathya"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR-9",
+    "notes": "With Mrs. M. Venkata Lakshmi"
+   },
+   {
+    "day": "Tuesday",
+    "period": 7,
+    "subject": "CS3811",
+    "faculty": {
+     "code": "NS70T01",
+     "name": "Dr. M. Sathya"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR-9",
+    "notes": "With Mrs. M. Venkata Lakshmi"
+   },
+   {
+    "day": "Tuesday",
+    "period": 9,
+    "subject": "CS3811",
+    "faculty": {
+     "code": "NS70T01",
+     "name": "Dr. M. Sathya"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR-9",
+    "notes": "With Mrs. M. Venkata Lakshmi"
+   },
+   {
+    "day": "Tuesday",
+    "period": 10,
+    "subject": "CS3811",
+    "faculty": {
+     "code": "NS70T01",
+     "name": "Dr. M. Sathya"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR-9",
+    "notes": "With Mrs. M. Venkata Lakshmi"
+   },
+   {
+    "day": "Wednesday",
+    "period": 1,
+    "subject": "CS3811",
+    "faculty": {
+     "code": "NS70T01",
+     "name": "Dr. M. Sathya"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR-9",
+    "notes": "With Mrs. M. Venkata Lakshmi"
+   },
+   {
+    "day": "Wednesday",
+    "period": 2,
+    "subject": "CS3811",
+    "faculty": {
+     "code": "NS70T01",
+     "name": "Dr. M. Sathya"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR-9",
+    "notes": "With Mrs. M. Venkata Lakshmi"
+   },
+   {
+    "day": "Wednesday",
+    "period": 4,
+    "subject": "CS3811",
+    "faculty": {
+     "code": "NS70T01",
+     "name": "Dr. M. Sathya"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR-9",
+    "notes": "With Mrs. M. Venkata Lakshmi"
+   },
+   {
+    "day": "Wednesday",
+    "period": 6,
+    "subject": "CS3811",
+    "faculty": {
+     "code": "NS70T01",
+     "name": "Dr. M. Sathya"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR-9",
+    "notes": "With Mrs. M. Venkata Lakshmi"
+   },
+   {
+    "day": "Wednesday",
+    "period": 7,
+    "subject": "CS3811",
+    "faculty": {
+     "code": "NS70T01",
+     "name": "Dr. M. Sathya"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR-9",
+    "notes": "With Mrs. M. Venkata Lakshmi"
+   },
+   {
+    "day": "Wednesday",
+    "period": 9,
+    "subject": "CS3811",
+    "faculty": {
+     "code": "NS70T01",
+     "name": "Dr. M. Sathya"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR-9",
+    "notes": "With Mrs. M. Venkata Lakshmi"
+   },
+   {
+    "day": "Wednesday",
+    "period": 10,
+    "subject": "CS3811",
+    "faculty": {
+     "code": "NS70T01",
+     "name": "Dr. M. Sathya"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR-9",
+    "notes": "With Mrs. M. Venkata Lakshmi"
+   },
+   {
+    "day": "Thursday",
+    "period": 1,
+    "subject": "CS3811",
+    "faculty": {
+     "code": "NS70T01",
+     "name": "Dr. M. Sathya"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR-9",
+    "notes": "With Mrs. M. Venkata Lakshmi"
+   },
+   {
+    "day": "Thursday",
+    "period": 2,
+    "subject": "CS3811",
+    "faculty": {
+     "code": "NS70T01",
+     "name": "Dr. M. Sathya"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR-9",
+    "notes": "With Mrs. M. Venkata Lakshmi"
+   },
+   {
+    "day": "Thursday",
+    "period": 4,
+    "subject": "CS3811",
+    "faculty": {
+     "code": "NS70T01",
+     "name": "Dr. M. Sathya"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR-9",
+    "notes": "With Mrs. M. Venkata Lakshmi"
+   },
+   {
+    "day": "Thursday",
+    "period": 6,
+    "subject": "CS3811",
+    "faculty": {
+     "code": "NS70T01",
+     "name": "Dr. M. Sathya"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR-9",
+    "notes": "With Mrs. M. Venkata Lakshmi"
+   },
+   {
+    "day": "Thursday",
+    "period": 7,
+    "subject": "CS3811",
+    "faculty": {
+     "code": "NS70T01",
+     "name": "Dr. M. Sathya"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR-9",
+    "notes": "With Mrs. M. Venkata Lakshmi"
+   },
+   {
+    "day": "Thursday",
+    "period": 9,
+    "subject": "CS3811",
+    "faculty": {
+     "code": "NS70T01",
+     "name": "Dr. M. Sathya"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR-9",
+    "notes": "With Mrs. M. Venkata Lakshmi"
+   },
+   {
+    "day": "Thursday",
+    "period": 10,
+    "subject": "CS3811",
+    "faculty": {
+     "code": "NS70T01",
+     "name": "Dr. M. Sathya"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR-9",
+    "notes": "With Mrs. M. Venkata Lakshmi"
+   },
+   {
+    "day": "Friday",
+    "period": 1,
+    "subject": "CS3811",
+    "faculty": {
+     "code": "NS70T01",
+     "name": "Dr. M. Sathya"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR-9",
+    "notes": "With Mrs. M. Venkata Lakshmi"
+   },
+   {
+    "day": "Friday",
+    "period": 2,
+    "subject": "CS3811",
+    "faculty": {
+     "code": "NS70T01",
+     "name": "Dr. M. Sathya"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR-9",
+    "notes": "With Mrs. M. Venkata Lakshmi"
+   },
+   {
+    "day": "Friday",
+    "period": 4,
+    "subject": "CS3811",
+    "faculty": {
+     "code": "NS70T01",
+     "name": "Dr. M. Sathya"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR-9",
+    "notes": "With Mrs. M. Venkata Lakshmi"
+   },
+   {
+    "day": "Friday",
+    "period": 6,
+    "subject": "CS3811",
+    "faculty": {
+     "code": "NS70T01",
+     "name": "Dr. M. Sathya"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR-9",
+    "notes": "With Mrs. M. Venkata Lakshmi"
+   },
+   {
+    "day": "Friday",
+    "period": 7,
+    "subject": "CS3811",
+    "faculty": {
+     "code": "NS70T01",
+     "name": "Dr. M. Sathya"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR-9",
+    "notes": "With Mrs. M. Venkata Lakshmi"
+   },
+   {
+    "day": "Friday",
+    "period": 9,
+    "subject": "CS3811",
+    "faculty": {
+     "code": "NS70T01",
+     "name": "Dr. M. Sathya"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR-9",
+    "notes": "With Mrs. M. Venkata Lakshmi"
+   },
+   {
+    "day": "Friday",
+    "period": 10,
+    "subject": "CS3811",
+    "faculty": {
+     "code": "NS70T01",
+     "name": "Dr. M. Sathya"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR-9",
+    "notes": "With Mrs. M. Venkata Lakshmi"
+   },
+   {
+    "day": "Saturday",
+    "period": 1,
+    "subject": "CS3811",
+    "faculty": {
+     "code": "NS70T01",
+     "name": "Dr. M. Sathya"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR-9",
+    "notes": "With Mrs. M. Venkata Lakshmi"
+   },
+   {
+    "day": "Saturday",
+    "period": 2,
+    "subject": "CS3811",
+    "faculty": {
+     "code": "NS70T01",
+     "name": "Dr. M. Sathya"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR-9",
+    "notes": "With Mrs. M. Venkata Lakshmi"
+   },
+   {
+    "day": "Saturday",
+    "period": 4,
+    "subject": "CS3811",
+    "faculty": {
+     "code": "NS70T01",
+     "name": "Dr. M. Sathya"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR-9",
+    "notes": "With Mrs. M. Venkata Lakshmi"
+   },
+   {
+    "day": "Saturday",
+    "period": 6,
+    "subject": "CS3811",
+    "faculty": {
+     "code": "NS70T01",
+     "name": "Dr. M. Sathya"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR-9",
+    "notes": "With Mrs. M. Venkata Lakshmi"
+   },
+   {
+    "day": "Saturday",
+    "period": 7,
+    "subject": "CS3811",
+    "faculty": {
+     "code": "NS70T01",
+     "name": "Dr. M. Sathya"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR-9",
+    "notes": "With Mrs. M. Venkata Lakshmi"
+   },
+   {
+    "day": "Saturday",
+    "period": 9,
+    "subject": "CS3811",
+    "faculty": {
+     "code": "NS70T01",
+     "name": "Dr. M. Sathya"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR-9",
+    "notes": "With Mrs. M. Venkata Lakshmi"
+   },
+   {
+    "day": "Saturday",
+    "period": 10,
+    "subject": "CS3811",
+    "faculty": {
+     "code": "NS70T01",
+     "name": "Dr. M. Sathya"
+    },
+    "session": "project",
+    "lab": false,
+    "group": null,
+    "room": "CR-9",
+    "notes": "With Mrs. M. Venkata Lakshmi"
+   }
+  ]
+ },
+ {
+  "key": "2026-even:CSE:I M.E. CSE",
+  "department": "CSE",
+  "class": "I M.E. CSE",
+  "effective_from": "2026-12-21",
+  "room": "CR-8",
+  "coordinator": {
+   "code": "NS20T25",
+   "name": "Dr. K. Velkumar"
+  },
+  "breaks": [
+   3,
+   5,
+   8
+  ],
+  "subjects": {
+   "CP25201": {
+    "name": "Multicore Architectures",
+    "faculty": {
+     "code": "NS70T08",
+     "name": "Mrs. M. Mareeswari"
+    },
+    "lab": false
+   },
+   "CP25C05": {
+    "name": "Artificial Intelligence and Machine Learning",
+    "faculty": {
+     "code": "NS20T38",
+     "name": "Mrs. M. Pavithra"
+    },
+    "lab": false
+   },
+   "CP25C06": {
+    "name": "Cloud and Big Data Analytics",
+    "faculty": {
+     "code": "NS20T25",
+     "name": "Dr. K. Velkumar"
+    },
+    "lab": false
+   },
+   "CP25C07": {
+    "name": "Quantum Computing",
+    "faculty": {
+     "code": "NS80T01",
+     "name": "Ms. P. Nagajothi"
+    },
+    "lab": false
+   },
+   "CP25C11": {
+    "name": "Advanced Deep Learning and Neural Networks",
+    "faculty": {
+     "code": "NS20T35",
+     "name": "Ms. S. Abirami Kayathiri"
+    },
+    "lab": false
+   },
+   "CP25202": {
+    "name": "Industrial Training",
+    "faculty": {
+     "code": "NS20T25",
+     "name": "Dr. K. Velkumar"
+    },
+    "lab": false
+   }
+  },
+  "slots": [
+   {
+    "day": "Monday",
+    "period": 1,
+    "subject": "CP25C07",
+    "faculty": {
+     "code": "NS80T01",
+     "name": "Ms. P. Nagajothi"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-8",
+    "notes": null
+   },
+   {
+    "day": "Monday",
+    "period": 2,
+    "subject": "CP25C05",
+    "faculty": {
+     "code": "NS20T38",
+     "name": "Mrs. M. Pavithra"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-8",
+    "notes": null
+   },
+   {
+    "day": "Monday",
+    "period": 4,
+    "subject": "CP25C06",
+    "faculty": {
+     "code": "NS20T25",
+     "name": "Dr. K. Velkumar"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-8",
+    "notes": null
+   },
+   {
+    "day": "Monday",
+    "period": 6,
+    "subject": "CP25201",
+    "faculty": {
+     "code": "NS70T08",
+     "name": "Mrs. M. Mareeswari"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-8",
+    "notes": null
+   },
+   {
+    "day": "Monday",
+    "period": 7,
+    "subject": "CP25C11",
+    "faculty": {
+     "code": "NS20T35",
+     "name": "Ms. S. Abirami Kayathiri"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-8",
+    "notes": null
+   },
+   {
+    "day": "Monday",
+    "period": 9,
+    "subject": "CP25201",
+    "faculty": {
+     "code": "NS70T08",
+     "name": "Mrs. M. Mareeswari"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-8",
+    "notes": null
+   },
+   {
+    "day": "Monday",
+    "period": 10,
+    "subject": "CP25202",
+    "faculty": {
+     "code": "NS20T25",
+     "name": "Dr. K. Velkumar"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-8",
+    "notes": null
+   },
+   {
+    "day": "Tuesday",
+    "period": 1,
+    "subject": "CP25201",
+    "faculty": {
+     "code": "NS70T08",
+     "name": "Mrs. M. Mareeswari"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-8",
+    "notes": null
+   },
+   {
+    "day": "Tuesday",
+    "period": 2,
+    "subject": "CP25C06",
+    "faculty": {
+     "code": "NS20T25",
+     "name": "Dr. K. Velkumar"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-8",
+    "notes": null
+   },
+   {
+    "day": "Tuesday",
+    "period": 4,
+    "subject": "CP25202",
+    "faculty": {
+     "code": "NS20T25",
+     "name": "Dr. K. Velkumar"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-8",
+    "notes": null
+   },
+   {
+    "day": "Tuesday",
+    "period": 6,
+    "subject": "CP25C11",
+    "faculty": {
+     "code": "NS20T35",
+     "name": "Ms. S. Abirami Kayathiri"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-8",
+    "notes": null
+   },
+   {
+    "day": "Tuesday",
+    "period": 7,
+    "subject": "CP25C05",
+    "faculty": {
+     "code": "NS20T38",
+     "name": "Mrs. M. Pavithra"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-8",
+    "notes": null
+   },
+   {
+    "day": "Tuesday",
+    "period": 9,
+    "subject": "CP25C07",
+    "faculty": {
+     "code": "NS80T01",
+     "name": "Ms. P. Nagajothi"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-8",
+    "notes": null
+   },
+   {
+    "day": "Tuesday",
+    "period": 10,
+    "subject": "CP25C07",
+    "faculty": {
+     "code": "NS80T01",
+     "name": "Ms. P. Nagajothi"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-8",
+    "notes": null
+   },
+   {
+    "day": "Wednesday",
+    "period": 1,
+    "subject": "CP25C06",
+    "faculty": {
+     "code": "NS20T25",
+     "name": "Dr. K. Velkumar"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-8",
+    "notes": null
+   },
+   {
+    "day": "Wednesday",
+    "period": 2,
+    "subject": null,
+    "faculty": null,
+    "session": "activity",
+    "lab": false,
+    "group": null,
+    "room": "CR-8",
+    "notes": "Library"
+   },
+   {
+    "day": "Wednesday",
+    "period": 4,
+    "subject": "CP25C11",
+    "faculty": {
+     "code": "NS20T35",
+     "name": "Ms. S. Abirami Kayathiri"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-8",
+    "notes": null
+   },
+   {
+    "day": "Wednesday",
+    "period": 6,
+    "subject": "CP25C07",
+    "faculty": {
+     "code": "NS80T01",
+     "name": "Ms. P. Nagajothi"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-8",
+    "notes": null
+   },
+   {
+    "day": "Wednesday",
+    "period": 7,
+    "subject": "CP25201",
+    "faculty": {
+     "code": "NS70T08",
+     "name": "Mrs. M. Mareeswari"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-8",
+    "notes": null
+   },
+   {
+    "day": "Wednesday",
+    "period": 9,
+    "subject": "CP25C07",
+    "faculty": {
+     "code": "NS80T01",
+     "name": "Ms. P. Nagajothi"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-8",
+    "notes": null
+   },
+   {
+    "day": "Wednesday",
+    "period": 10,
+    "subject": "CP25C05",
+    "faculty": {
+     "code": "NS20T38",
+     "name": "Mrs. M. Pavithra"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-8",
+    "notes": null
+   },
+   {
+    "day": "Thursday",
+    "period": 1,
+    "subject": "CP25C06",
+    "faculty": {
+     "code": "NS20T25",
+     "name": "Dr. K. Velkumar"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-8",
+    "notes": null
+   },
+   {
+    "day": "Thursday",
+    "period": 2,
+    "subject": "CP25201",
+    "faculty": {
+     "code": "NS70T08",
+     "name": "Mrs. M. Mareeswari"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-8",
+    "notes": null
+   },
+   {
+    "day": "Thursday",
+    "period": 4,
+    "subject": null,
+    "faculty": {
+     "code": "NS20T40",
+     "name": "Mrs. M. Venkata Lakshmi"
+    },
+    "session": "activity",
+    "lab": false,
+    "group": null,
+    "room": "CR-8",
+    "notes": "Industry Oriented Course I"
+   },
+   {
+    "day": "Thursday",
+    "period": 6,
+    "subject": null,
+    "faculty": {
+     "code": "NS20T40",
+     "name": "Mrs. M. Venkata Lakshmi"
+    },
+    "session": "activity",
+    "lab": false,
+    "group": null,
+    "room": "CR-8",
+    "notes": "Industry Oriented Course I"
+   },
+   {
+    "day": "Thursday",
+    "period": 7,
+    "subject": "CP25C11",
+    "faculty": {
+     "code": "NS20T35",
+     "name": "Ms. S. Abirami Kayathiri"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-8",
+    "notes": null
+   },
+   {
+    "day": "Thursday",
+    "period": 9,
+    "subject": null,
+    "faculty": {
+     "code": "NS70T01",
+     "name": "Dr. M. Sathya"
+    },
+    "session": "activity",
+    "lab": false,
+    "group": null,
+    "room": "CR-8",
+    "notes": "Self-Learning Course"
+   },
+   {
+    "day": "Thursday",
+    "period": 10,
+    "subject": null,
+    "faculty": {
+     "code": "NS70T01",
+     "name": "Dr. M. Sathya"
+    },
+    "session": "activity",
+    "lab": false,
+    "group": null,
+    "room": "CR-8",
+    "notes": "Self-Learning Course"
+   },
+   {
+    "day": "Friday",
+    "period": 1,
+    "subject": "CP25C05",
+    "faculty": {
+     "code": "NS20T38",
+     "name": "Mrs. M. Pavithra"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-8",
+    "notes": null
+   },
+   {
+    "day": "Friday",
+    "period": 2,
+    "subject": "CP25C07",
+    "faculty": {
+     "code": "NS80T01",
+     "name": "Ms. P. Nagajothi"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-8",
+    "notes": null
+   },
+   {
+    "day": "Friday",
+    "period": 4,
+    "subject": "CP25C05",
+    "faculty": {
+     "code": "NS20T38",
+     "name": "Mrs. M. Pavithra"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-8",
+    "notes": null
+   },
+   {
+    "day": "Friday",
+    "period": 6,
+    "subject": "CP25C11",
+    "faculty": {
+     "code": "NS20T35",
+     "name": "Ms. S. Abirami Kayathiri"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-8",
+    "notes": null
+   },
+   {
+    "day": "Friday",
+    "period": 7,
+    "subject": "CP25C06",
+    "faculty": {
+     "code": "NS20T25",
+     "name": "Dr. K. Velkumar"
+    },
+    "session": "theory",
+    "lab": false,
+    "group": null,
+    "room": "CR-8",
+    "notes": null
+   },
+   {
+    "day": "Friday",
+    "period": 9,
+    "subject": "CP25201",
+    "faculty": {
+     "code": "NS70T08",
+     "name": "Mrs. M. Mareeswari"
+    },
+    "session": "lab",
+    "lab": true,
+    "group": null,
+    "room": "CR-8",
+    "notes": null
+   },
+   {
+    "day": "Friday",
+    "period": 10,
+    "subject": "CP25201",
+    "faculty": {
+     "code": "NS70T08",
+     "name": "Mrs. M. Mareeswari"
+    },
+    "session": "lab",
+    "lab": true,
+    "group": null,
+    "room": "CR-8",
+    "notes": null
+   },
+   {
+    "day": "Saturday",
+    "period": 1,
+    "subject": null,
+    "faculty": null,
+    "session": "activity",
+    "lab": false,
+    "group": null,
+    "room": "CR-8",
+    "notes": "As per day order"
+   },
+   {
+    "day": "Saturday",
+    "period": 2,
+    "subject": null,
+    "faculty": null,
+    "session": "activity",
+    "lab": false,
+    "group": null,
+    "room": "CR-8",
+    "notes": "As per day order"
+   },
+   {
+    "day": "Saturday",
+    "period": 4,
+    "subject": null,
+    "faculty": null,
+    "session": "activity",
+    "lab": false,
+    "group": null,
+    "room": "CR-8",
+    "notes": "As per day order"
+   },
+   {
+    "day": "Saturday",
+    "period": 6,
+    "subject": null,
+    "faculty": null,
+    "session": "activity",
+    "lab": false,
+    "group": null,
+    "room": "CR-8",
+    "notes": "As per day order"
+   },
+   {
+    "day": "Saturday",
+    "period": 7,
+    "subject": null,
+    "faculty": null,
+    "session": "activity",
+    "lab": false,
+    "group": null,
+    "room": "CR-8",
+    "notes": "As per day order"
+   },
+   {
+    "day": "Saturday",
+    "period": 9,
+    "subject": null,
+    "faculty": null,
+    "session": "activity",
+    "lab": false,
+    "group": null,
+    "room": "CR-8",
+    "notes": "As per day order"
+   },
+   {
+    "day": "Saturday",
+    "period": 10,
+    "subject": null,
+    "faculty": null,
+    "session": "activity",
+    "lab": false,
+    "group": null,
+    "room": "CR-8",
+    "notes": "As per day order"
+   }
+  ]
+ }
+]

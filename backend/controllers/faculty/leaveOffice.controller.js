@@ -131,7 +131,7 @@ export const addAdjustment = asyncHandler(async (req, res, next) => {
 });
 
 const sum = (rows, key) => rows.reduce((n, r) => n + Number(r[key] || 0), 0);
-const BALANCE_HEAD = ['CL this month', 'Overall CL', 'CL used this year', 'On duty this year', 'LOP this year', 'Permission left'];
+const BALANCE_HEAD = ['Available CL this month', 'Available CL of 12 this year', 'CL taken this year', 'On duty taken', 'Loss of pay taken', 'Available permission this month'];
 const balanceCells = (r) => [r.clThisMonth, r.overallCl, r.clYear, r.odYear, r.lopYear, r.permissionThisMonth];
 const RECORD_HEAD = ['Staff', 'Code', 'Department', 'Type', 'From', 'To', 'Days', 'Reason', 'Status', 'Approval details', 'Applied on'];
 const recordCells = (r) => [r.name, r.code || '', r.department, r.type, r.from, r.to, r.days ?? '', r.reason, r.statusText, r.approval, r.applied];

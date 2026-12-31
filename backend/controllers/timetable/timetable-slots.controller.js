@@ -5,6 +5,7 @@ import { models, sequelize } from '../../models/index.js';
 import { Op } from 'sequelize';
 import { oldSubjectSql } from '../../utils/pastRecords.js';
 import { facultyBusy } from './admin-entry.controller.js';
+import { scheduleFor } from '../../utils/periodTimes.js';
 
 const {
   TimetableMaster,
@@ -341,7 +342,7 @@ export const updateSlot = asyncHandler(async (req, res, next) => {
 
 // A teacher cannot be in two classes in the same hour
 const clashFor = async (master, { faculty_id, day, period_slot_id }) => {
-  const other = faculty_id && await facultyBusy(faculty_id, day, period_slot_id, master.class_id);
+  const other = faculty_id && await facultyBusy(faculty_id, day, period_slot_id, master.class_id, master.semester);
   return other ? new ErrorResponse(`This teacher already has ${other} on ${day} in that hour. Choose another teacher or hour.`, 409) : null;
 };
 
@@ -415,9 +416,20 @@ export const bulkCreateSlots = asyncHandler(async (req, res, next) => {
     // only hours that are new to this timetable are checked, so saving an existing one again still works
     const key = (s) => `${s.faculty_id}|${s.day}|${s.period_slot_id}`;
     const had = new Set((await TimetableMasterSlots.findAll({ where: { master_id: masterId }, raw: true })).map(key));
-    for (const slot of normalizedSlots.filter((s) => !had.has(key(s)))) {
-      const clash = await clashFor(master, slot);
-      if (clash) return next(clash);
+    // every clash at once, and the person who knows the timetable may upload all the same
+    if (!req.body.allowClash) {
+      const clashes = [];
+      for (const slot of normalizedSlots.filter((s) => !had.has(key(s)))) {
+        const other = slot.faculty_id && await facultyBusy(slot.faculty_id, slot.day, slot.period_slot_id, master.class_id, master.semester);
+        if (other) clashes.push({ slot, other });
+      }
+      if (clashes.length) {
+        const staff = await Faculty.findAll({ where: { faculty_id: clashes.map((c) => c.slot.faculty_id) }, attributes: ['faculty_id', 'Name'] });
+        const nameOf = new Map(staff.map((f) => [f.faculty_id, f.Name]));
+        const list = clashes.map((c) => `${c.slot.day} ${(scheduleFor(master.semester)[c.slot.period_slot_id] || []).join('-')} (period ${c.slot.period_slot_id}): ${nameOf.get(Number(c.slot.faculty_id))} is also in ${c.other}`);
+        const message = `Teacher already busy:\n${list.join('\n')}`;
+        return res.status(409).json({ success: false, message, error: message, clashes: list });
+      }
     }
 
     // all or nothing: a bad row must not leave the class with its old timetable already deleted
@@ -536,6 +548,14 @@ export const getFacultyForTimetable = asyncHandler(async (req, res, next) => {
       }
       return acc;
     }, []);
+
+  // ?all=1: a CSV upload may name any active staff member, so those allocated to this class come first
+  if (req.query.all) {
+    const have = new Set(facultyList.map((f) => f.faculty_id));
+    const everyone = await Faculty.findAll({ where: { status: ['active', 'on_leave'] }, attributes: ['faculty_id', 'Name', 'email', 'faculty_college_code'] });
+    facultyList.push(...everyone.filter((f) => !have.has(f.faculty_id))
+      .map((f) => ({ faculty_id: f.faculty_id, Name: f.Name, email: f.email, college_code: f.faculty_college_code })));
+  }
 
   res.status(200).json({ success: true, count: facultyList.length, data: facultyList });
 });

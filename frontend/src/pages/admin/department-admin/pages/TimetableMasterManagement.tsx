@@ -129,6 +129,21 @@ export default function TimetableMasterManagement() {
     hod_id: "",
   });
 
+  const [deleted, setDeleted] = useState<{ id: number; name: string; minutes_left: number }[]>([]);
+  const loadDeleted = () => fetch("/api/v1/timetable-master/deleted", { headers: { Authorization: `Bearer ${authToken}` } })
+    .then((r) => (r.ok ? r.json() : null)).then((j) => setDeleted(j?.data ?? [])).catch(() => {});
+  useEffect(() => { loadDeleted(); }, [authToken]);
+
+  const handleRestore = async (id: number) => {
+    const res = await fetch(`/api/v1/timetable-master/${id}/restore`, { method: "POST", headers: { Authorization: `Bearer ${authToken}` } });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) return toast({ title: "Undo failed", description: body.message || body.error, variant: "destructive" });
+    toast({ title: "Timetable restored", description: body.message });
+    const list = await fetch(`/api/v1/timetable-master?department_id=${user?.department_id}`, { headers: { Authorization: `Bearer ${authToken}` } });
+    if (list.ok) setTimetables((await list.json()).data ?? []);
+    loadDeleted();
+  };
+
   // Fetch data on mount
   useEffect(() => {
     // Update department_id if user loads
@@ -477,7 +492,7 @@ export default function TimetableMasterManagement() {
     try {
       // Confirm deletion
       const confirmed = await ask(
-        "Are you sure you want to delete this timetable? This action cannot be undone."
+        "Delete this timetable? It is switched off and removed from this list. You can undo this for one hour."
       );
       if (!confirmed) return;
 
@@ -495,8 +510,9 @@ export default function TimetableMasterManagement() {
         setTimetables((prev) => prev.filter((t) => t.id !== timetableId));
         toast({
           title: "✅ Success",
-          description: "Timetable deleted successfully",
+          description: "Timetable deleted. You can undo this for one hour.",
         });
+        loadDeleted();
       } else {
         const errorData = await response.json();
         throw new Error(errorData.message || "Failed to delete timetable");
@@ -680,6 +696,12 @@ export default function TimetableMasterManagement() {
         animate={{ opacity: 1, y: 0 }}
         className="space-y-4"
       >
+        {deleted.map((d) => (
+          <div key={d.id} role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+            <span>Deleted: {d.name}. Undo is open for {d.minutes_left} more minute(s).</span>
+            <Button size="sm" variant="outline" onClick={() => handleRestore(d.id)}>Undo</Button>
+          </div>
+        ))}
         {timetables.length === 0 ? (
           <Card className="text-center py-12">
             <AlertCircle className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
@@ -812,8 +834,7 @@ export default function TimetableMasterManagement() {
                     </Button>
                   )}
 
-                  {timetable.status?.toLowerCase?.() !== "active" && (
-                    <>
+                  <>
                       <Button
                         size="sm"
                         variant="destructive"
@@ -823,8 +844,7 @@ export default function TimetableMasterManagement() {
                         <Trash2 className="w-4 h-4 mr-2" />
                         Delete
                       </Button>
-                    </>
-                  )}
+                  </>
                 </div>
               </CardContent>
             </Card>

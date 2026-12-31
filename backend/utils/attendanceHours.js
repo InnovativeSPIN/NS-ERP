@@ -2,6 +2,7 @@
 // Staff mark an hour freely until its deadline, then only with the HOD's permission until the cut-off,
 // and not at all after that (the hour then stays pending, see services/attendanceWatch.js).
 // The HOD of the class's department can always enter it.
+import { startedSql, startOf } from './attendanceStart.js';
 import { DataTypes } from 'sequelize';
 import { sequelize } from '../config/db.js';
 import { todayLocal, weekdayOf } from './dates.js';
@@ -124,7 +125,7 @@ export const hoursOf = async (dateStr, filter = '1 = 1', replacements = {}) => {
          ON o.master_id = tm.id AND DATE(o.overlay_date) = :dateStr AND o.period_slot_id = tms.period_slot_id AND o.status = 'active'
        JOIN subjects s ON s.id = COALESCE(o.substitute_subject_id, tms.subject_id)
        JOIN faculty_profiles f ON f.faculty_id = COALESCE(o.substitute_faculty_id, tms.faculty_id)
-      WHERE tm.status = 'active' AND ${filter}
+      WHERE tm.status = 'active' AND ${startedSql('c.id', ':dateStr')} AND ${filter}
       ORDER BY c.name, tms.period_slot_id`,
     { day: weekdayOf(dateStr), dateStr, ...replacements })]);
   return rows.map(({ breakIds, ...row }) => {
@@ -155,6 +156,8 @@ export const AWAY_MESSAGE = 'You are on leave or marked absent for this day, so 
 /** Why this staff member may not save this period right now, or null when they may. */
 export const markingBlock = async ({ date, classId, subjectId, periodSlotId, facultyId }) => {
   if ((await awayFaculty(date)).has(Number(facultyId))) return AWAY_MESSAGE;
+  const start = await startOf(classId);
+  if (start && date < start) return `Attendance for this class starts on ${start.split('-').reverse().join('-')}.`;
   if (await isHoliday(date)) return null;
   const rule = await ruleOfPeriod(classId, periodSlotId);
   if (!rule) return null;
@@ -195,6 +198,6 @@ export const pendingHours = async (filter = '1 = 1', replacements = {}) => {
        JOIN classes c ON c.id = p.class_id
        JOIN subjects s ON s.id = p.subject_id
        JOIN faculty_profiles f ON f.faculty_id = p.faculty_id
-      WHERE p.resolved_at IS NULL AND p.attendance_date NOT IN (SELECT date FROM holidays) AND ${filter}
+      WHERE p.resolved_at IS NULL AND p.attendance_date NOT IN (SELECT date FROM holidays) AND ${startedSql('p.class_id', 'p.attendance_date')} AND ${filter}
       ORDER BY p.attendance_date, c.name, p.hour`, replacements);
 };

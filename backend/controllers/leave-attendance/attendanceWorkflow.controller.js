@@ -1,3 +1,4 @@
+import { startedSql } from '../../utils/attendanceStart.js';
 import { sqlTime } from '../../utils/periodTimes.js';
 import { hourNames } from '../../utils/hourLabels.js';
 import { todayLocal, parseDateOnly, weekdayOf } from '../../utils/dates.js';
@@ -387,6 +388,7 @@ export const getHodDailyAttendanceMonitor = asyncHandler(async (req, res, next) 
      LEFT JOIN faculty_profiles f ON f.faculty_id = COALESCE(tov.substitute_faculty_id, tms.faculty_id)
      WHERE tm.department_id = :departmentId
        AND tm.status = 'active'
+       AND ${startedSql('c.id', ':dateStr')}
        AND COALESCE(tov.substitute_subject_id, tms.subject_id) IS NOT NULL
      ORDER BY c.semester, c.name, ps.slot_order`,
     { replacements: { departmentId, dayName, dateStr }, type: sequelize.QueryTypes.SELECT }

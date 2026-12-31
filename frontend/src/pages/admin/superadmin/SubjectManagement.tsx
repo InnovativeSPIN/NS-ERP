@@ -109,7 +109,7 @@ export default function SuperAdminSubjectManagement() {
     short_name: '',
     description: '',
     department_id: '',
-    credits: 4,
+    credits: 4 as number | string,
     type: 'Theory',
     syllabus_type: 'syllabus',
     regulation: '',
@@ -189,7 +189,7 @@ export default function SuperAdminSubjectManagement() {
       short_name: '',
       description: '',
       department_id: '',
-      credits: 4,
+      credits: 4 as number | string,
       type: 'Theory',
       syllabus_type: 'syllabus',
       regulation: '',
@@ -247,8 +247,8 @@ export default function SuperAdminSubjectManagement() {
       }
 
       // For academic subjects, code and credits are required
-      if (!isSpecialSubject && (!formData.code || formData.credits === null)) {
-        toast.error('Subject Code and Credits are required for academic subjects');
+      if (!isSpecialSubject && (!formData.code || String(formData.credits) === '' || !(Number(formData.credits) <= 10))) {
+        toast.error('Subject Code and Credits (0 to 10) are required for academic subjects');
         return;
       }
 
@@ -914,28 +914,15 @@ export default function SuperAdminSubjectManagement() {
 
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Credits *</label>
-                  <Select 
-                    value={formData.credits.toString()} 
-                    onValueChange={(value) => setFormData({ ...formData, credits: parseFloat(value) })}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select Credits" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="0">0</SelectItem>
-                      <SelectItem value="1">1</SelectItem>
-                      <SelectItem value="1.5">1.5</SelectItem>
-                      <SelectItem value="2">2</SelectItem>
-                      <SelectItem value="3">3</SelectItem>
-                      <SelectItem value="4">4</SelectItem>
-                      <SelectItem value="5">5</SelectItem>
-                      <SelectItem value="6">6</SelectItem>
-                      <SelectItem value="7">7</SelectItem>
-                      <SelectItem value="8">8</SelectItem>
-                      <SelectItem value="9">9</SelectItem>
-                      <SelectItem value="10">10</SelectItem>
-                    </SelectContent>
-                  </Select>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    placeholder="Type the credits (0 to 10)"
+                    aria-label="Credits"
+                    value={formData.credits}
+                    onChange={(e) => setFormData({ ...formData, credits: e.target.value.replace(/[^0-9.]/g, '') })}
+                    className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900"
+                  />
                 </div>
 
                 <div>

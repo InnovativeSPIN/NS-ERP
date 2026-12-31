@@ -122,11 +122,11 @@ function Tiles({ s }: { s: Summary }) {
   const n = s.next;
   const month = n ? new Date(`${n.month}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'short' }) : '';
   const tiles: [string, number, string][] = [
-    ['CL this month', s.clThisMonth, n ? `${month}: ${n.clThisMonth} left · ${s.clYear} used this year` : `1 a month · ${s.clYear} used`],
-    ['Overall CL balance', s.overallCl, 'unused CL of earlier months'],
-    ['Loss of pay', s.lopYear, n ? `${s.lopThisMonth} this month · ${month}: ${n.lopThisMonth}` : `${s.lopThisMonth} this month`],
-    ['On duty', s.odYear, n ? `${s.odThisMonth} this month · ${month}: ${n.odThisMonth}` : `${s.odThisMonth} this month`],
-    ['1 hour permission', s.permissionThisMonth, n ? `left this month · ${month}: ${n.permissionThisMonth}` : 'left this month'],
+    ['Available CL', s.clThisMonth, n ? `this month · ${month}: ${n.clThisMonth}` : 'this month, 1 a month'],
+    ['Overall CL available', s.overallCl, `of 12 this year · ${s.clYear} taken`],
+    ['Loss of pay taken', s.lopYear, n ? `${s.lopThisMonth} this month · ${month}: ${n.lopThisMonth}` : `${s.lopThisMonth} this month`],
+    ['On duty taken', s.odYear, n ? `${s.odThisMonth} this month · ${month}: ${n.odThisMonth}` : `${s.odThisMonth} this month`],
+    ['Available permission', s.permissionThisMonth, '1 hour, this month only'],
   ];
   return (
     <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
@@ -171,7 +171,7 @@ export function StaffLeaveOverview() {
     <section className={`${card} my-6`}>
       <h3 className="font-serif text-lg font-bold">Staff leave: CL, On-Duty and Loss of Pay</h3>
       <div className="my-3 grid grid-cols-2 gap-3 md:grid-cols-4">
-        {([['CL taken this year', sum('clYear')], ['Overall CL balance', sum('overallCl')], ['On duty this year', sum('odYear')], ['Loss of pay this year', sum('lopYear')]] as const).map(([label, value]) => (
+        {([['CL taken this year', sum('clYear')], ['Overall CL available', sum('overallCl')], ['On duty taken', sum('odYear')], ['Loss of pay taken', sum('lopYear')]] as const).map(([label, value]) => (
           <div key={label} className="rounded-lg bg-gray-50 p-3">
             <p className="text-xs font-semibold text-gray-600">{label}</p>
             <p className="text-2xl font-bold text-[#511414]">{value}</p>
@@ -182,7 +182,7 @@ export function StaffLeaveOverview() {
       <div className="mt-3 max-h-96 overflow-auto">
         <table className="w-full text-sm">
           <thead className="sticky top-0 bg-gray-50 text-left">
-            <tr>{['Staff', 'Department', 'CL this month', 'Overall CL', 'CL taken', 'On duty', 'LOP', 'Permission left'].map((h) => <th key={h} className="px-2 py-2 font-semibold">{h}</th>)}</tr>
+            <tr>{['Staff', 'Department', 'Available CL', 'Overall CL', 'CL taken', 'OD taken', 'LOP taken', 'Permission'].map((h) => <th key={h} className="px-2 py-2 font-semibold">{h}</th>)}</tr>
           </thead>
           <tbody className="divide-y">
             {shown.map((r) => (

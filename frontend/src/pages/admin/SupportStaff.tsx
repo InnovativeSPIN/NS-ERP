@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { api, useLiveData } from '@/hooks/useLiveData';
 import { downloadTablePdf } from '@/utils/pdfReport';
 import { recordDownload } from '@/utils/recordDownload';
-import { ask } from '@/utils/dialog';
+import { ask, notify } from '@/utils/dialog';
 
 const CATEGORIES = ['Office', 'Lab Assistant', 'Attender', 'Electrician', 'Gardener', 'Cleaning', 'Other'];
 
@@ -58,6 +58,14 @@ export default function SupportStaff({ canEdit = false }: { canEdit?: boolean })
     if (await ask(`Remove ${open!.name} from the support staff list?`)) run(() => api(`/support-staff/${open!.id}`, { method: 'DELETE' }));
   };
 
+  const createLogins = async () => {
+    if (!await ask('Create a login, name@nscet.org with the password faculty123, for support staff who have none? Existing passwords are not changed. They must change faculty123 at their first sign-in.', 'Create support staff logins')) return;
+    run(async () => {
+      const body = await api('/faculty/support-logins', { method: 'POST' }) as { message?: string };
+      await notify(body?.message || 'Done', 'Support staff logins');
+    });
+  };
+
   const excel = async () => {
     setError('');
     const res = await fetch(`/api/v1/support-staff/export?category=${encodeURIComponent(category)}`, {
@@ -86,6 +94,7 @@ export default function SupportStaff({ canEdit = false }: { canEdit?: boolean })
         <div className="flex gap-2">
           <button className={button} onClick={excel}>Download Excel</button>
           <button className={button} onClick={pdf} disabled={!shown.length}>Download PDF</button>
+          {canEdit && <button className={button} onClick={createLogins} disabled={busy}>Create logins</button>}
           {canEdit && <button className={`${button} !bg-[#511414] text-white`} onClick={() => { setError(''); setOpen({ category: 'Other', status: 'active' }); }}>Add person</button>}
         </div>
       </div>

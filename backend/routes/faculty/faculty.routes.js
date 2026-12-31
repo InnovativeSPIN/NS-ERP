@@ -23,6 +23,7 @@ import {
   relieveFaculty,
   resetFacultyPassword,
   createStaffLogins,
+  createSupportLogins,
   changeFacultyPassword
 } from '../../controllers/faculty/faculty.controller.js';
 import {
@@ -118,6 +119,7 @@ router.route('/:id(\\d+)')
   .delete(authorize('superadmin', 'super-admin'), deleteFaculty);
 
 router.post('/create-logins', authorize('superadmin', 'super-admin'), createStaffLogins);
+router.post('/support-logins', authorize('superadmin', 'super-admin'), createSupportLogins);
 router.post('/upload', authorize('superadmin', 'super-admin', 'executiveadmin', 'academicadmin'), uploadFaculty);
 
 router.get('/department/:departmentId', authorize('superadmin', 'super-admin', 'executiveadmin', 'academicadmin'), getFacultyByDepartment);

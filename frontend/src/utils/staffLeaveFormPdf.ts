@@ -150,7 +150,7 @@ async function build({ form, applicant, summary, signed: t, signatures: s = {}, 
         head: [['', 'Leave availed this year (Days)', 'Leave in credit (Days)', 'Leave required (No. of days with date)']],
         headStyles: { fillColor: [255, 255, 255], textColor: BLUE, lineColor: BLUE, lineWidth: 0.25, halign: 'center' },
         body: [
-          [b('Casual Leave (CL)'), String(summary.clYear), String(summary.clThisMonth + summary.overallCl), part(form.split?.cl)],
+          [b('Casual Leave (CL)'), String(summary.clYear), String(summary.overallCl), part(form.split?.cl)],
           [b('Special Leave / Vacation Leave'), '', '', need('Special')],
           [b('Medical Leave (ML)'), '', '', need('ML')],
           [b('Loss of Pay (LOP)'), String(summary.lopYear), '', part(form.split?.lop)],

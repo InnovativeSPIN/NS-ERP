@@ -112,6 +112,7 @@ export default function FacultyTimetableSlotsManagement() {
   const [slots, setSlots] = useState<TimetableSlot[]>([]);
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [faculties, setFaculties] = useState<Faculty[]>([]);
+  const [allStaff, setAllStaff] = useState<Faculty[]>([]); // for CSV uploads: any code in the college
   const [breakPeriodIds, setBreakPeriodIds] = useState<number[]>([]);
   const [periodsList, setPeriodsList] = useState(periods);
   const [timetableName, setTimetableName] = useState<string>("");
@@ -201,6 +202,8 @@ export default function FacultyTimetableSlotsManagement() {
         if (facRes.ok) {
           const data = await facRes.json();
           setFaculties(data.data ?? []);
+          const everyone = await fetch(`/api/v1/timetable-master/${masterId}/slots/faculty?all=1`, { headers: { Authorization: `Bearer ${authToken}` } });
+          if (everyone.ok) setAllStaff((await everyone.json()).data ?? []);
         } else {
           console.warn("[SLOTS PAGE] Could not load faculty:", facRes.status);
         }
@@ -511,7 +514,7 @@ export default function FacultyTimetableSlotsManagement() {
       setLoading(true);
       const { slots: slotsToCreate, failed: failedRows, unlinked } = parseTimetableCsv(await file.text(), {
         subjects,
-        faculties,
+        faculties: [...faculties, ...allStaff],
         isBreak: (id) => !!periods.find(p => p.id === id)?.isBreak,
         semester: timetableInfo?.semester,
       });
@@ -521,11 +524,16 @@ export default function FacultyTimetableSlotsManagement() {
       if (failedRows.length > 0) throw new Error(`Nothing was uploaded: ${failedRows.length} row(s) have mistakes, listed on this page`);
       if (slotsToCreate.length === 0) throw new Error("No slots found in CSV");
 
-      const res = await fetch(`/api/v1/timetable-master/${masterId}/slots/bulk`, {
+      const send = (allowClash = false) => fetch(`/api/v1/timetable-master/${masterId}/slots/bulk`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${authToken}` },
-        body: JSON.stringify({ slots: slotsToCreate }),
+        body: JSON.stringify({ slots: slotsToCreate, allowClash }),
       });
+      let res = await send();
+      if (res.status === 409) {
+        const clash = await res.clone().json().catch(() => ({}));
+        if (clash.clashes && await ask(`${clash.message}\n\nUpload anyway?`, 'Teacher clash')) res = await send(true);
+      }
 
       if (res.ok) {
         const result = await res.json();

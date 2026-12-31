@@ -516,6 +516,10 @@ export default function SubjectAllocation() {
   // ── Save curriculum mapping ─────────────────────────────────────────────────
 
   const handleSaveMapping = async () => {
+    if (mappingForm.credits !== '' && !(Number(mappingForm.credits) <= 20)) {
+      toast.error('Credits must be a number from 0 to 20');
+      return;
+    }
     if (mappingForm.credits === '' || !mappingForm.subject_type) {
       toast.error('Please enter the credits and the subject type');
       return;
@@ -942,12 +946,11 @@ export default function SubjectAllocation() {
                           <label htmlFor="mapping-credits" className="block text-sm font-medium text-gray-700 mb-2">Credits</label>
                           <input
                             id="mapping-credits"
-                            type="number"
-                            min="0"
-                            max="20"
-                            step="0.5"
+                            type="text"
+                            inputMode="decimal"
+                            placeholder="Type the credits"
                             value={mappingForm.credits}
-                            onChange={e => setMappingForm({...mappingForm, credits: e.target.value})}
+                            onChange={e => setMappingForm({...mappingForm, credits: e.target.value.replace(/[^0-9.]/g, '')})}
                             className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#511414]/20"
                           />
                         </div>

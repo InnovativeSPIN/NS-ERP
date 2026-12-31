@@ -1,8 +1,9 @@
+import { setAttendanceStart } from '../../utils/attendanceStart.js';
 import { notify, pageFor } from '../../utils/webPush.js';
 import ErrorResponse from '../../utils/errorResponse.js';
 import asyncHandler from '../../middleware/async.js';
 import { models, sequelize } from '../../models/index.js';
-import { Op, QueryTypes } from 'sequelize';
+import { Op, QueryTypes, DataTypes } from 'sequelize';
 import { usualBreakIds } from '../../utils/hourLabels.js';
 
 const {
@@ -210,6 +211,8 @@ export const getTimetableMasters = asyncHandler(async (req, res, next) => {
     where.status = req.query.status;
   }
 
+  where.id = { [Op.notIn]: sequelize.literal('(SELECT master_id FROM deleted_timetables)') };
+
   const total = await TimetableMaster.count({ where });
   const timetables = await TimetableMaster.findAll({
     where,
@@ -337,6 +340,8 @@ export const updateTimetableMaster = asyncHandler(async (req, res, next) => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || Number.isNaN(Date.parse(from))) return next(new ErrorResponse('Choose the effective from date', 400));
     updates.effective_from = from;
   }
+  // the phone's edit form always sends the date: only a different one moves the start of attendance
+  const newStart = updates.effective_from && updates.effective_from !== new Date(timetable.effective_from).toISOString().slice(0, 10) ? updates.effective_from : null;
 
   // If any coordinator is being assigned, validate they belong to the department
   if (Object.keys(coordinatorUpdates).length > 0) {
@@ -364,6 +369,7 @@ export const updateTimetableMaster = asyncHandler(async (req, res, next) => {
 
   // Update timetable
   await timetable.update(updates);
+  const attendance = newStart ? await setAttendanceStart(timetable.class_id, newStart) : null;
 
   // Sync faculty flags based on new assignments
   if (Object.keys(coordinatorUpdates).length > 0) {
@@ -419,7 +425,7 @@ export const updateTimetableMaster = asyncHandler(async (req, res, next) => {
 
   res.status(200).json({
     success: true,
-    message: 'Timetable master updated successfully',
+    message: attendance ? `Saved. Attendance starts on ${newStart.split('-').reverse().join('-')}: ${attendance.moved} earlier record(s) filed under the previous semester, ${attendance.restored} brought back.` : 'Timetable master updated successfully',
     data: result,
   });
 });
@@ -621,34 +627,38 @@ export const deactivateTimetableMaster = asyncHandler(async (req, res, next) => 
   }
 });
 
-/**
- * @desc    Delete a timetable master (any status except active)
- * @route   DELETE /api/timetable-master/:id
- * @access  Private - Department Admin only
- */
+// Deleting only hides a timetable: its hours and the attendance marked against them stay. It can be
+// brought back, switched off, for one hour.
+export const DeletedTimetable = sequelize.define('DeletedTimetable', {
+  master_id: { type: DataTypes.INTEGER, primaryKey: true },
+  department_id: DataTypes.INTEGER,
+  name: DataTypes.STRING(200),
+}, { tableName: 'deleted_timetables', underscored: true });
+const UNDO_MS = 60 * 60 * 1000;
+
 export const deleteTimetableMaster = asyncHandler(async (req, res, next) => {
-  const { id } = req.params;
+  const timetable = await TimetableMaster.findByPk(req.params.id, { include: [{ model: models.Class, as: 'class', attributes: ['name'] }] });
+  if (!timetable) return next(new ErrorResponse(`Timetable master not found with id ${req.params.id}`, 404));
 
-  const timetable = await TimetableMaster.findByPk(id);
+  await sequelize.query("UPDATE timetable_master SET status = 'inactive', updated_at = CURRENT_TIMESTAMP WHERE id = ?", { replacements: [timetable.id] });
+  await DeletedTimetable.destroy({ where: { master_id: timetable.id } });
+  await DeletedTimetable.create({ master_id: timetable.id, department_id: timetable.department_id,
+    name: timetable.name || `${timetable.class?.name} - semester ${timetable.semester}` });
 
-  if (!timetable) {
-    return next(new ErrorResponse(`Timetable master not found with id ${id}`, 404));
-  }
+  res.status(200).json({ success: true, message: 'Timetable deleted. You can undo this for one hour.' });
+});
 
-  if (timetable.status === 'active') {
-    return next(new ErrorResponse('This timetable is active. Deactivate it first, then delete it.', 400));
-  }
-
-  // Delete related slots
-  await models.TimetableMasterSlots.destroy({
-    where: { master_id: id },
+export const getDeletedTimetables = asyncHandler(async (req, res) => {
+  const rows = await DeletedTimetable.findAll({
+    where: { department_id: req.user.department_id ?? null, createdAt: { [Op.gt]: new Date(Date.now() - UNDO_MS) } },
+    order: [['createdAt', 'DESC']],
   });
+  res.json({ success: true, data: rows.map((r) => ({ id: r.master_id, name: r.name, minutes_left: Math.ceil((UNDO_MS - (Date.now() - r.createdAt)) / 60000) })) });
+});
 
-  // Delete timetable master
-  await timetable.destroy();
-
-  res.status(200).json({
-    success: true,
-    message: 'Timetable master deleted',
-  });
+export const restoreTimetableMaster = asyncHandler(async (req, res, next) => {
+  const row = await DeletedTimetable.findByPk(req.params.id);
+  if (!row || Date.now() - row.createdAt > UNDO_MS) return next(new ErrorResponse('The one hour to undo this delete has passed', 410));
+  await row.destroy();
+  res.json({ success: true, message: 'Timetable restored. It is switched off until you activate it.' });
 });

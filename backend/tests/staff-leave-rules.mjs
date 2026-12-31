@@ -15,7 +15,11 @@ assert.equal(clLeft([cl('2026-12-07')], '2027-01'), 1);
 assert.equal(clLeft([cl('2026-12-07')], '2026-12', [{ field: 'cl', month: '2026-12', days: '1.0' }]), 1);
 const adj = [{ field: 'overall_cl', month: '2026-12', days: '3' }, { field: 'lop', month: '2027-01', days: '-1' }];
 const s = summarise([cl('2027-01-04'), cl('2027-01-05')], '2027-01-10', adj);
-assert.deepEqual([s.clThisMonth, s.overallCl, s.lopThisMonth, s.lopYear], [0, 4, 0, 0]);
+// one of the two days was CL (the other is covered by the -1 on loss of pay); the credit is 2026's, not 2027's
+assert.deepEqual([s.clThisMonth, s.overallCl, s.lopThisMonth, s.lopYear], [0, 11, 0, 0]);
+// an unused month is not carried over, and a new year starts at twelve
+assert.equal(summarise([], '2027-03-01').clThisMonth, 1);
+assert.equal(summarise([], '2027-03-01').overallCl, 12);
 assert.equal(summarise([cl('2027-01-04'), cl('2027-01-05')], '2027-01-10').lopYear, 1);
 // CL first, then loss of pay
 let cut = splitCl(['2026-12-22', '2026-12-23'], undefined, { '2026-12': 1 });

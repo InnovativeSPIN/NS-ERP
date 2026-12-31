@@ -55,7 +55,7 @@ router.get('/', asyncHandler(async (req, res) => {
 }));
 
 router.post('/', asyncHandler(async (req, res) => {
-  const share = req.mayShare && req.body.shared === true;
+  const share = req.mayShare && (req.body.shared === true || req.body.shared === 'Yes'); // the phone form sends Yes
   const data = await save(() => PrincipalEvent.create({
     ...values(req.body),
     owner_key: share ? null : req.owner,

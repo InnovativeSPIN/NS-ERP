@@ -91,6 +91,9 @@ import { startScheduler } from './services/scheduler.js';
 import bulkRoutes from './routes/bulk.routes.js';
 import { AuthSession } from './utils/sessions.js';
 import { PushSubscription, DeviceToken, phonePushReady } from './utils/webPush.js';
+import { ensureAttendanceStart } from './utils/attendanceStart.js';
+import { importTimetables } from './utils/importTimetables.js';
+import { DeletedTimetable } from './controllers/timetable/timetable-master.controller.js';
 import { PasswordResetCode } from './utils/passwordReset.js';
 import { FirstHourPermission, Holiday, PendingHour } from './utils/attendanceHours.js';
 import { CoursePlanVerification } from './models/CoursePlanVerification.model.js';
@@ -131,6 +134,9 @@ connectDB().then(async () => {
   await AuthSession.sync();
   await PushSubscription.sync();
   await DeviceToken.sync();
+  await DeletedTimetable.sync();
+  await ensureAttendanceStart();
+  await importTimetables();
   // said at every start: without the Firebase key no phone gets a notification, and nothing else shows it
   console.log(phonePushReady() ? 'Phone notifications: ready' : 'Phone notifications: OFF. Set FIREBASE_SERVICE_ACCOUNT_PATH in backend/.env (see DEPLOY-UBUNTU.txt).');
   await PasswordResetCode.sync();

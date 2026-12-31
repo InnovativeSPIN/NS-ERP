@@ -20,6 +20,8 @@ typedef Json = Map<String, dynamic>;
 List<Json> _rows(dynamic v) => [for (final e in (v as List? ?? [])) Map<String, dynamic>.from(e as Map)];
 
 const _base = '/timetable-master';
+// deleted in the last hour, which the HOD may still bring back
+final _deleted = FutureProvider.autoDispose<List<Json>>((_) async => _rows(await Api.instance.data('$_base/deleted')));
 const _days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const sessionTypes = ['theory', 'lab', 'tutorial', 'activity', 'project', 'break', 'free'];
 const _none = 'None';
@@ -33,7 +35,7 @@ final _masters = FutureProvider.autoDispose<List<Json>>((_) async => _rows(await
 Future<bool> _confirm(BuildContext context, String title) async =>
     await showDialog<bool>(
       context: context,
-      builder: (c) => AlertDialog(title: Text(title), actions: [
+      builder: (c) => AlertDialog(scrollable: true, title: Text(title), actions: [
         TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
         TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Yes')),
       ]),
@@ -58,10 +60,14 @@ String _person(dynamic p) => '${(p as Map?)?['Name'] ?? '-'}';
 /// The CSV the website's "Download Template / Bulk Upload" uses, turned into slots.
 /// Returns the slots and one line per row that could not be read.
 ({List<Json> slots, List<String> failed}) parseSlotCsv(String csv, Map<String, int> subjects, Map<String, int> staff) {
-  final lines = const LineSplitter().convert(csv).where((l) => l.trim().isNotEmpty && !l.startsWith('#')).toList();
+  // Excel quotes the instruction lines and drops nothing else, so look past "# as well as #
+  final lines = const LineSplitter().convert(csv).where((l) => l.trim().isNotEmpty && !l.startsWith('#') && !l.startsWith('"#')).toList();
   final slots = <Json>[], failed = <String>[];
   if (lines.isEmpty) return (slots: slots, failed: ['The file is empty']);
-  List<String> cells(String l) => [for (final c in l.split(',')) c.trim().replaceAll(RegExp(r'^"|"$'), '')];
+  // a quoted cell keeps its commas ("Mr. X, AP")
+  List<String> cells(String l) => [
+        for (final m in RegExp(r'(?:^|,)\s*(?:"((?:[^"]|"")*)"|([^,]*))').allMatches(l)) (m[1]?.replaceAll('""', '"') ?? m[2] ?? '').trim()
+      ];
   final head = [for (final h in cells(lines.first)) h.toLowerCase().replaceAll('*', '').trim()];
   if (!head.contains('day') || !head.contains('period id')) return (slots: slots, failed: ['The file needs "Day" and "Period ID" columns']);
   for (var i = 1; i < lines.length; i++) {
@@ -99,7 +105,7 @@ String _person(dynamic p) => '${(p as Map?)?['Name'] ?? '-'}';
       'end_time': text('end time'),
       'room': text('room'),
       'notes': text('notes'),
-      'is_lab_session': ['true', 'yes', '1'].contains(at('is lab').toLowerCase()),
+      'is_lab_session': ['true', 'yes', '1'].contains((at('is lab session').isEmpty ? at('is lab') : at('is lab session')).toLowerCase()),
       'lab_pair_slot_id': int.tryParse(at('lab pair slot id')),
       'lab_group': text('lab group'),
     });
@@ -344,7 +350,7 @@ class TimetableMastersPage extends ConsumerWidget {
           'from': '${t['effective_from'] ?? ''}'.split('T').first,
           'revision_no': t['revision_no'] ?? '',
         },
-        fields: [const Field('name', 'Timetable name (empty: class name)'), const Field('from', 'Effective from', kind: FieldKind.date), ..._coordinators(staff), const Field('revision_no', 'Revision number')],
+        fields: [const Field('name', 'Timetable name (empty: class name)'), const Field('from', 'Effective from (changing it restarts attendance)', kind: FieldKind.date), ..._coordinators(staff), const Field('revision_no', 'Revision number')],
         onSave: (v, _) => Api.instance.patch('$_base/${t['id']}', data: {
           if (v['name'] != '${t['name'] ?? ''}') 'name': v['name'],
           if (v['from']!.isNotEmpty) 'effective_from': v['from'],
@@ -359,12 +365,16 @@ class TimetableMastersPage extends ConsumerWidget {
 
   Future<void> _change(BuildContext context, WidgetRef ref, String ask, Future<dynamic> Function() call, String done) async {
     if (!await _confirm(context, ask) || !context.mounted) return;
-    if (await _try(context, call, done)) ref.invalidate(_masters);
+    if (await _try(context, call, done)) {
+      ref.invalidate(_masters);
+      ref.invalidate(_deleted);
+    }
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final hod = ref.watch(sessionProvider).user?.isHod ?? false;
+    final deleted = hod ? ref.watch(_deleted).asData?.value ?? const <Json>[] : const <Json>[];
     return Scaffold(
       appBar: AppBar(title: const Text('Timetable Editor')),
       floatingActionButton: !hod
@@ -373,9 +383,20 @@ class TimetableMastersPage extends ConsumerWidget {
       body: AsyncBody<List<Json>>(
         value: ref.watch(_masters),
         onRefresh: () async => ref.invalidate(_masters),
-        builder: (rows) => rows.isEmpty
+        builder: (rows) => rows.isEmpty && deleted.isEmpty
             ? const EmptyState(icon: Icons.calendar_month_outlined, title: 'No timetables yet')
             : ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
+                for (final d in deleted)
+                  Card(
+                    child: ListTile(
+                      title: Text('Deleted: ${d['name']}'),
+                      subtitle: Text('Undo is open for ${d['minutes_left']} more minute(s)'),
+                      trailing: TextButton(
+                          onPressed: () => _change(context, ref, 'Bring this timetable back? It returns switched off.',
+                              () => Api.instance.post('$_base/${d['id']}/restore'), 'Timetable restored'),
+                          child: const Text('Undo')),
+                    ),
+                  ),
                 for (final t in rows)
                   Card(
                     child: Padding(
@@ -409,9 +430,8 @@ class TimetableMastersPage extends ConsumerWidget {
                                 onPressed: () => _change(context, ref, 'Deactivate this timetable?',
                                     () => Api.instance.patch('$_base/${t['id']}/deactivate'), 'Timetable deactivated'),
                                 child: const Text('Deactivate')),
-                          if (t['status'] != 'active') // an active one is deactivated first
-                            TextButton(
-                              onPressed: () => _change(context, ref, 'Delete this timetable?',
+                          TextButton(
+                              onPressed: () => _change(context, ref, 'Delete this timetable? You can undo this for one hour.',
                                   () => Api.instance.delete('$_base/${t['id']}'), 'Timetable deleted'),
                               child: const Text('Delete', style: TextStyle(color: AppColors.danger))),
                         ]),
@@ -433,7 +453,7 @@ class _Slots extends StatefulWidget {
 }
 
 class _SlotsState extends State<_Slots> {
-  List<Json> _periods = [], _slots = [], _subjects = [], _faculty = [];
+  List<Json> _periods = [], _slots = [], _subjects = [], _faculty = [], _allStaff = [];
   Set<int> _breaks = {};
   bool _loading = true;
   String? _error;
@@ -454,6 +474,7 @@ class _SlotsState extends State<_Slots> {
         Api.instance.data('$_path/slots/subjects'),
         Api.instance.data('$_path/slots/faculty'),
         Api.instance.data('$_path/break-config'),
+        Api.instance.data('$_path/slots/faculty', query: {'all': 1}),
       ]);
       if (!mounted) return;
       setState(() {
@@ -461,6 +482,7 @@ class _SlotsState extends State<_Slots> {
         _slots = _rows(r[1]);
         _subjects = _rows(r[2]);
         _faculty = _rows(r[3]);
+        _allStaff = _rows(r[5]);
         _breaks = {for (final b in ((r[4] as Map)['breakPeriodIds'] as List? ?? [])) int.parse('$b')};
         _loading = false;
         _error = null;
@@ -595,14 +617,28 @@ class _SlotsState extends State<_Slots> {
     final parsed = parseSlotCsv(csv, {
       for (final s in _subjects) ...{'${s['code']}'.toLowerCase(): s['id'] as int, '${s['id']}': s['id'] as int}
     }, {
-      for (final f in _faculty) ...{
+      for (final f in _allStaff) ...{
         '${f['college_code']}'.toLowerCase(): f['faculty_id'] as int,
         '${f['faculty_id']}': f['faculty_id'] as int
       }
     });
     if (!mounted) return;
     var done = false;
-    if (parsed.slots.isNotEmpty) done = await _try(context, () => Api.instance.post('$_path/slots/bulk', data: {'slots': parsed.slots}));
+    if (parsed.slots.isNotEmpty) {
+      Future<dynamic> send(bool allowClash) => Api.instance.post('$_path/slots/bulk', data: {'slots': parsed.slots, 'allowClash': allowClash});
+      String? clash;
+      done = await _try(context, () async {
+        try {
+          await send(false);
+        } on ApiException catch (e) {
+          if (e.status != 409 || !e.message.startsWith('Teacher already busy')) rethrow;
+          clash = e.message;
+        }
+      });
+      if (clash != null) {
+        done = mounted && await _confirm(context, '$clash\n\nUpload anyway?') && mounted && await _try(context, () => send(true));
+      }
+    }
     if (!mounted) return;
     if (parsed.failed.isNotEmpty || done) {
       await showDialog<void>(
