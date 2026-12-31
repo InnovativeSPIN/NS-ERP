@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import '../web/screens.dart' show pastRecords;
 import 'package:intl/intl.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
@@ -69,11 +68,9 @@ class _HomeState extends ConsumerState<ExamCellHome> {
                 if (v == 'out') ref.read(sessionProvider.notifier).logout();
                 if (v == 'profile') context.push('/exam/profile');
                 if (v == 'password') context.push('/exam/change-password');
-                if (v == 'past') Navigator.of(context).push(MaterialPageRoute(builder: (_) => pastRecords));
               },
               itemBuilder: (_) => const [
                 PopupMenuItem(value: 'profile', child: Text('My profile')),
-                PopupMenuItem(value: 'past', child: Text('Past records')),
                 PopupMenuItem(value: 'password', child: Text('Change password')),
                 PopupMenuItem(value: 'out', child: Text('Sign out')),
               ],

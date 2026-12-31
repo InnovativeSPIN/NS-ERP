@@ -7,7 +7,7 @@ import asyncHandler from '../../middleware/async.js';
 import { models } from '../../models/index.js';
 import { canAccessClass } from '../../utils/attendanceAccess.js';
 import { parseDateOnly, todayLocal } from '../../utils/dates.js';
-import { limit, currentSql, ownRecords } from '../../utils/pastRecords.js';
+import { limit, currentSql } from '../../utils/pastRecords.js';
 
 const { StudentAttendance, Student, Subject, Class: ClassModel, PeriodSlot } = models;
 
@@ -57,7 +57,7 @@ const summarise = (rows) => {
 };
 
 // (a student's own records are not limited)
-const current = (user, where) => (ownRecords(user, where.student_id) ? where : limit(user, where, currentSql(`\`${StudentAttendance.name}\``)));
+const current = (user, where) => limit(user, where, currentSql(`\`${StudentAttendance.name}\``));
 
 const studentReport = async (user, studentId, query) => {
   const rows = await StudentAttendance.findAll({

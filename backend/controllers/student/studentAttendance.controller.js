@@ -1,7 +1,7 @@
 import { hourNames } from '../../utils/hourLabels.js';
 import { Op } from 'sequelize';
 import initModels from '../../models/index.js';
-import { seesPast, ownRecords, floorOf, limit, currentSql } from '../../utils/pastRecords.js';
+import { seesPast, floorOf, limit, currentSql } from '../../utils/pastRecords.js';
 import { InternalExamCycle, periodOf } from '../../utils/internalExams.js';
 import { ATTENDED, medicalStudents, minimumFor } from '../../utils/attendanceRules.js';
 
@@ -64,7 +64,7 @@ export const getStudentAttendance = async (req, res) => {
     // Determine target semester
     const targetSemester = semester ? parseInt(semester) : student.semester;
     const targetAcademicYear = academicYear || new Date().getFullYear().toString();
-    const allSemesters = seesPast(req.user) || ownRecords(req.user, studentId);
+    const allSemesters = seesPast(req.user);
     if (!allSemesters && targetSemester < floorOf(student) && semester) {
       return errorResponse(res, 403, 'Records of past semesters are visible to admins only');
     }

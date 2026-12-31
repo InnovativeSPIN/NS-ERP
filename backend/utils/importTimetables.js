@@ -65,13 +65,17 @@ async function importSheet(sheet, t) {
     }
   }
 
+  // a class new from a promotion takes its in-charges from the batch's last timetable
+  const before = old[0] || (await run(`SELECT m.class_coordinator_id, m.asst_coordinator_id, m.timetable_incharge_id FROM timetable_master m
+    JOIN classes c ON c.id = m.class_id WHERE c.department_id = :d AND c.batch = :b AND m.timetable_incharge_id IS NOT NULL ORDER BY m.id DESC LIMIT 1`,
+  { d: cls.department_id, b: cls.batch }))[0];
   if (old.length) await run("UPDATE timetable_master SET status = 'inactive' WHERE id IN (:ids)", { ids: old.map((m) => m.id) });
   const master = await add(`INSERT INTO timetable_master (class_id, department_id, academic_year, semester, semester_type, batch, room_no, effective_from, status,
       class_coordinator_id, asst_coordinator_id, timetable_incharge_id, hod_id, created_by, break_period_ids, created_at, updated_at)
     VALUES (:c, :d, :y, :sem, :half, :batch, :room, :eff, 'active', :coord, :asst, :inc, :hod, :hod, :breaks, NOW(), NOW())`,
   { c: cls.id, d: cls.department_id, y: YEAR, sem: cls.semester, half: cls.semester % 2 ? 'odd' : 'even', batch: cls.batch || '', room: sheet.room, eff: sheet.effective_from,
-    coord: facultyId(sheet.coordinator) || old[0]?.class_coordinator_id || null, asst: old[0]?.asst_coordinator_id || null,
-    inc: old[0]?.timetable_incharge_id || null, hod: hod.id, breaks: JSON.stringify(sheet.breaks.length ? sheet.breaks : usualBreakIds(cls.semester)) });
+    coord: facultyId(sheet.coordinator) || before?.class_coordinator_id || null, asst: before?.asst_coordinator_id || null,
+    inc: before?.timetable_incharge_id || null, hod: hod.id, breaks: JSON.stringify(sheet.breaks.length ? sheet.breaks : usualBreakIds(cls.semester)) });
 
   for (const x of sheet.slots) {
     await run(`INSERT INTO timetable_master_slots (master_id, day, period_slot_id, subject_id, faculty_id, session_type, is_lab_session, lab_group, room, notes, created_at, updated_at)

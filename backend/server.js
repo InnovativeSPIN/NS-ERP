@@ -93,6 +93,7 @@ import { AuthSession } from './utils/sessions.js';
 import { PushSubscription, DeviceToken, phonePushReady } from './utils/webPush.js';
 import { ensureAttendanceStart } from './utils/attendanceStart.js';
 import { importTimetables } from './utils/importTimetables.js';
+import { promoteMech } from './utils/promoteMech.js';
 import { DeletedTimetable } from './controllers/timetable/timetable-master.controller.js';
 import { PasswordResetCode } from './utils/passwordReset.js';
 import { FirstHourPermission, Holiday, PendingHour } from './utils/attendanceHours.js';
@@ -136,7 +137,7 @@ connectDB().then(async () => {
   await DeviceToken.sync();
   await DeletedTimetable.sync();
   await ensureAttendanceStart();
-  await importTimetables();
+  
   // said at every start: without the Firebase key no phone gets a notification, and nothing else shows it
   console.log(phonePushReady() ? 'Phone notifications: ready' : 'Phone notifications: OFF. Set FIREBASE_SERVICE_ACCOUNT_PATH in backend/.env (see DEPLOY-UBUNTU.txt).');
   await PasswordResetCode.sync();
@@ -158,6 +159,8 @@ connectDB().then(async () => {
   await addMissingColumns();
   await firstYearToSH();
   await ensureRecordLock(); // promoted semesters are view-only
+  await promoteMech().catch((err) => console.error('MECH not moved to the even semester:', err.message));
+  await importTimetables(); // after the promotion, so they land in the new classes
   await ensureLeaveAdmin().catch((err) => console.error('Leave Admin not added:', err.message));
   await archiveExistingSubjectsOnce();
   await dropSingleSectionLettersOnce();
