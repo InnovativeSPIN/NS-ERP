@@ -1315,7 +1315,7 @@ export async function giveSupportLogins(result = { noLoginNeeded: 0 }) {
 }
 
 // @desc      Support staff only: a login for each one without, and <name>@nscet.org for those on another address.
-//            Nobody's password is changed. Attenders, electricians, gardeners and cleaning staff get no new login.
+//            Nobody's password is changed. Attenders, gardeners and cleaning staff get no new login.
 // @route     POST /api/v1/faculty/support-logins
 export const createSupportLogins = asyncHandler(async (req, res) => {
   const { SupportStaff, syncFromFaculty } = await import('../../routes/support-staff.routes.js');
@@ -1324,6 +1324,17 @@ export const createSupportLogins = asyncHandler(async (req, res) => {
   const rows = await SupportStaff.findAll({ where: { status: 'active', faculty_id: { [Op.ne]: null } }, order: [['id', 'ASC']] });
   const accounts = await Faculty.findAll({ where: { faculty_id: rows.map((r) => r.faculty_id), role_id: 5, staff_type: 'non_teaching' }, attributes: ['faculty_id', 'email'] });
   const addresses = new Set((await Faculty.findAll({ attributes: ['email'] })).map((f) => String(f.email || '').toLowerCase()));
+  // an electrician the ERP already lists has never had a password given out: the starting one, unless they have signed in
+  const electricians = rows.filter((r) => r.category === 'Electrician' && accounts.some((a) => a.faculty_id === r.faculty_id) && !created.some((c) => c.name === r.name));
+  if (electricians.length) {
+    const { sequelize } = await import('../../models/index.js');
+    const signedIn = new Set((await sequelize.query(
+      "SELECT DISTINCT LOWER(user_name) email FROM audit_logs WHERE module = 'Authentication' AND action = 'User Login'", { type: sequelize.QueryTypes.SELECT })).map((r) => r.email));
+    for (const row of electricians) {
+      const account = accounts.find((a) => a.faculty_id === row.faculty_id);
+      if (!signedIn.has(String(account.email || '').toLowerCase())) await (await Faculty.findByPk(account.faculty_id)).update({ password: 'faculty123' });
+    }
+  }
   const renamed = [];
   for (const account of accounts.filter((a) => !/@nscet\.org$/i.test(a.email || ''))) {
     const row = rows.find((r) => r.faculty_id === account.faculty_id);
@@ -1338,7 +1349,7 @@ export const createSupportLogins = asyncHandler(async (req, res) => {
 });
 
 // @desc      Give every staff member who has never signed in the starting login: their email and faculty123.
-//            Anyone who has signed in keeps their own password. Attenders, electricians, gardeners and cleaning staff get none.
+//            Anyone who has signed in keeps their own password. Attenders, gardeners and cleaning staff get none.
 //            Support staff with no email sign in with their name. Production makes a starting password be changed at the first sign-in.
 // @route     POST /api/v1/faculty/create-logins
 export const createStaffLogins = asyncHandler(async (req, res) => {

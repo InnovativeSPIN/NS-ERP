@@ -1,3 +1,4 @@
+import { startedSql } from '../../utils/attendanceStart.js';
 import { sqlTime, periodStart, periodEnd, scheduleFor } from '../../utils/periodTimes.js';
 import { Holiday } from '../../utils/attendanceHours.js';
 import { hourName } from '../../utils/hourLabels.js';
@@ -796,7 +797,7 @@ export const getLiveClasses = asyncHandler(async (req, res) => {
      LEFT JOIN timetable_overlay o ON o.master_id = m.id AND o.period_slot_id = s.period_slot_id AND DATE(o.overlay_date) = :today AND o.status = 'active'
      LEFT JOIN subjects sub ON sub.id = COALESCE(o.substitute_subject_id, s.subject_id)
      LEFT JOIN faculty_profiles f ON f.faculty_id = COALESCE(o.substitute_faculty_id, s.faculty_id)
-     WHERE s.day = :day AND :time >= ${sqlTime('m.semester', 's.period_slot_id', 'start')} AND :time < ${sqlTime('m.semester', 's.period_slot_id', 'end')} AND s.subject_id IS NOT NULL AND ${scope}
+     WHERE s.day = :day AND :time >= ${sqlTime('m.semester', 's.period_slot_id', 'start')} AND :time < ${sqlTime('m.semester', 's.period_slot_id', 'end')} AND s.subject_id IS NOT NULL AND ${scope} AND ${startedSql('c.id', ':today')}
      ORDER BY c.name`,
     {
       type: sequelize.QueryTypes.SELECT,

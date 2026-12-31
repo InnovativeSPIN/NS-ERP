@@ -94,6 +94,8 @@ import { PushSubscription, DeviceToken, phonePushReady } from './utils/webPush.j
 import { ensureAttendanceStart } from './utils/attendanceStart.js';
 import { importTimetables } from './utils/importTimetables.js';
 import { promoteMech } from './utils/promoteMech.js';
+import { publishWaitingTimetables } from './utils/publishTimetable.js';
+import { resetHodLeave } from './controllers/faculty/staffLeaveForm.controller.js';
 import { DeletedTimetable } from './controllers/timetable/timetable-master.controller.js';
 import { PasswordResetCode } from './utils/passwordReset.js';
 import { FirstHourPermission, Holiday, PendingHour } from './utils/attendanceHours.js';
@@ -161,6 +163,8 @@ connectDB().then(async () => {
   await ensureRecordLock(); // promoted semesters are view-only
   await promoteMech().catch((err) => console.error('MECH not moved to the even semester:', err.message));
   await importTimetables(); // after the promotion, so they land in the new classes
+  await publishWaitingTimetables().catch((err) => console.error('Draft timetables not published:', err.message));
+  await resetHodLeave().catch((err) => console.error('IT HOD leave not reset:', err.message));
   await ensureLeaveAdmin().catch((err) => console.error('Leave Admin not added:', err.message));
   await archiveExistingSubjectsOnce();
   await dropSingleSectionLettersOnce();

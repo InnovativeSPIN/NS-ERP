@@ -113,6 +113,22 @@ String _person(dynamic p) => '${(p as Map?)?['Name'] ?? '-'}';
   return (slots: slots, failed: failed);
 }
 
+/// "1-30, 35" from the roll numbers at the end of the register numbers of one batch; other roll numbers in full.
+String rollRanges(Iterable<Json> members) {
+  final rolls = [for (final m in members) '${m['rollNumber'] ?? ''}'.trim()].where((r) => r.isNotEmpty);
+  final digits = RegExp(r'^\d+$');
+  final all = {for (final r in rolls.where(digits.hasMatch)) int.parse(r.substring(r.length > 3 ? r.length - 3 : 0))}.toList()..sort();
+  final out = <String>[];
+  for (var i = 0; i < all.length; i++) {
+    final from = all[i];
+    while (i + 1 < all.length && all[i + 1] == all[i] + 1) {
+      i++;
+    }
+    out.add(from == all[i] ? '$from' : '$from-${all[i]}');
+  }
+  return [...out, ...rolls.where((r) => !digits.hasMatch(r))].join(', ');
+}
+
 String timetableTemplate(
     String className, List<Json> periods, List<Json> subjects, List<Json> faculty, List<Json> slots, bool Function(dynamic periodId) isBreak) {
   String cell(Object? c) => '"${'${c ?? ''}'.replaceAll('"', '""').replaceAll(',', ';')}"';
@@ -415,7 +431,7 @@ class TimetableMastersPage extends ConsumerWidget {
                           TextButton(
                               onPressed: () async {
                                 await Navigator.of(context)
-                                    .push(MaterialPageRoute(builder: (_) => _Slots(t['id'], _title(t))));
+                                    .push(MaterialPageRoute(builder: (_) => _Slots(t['id'], _title(t), t['class_id'])));
                                 ref.invalidate(_masters);
                               },
                               child: const Text('Periods')),
@@ -447,7 +463,8 @@ class TimetableMastersPage extends ConsumerWidget {
 class _Slots extends StatefulWidget {
   final dynamic id;
   final String className;
-  const _Slots(this.id, this.className);
+  final dynamic classId;
+  const _Slots(this.id, this.className, this.classId);
   @override
   State<_Slots> createState() => _SlotsState();
 }
@@ -504,7 +521,12 @@ class _SlotsState extends State<_Slots> {
   Future<void> _edit(String day, Json period, [Json? slot]) async {
     // label -> id; the first entry empties the choice
     final subjects = {_none: null, for (final s in _subjects) '${s['code']}  ${s['name']}': s['id']};
-    final staff = {_none: null, for (final f in _faculty) '${f['Name']}  (${f['college_code'] ?? f['faculty_id']})': f['faculty_id']};
+    // the period's own teacher stays listed even when not allotted to the class, or saving would clear them
+    final staff = {
+      _none: null,
+      for (final f in [..._faculty, ..._allStaff.where((a) => a['faculty_id'] == slot?['faculty_id'] && !_faculty.any((f) => f['faculty_id'] == a['faculty_id']))])
+        '${f['Name']}  (${f['college_code'] ?? f['faculty_id']})': f['faculty_id']
+    };
     final periods = {for (final p in _periods) _periodName(p): p['id']};
     String labelOf(Map<String, dynamic> map, dynamic id) => map.entries.where((e) => e.value == id).map((e) => e.key).firstOrNull ?? _none;
     String time(dynamic v) => '${v ?? ''}'.length >= 5 ? '$v'.substring(0, 5) : '';
@@ -526,6 +548,7 @@ class _SlotsState extends State<_Slots> {
         };
 
     var copy = false;
+    var split = false;
     final saved = await FormPage.open(
       context,
       FormPage(
@@ -566,7 +589,8 @@ class _SlotsState extends State<_Slots> {
           final data = body(v);
           copy = v['copy'] == 'Yes';
           if (slot == null) {
-            await Api.instance.post('$_path/slots', data: data);
+            final r = await Api.instance.post('$_path/slots', data: data);
+            split = r is Map && r['split'] == true;
           } else {
             await Api.instance.patch('$_path/slots/${slot['id']}', data: data);
           }
@@ -575,6 +599,33 @@ class _SlotsState extends State<_Slots> {
       ),
     );
     if (saved) await _load();
+    if (split && mounted) await _batches();
+  }
+
+  /// Two subjects in one hour: the class is typed in as two batches, by roll number.
+  Future<void> _batches() async {
+    List<Json> members = [];
+    if (!await _try(context, () async => members = _rows(await Api.instance.data('/attendance/lab-batches/${widget.classId}'))) || !mounted) return;
+    var message = '';
+    final saved = await FormPage.open(
+      context,
+      FormPage(
+        title: 'Batch split (${members.length} students)',
+        initial: {
+          'a': rollRanges(members.where((m) => m['lab_group'] == 'A')),
+          'b': rollRanges(members.where((m) => m['lab_group'] == 'B')),
+        },
+        fields: const [
+          Field('a', 'First batch roll numbers (e.g. 1-30)', required: true),
+          Field('b', 'Second batch roll numbers (e.g. 31-60)', required: true),
+        ],
+        onSave: (v, _) async {
+          final r = await Api.instance.put('/attendance/lab-batches', data: {'classId': widget.classId, 'batchA': v['a'], 'batchB': v['b']});
+          message = '${(r as Map)['message'] ?? 'Batches saved'}';
+        },
+      ),
+    );
+    if (saved && mounted) showSnack(context, message);
   }
 
   /// As on the website: a break is copied whole; a lesson only copies its times, and an
@@ -651,6 +702,7 @@ class _SlotsState extends State<_Slots> {
       );
     }
     if (done) await _load();
+    if (done && mounted && parsed.slots.any((s) => s['lab_group'] != null)) await _batches();
   }
 
   /// Every day and period of the week, filled in where a lesson exists, as on the website.
@@ -680,7 +732,12 @@ class _SlotsState extends State<_Slots> {
                   if ('${s['room'] ?? ''}'.isNotEmpty) '${s['room']}',
                 ].join('  •  ')),
                 onTap: () => _edit(day, p, s),
-                trailing: IconButton(tooltip: 'Delete period', icon: const Icon(Icons.close), onPressed: () => _remove(s)),
+                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                  // two subjects in one hour, one for each batch
+                  if (s['session_type'] != 'break')
+                    IconButton(tooltip: 'Add a second subject', icon: const Icon(Icons.call_split), onPressed: () => _edit(day, p)),
+                  IconButton(tooltip: 'Delete period', icon: const Icon(Icons.close), onPressed: () => _remove(s)),
+                ]),
               ),
             ),
           if (!_slots.any((s) => s['day'] == day && s['period_slot_id'] == p['id']))
@@ -707,10 +764,13 @@ class _SlotsState extends State<_Slots> {
                 PopupMenuButton<String>(
                   onSelected: (v) => switch (v) {
                     'breaks' => _breakSetup(),
+                    'batches' => _batches(),
                     _ => null,
                   },
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(value: 'breaks', child: Text('Break periods')),
+                  itemBuilder: (_) => [
+                    const PopupMenuItem(value: 'breaks', child: Text('Break periods')),
+                    if (_slots.any((s) => s['lab_group'] != null))
+                      const PopupMenuItem(value: 'batches', child: Text('Batch split')),
                   ],
                 ),
             ],

@@ -1,4 +1,5 @@
 import { EffectiveFrom } from '@/components/common/EffectiveFrom';
+import { BatchSplit } from '@/components/timetable/BatchSplit';
 import { hourName, breakIdList } from '@/utils/periodColumns';
 import React, { useState, useEffect } from "react";
 import { MainLayout } from "@/pages/admin/department-admin/components/layout/MainLayout";
@@ -153,6 +154,8 @@ export default function TimetableSlotsManagement() {
   const [semester, setSemester] = useState<number>();
   const [uploadErrors, setUploadErrors] = useState<{ row: number; reason: string }[]>([]);
   const [loading, setLoading] = useState(false);
+  const [classId, setClassId] = useState(0); // for the batch split of hours with two subjects
+  const [batchOpen, setBatchOpen] = useState(false);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingSlot, setEditingSlot] = useState<TimetableSlot | null>(null);
   const [isBreakConfigOpen, setIsBreakConfigOpen] = useState(false);
@@ -237,6 +240,7 @@ export default function TimetableSlotsManagement() {
           masterName = masterData.data?.name || masterData.data?.class?.name || "";
           setTimetableName(masterName);
           setSemester(Number(masterData.data?.semester) || undefined);
+          setClassId(Number(masterData.data?.class_id) || 0);
         }
 
         // Subjects and faculty of this class (the same lists the timetable in-charge gets)
@@ -472,6 +476,8 @@ export default function TimetableSlotsManagement() {
         }
 
         setSlots((prev) => [...prev, slotData]);
+        // two subjects in one hour: the other one now has a batch too, and the batches need their roll numbers
+        if (newSlot.split) { await fetchSlots(); setBatchOpen(true); }
         setIsDialogOpen(false);
         resetForm();
         toast({
@@ -1092,10 +1098,12 @@ export default function TimetableSlotsManagement() {
         const result = await response.json();
         const uploadedCount = result.data?.length || slotsToCreate.length;
         await fetchSlots();
+        if (slotsToCreate.some((s) => s.lab_group)) setBatchOpen(true);
 
         toast({
           title: "✅ Upload Successful",
           description: `${uploadedCount} slot(s) uploaded from ${file.name}` +
+            (result.published ? ". The timetable is now active, so staff can see it." : "") +
             (unlinked.length ? `. Saved by name only, not allocated to this class: ${unlinked.join(", ")}` : ""),
         });
       } else {
@@ -1145,7 +1153,11 @@ export default function TimetableSlotsManagement() {
           <p className="text-muted-foreground -mt-4">
             Add and manage class periods and schedules
           </p>
-          <div className="mt-2 flex flex-wrap items-center gap-2 text-sm font-medium">Effective from {masterId && <EffectiveFrom masterId={masterId} />}</div>
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-sm font-medium">Effective from {masterId && <EffectiveFrom masterId={masterId} />}
+            {slots.some((s) => s.lab_group) && classId > 0 && (
+              <button type="button" onClick={() => setBatchOpen(true)} className="rounded-md border border-[#511414] px-3 py-1 text-xs font-semibold text-[#511414]">Batch split</button>
+            )}
+            <BatchSplit classId={classId} open={batchOpen} onClose={() => setBatchOpen(false)} /></div>
         </div>
 
         <div className="flex gap-2 w-fit">

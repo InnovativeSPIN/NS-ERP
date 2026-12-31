@@ -569,6 +569,38 @@ async function undoOlderLeave(leaveId, transaction) {
 }
 
 /** The Super Admin's answer. Approving undoes the timetable changes; balances follow from the status. */
+/**
+ * The IT HOD's casual leave and on duty start again, asked for on 31-12-2026: the requests made until then are cancelled
+ * (kept in the records), so the balance counts none of them. One-hour permissions stay as they are. Runs once.
+ */
+export async function resetHodLeave() {
+  const KEY = 'it_hod_leave_reset_2026';
+  if (await models.SystemSetting.findByPk(KEY)) return;
+  const hod = await models.Faculty.findOne({ where: { email: 'hodit@nscet.org' }, attributes: ['faculty_id'] });
+  if (!hod) return;
+  const id = hod.faculty_id;
+  const until = '2027-01-01';
+  const forms = await StaffLeaveForm.findAll({ where: { faculty_id: id, kind: ['cl', 'od'], status: { [Op.notIn]: DEAD }, created_at: { [Op.lt]: new Date(`${until}T00:00:00+05:30`) } } });
+  const older = await select(
+    `SELECT id FROM leaves WHERE applicantType = 'faculty' AND applicantId = :id AND leaveType IN ('Casual', 'Personal', 'On-Duty')
+       AND status NOT IN ('rejected', 'cancelled') AND createdAt < :until`, { id, until });
+  await sequelize.transaction(async (transaction) => {
+    for (const row of forms) {
+      for (const alt of await models.HourAlteration.findAll({ where: { form_id: row.id }, transaction })) {
+        if (alt.overlay_id) await models.TimetableOverlay.destroy({ where: { id: alt.overlay_id, substitute_faculty_id: alt.substitute_faculty_id }, transaction });
+        await alt.update({ hod_status: 'rejected', overlay_id: null }, { transaction });
+      }
+      await row.update({ status: 'cancelled', details: { ...detailsOf(row), cancel: { reason: 'Leave account reset', at: new Date().toISOString() } } }, { transaction });
+    }
+    for (const leave of older) {
+      await undoOlderLeave(leave.id, transaction);
+      await sequelize.query("UPDATE leaves SET status = 'cancelled', overall_status = 'cancelled' WHERE id = :leave", { replacements: { leave: leave.id }, transaction });
+    }
+    await models.SystemSetting.create({ key: KEY, value: { forms: forms.map((f) => f.id), older: older.map((l) => l.id) } }, { transaction });
+  });
+  console.log(`IT HOD leave reset: ${forms.length} form(s), ${older.length} older leave(s) cancelled`);
+}
+
 export const decideReversal = asyncHandler(async (req, res, next) => {
   const row = await StaffLeaveForm.findByPk(Number(req.params.id) || 0);
   if (!row) return next(new ErrorResponse('Form not found', 404));

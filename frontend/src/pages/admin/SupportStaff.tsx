@@ -1,5 +1,6 @@
 // Non-teaching staff and workers. Everyone allowed here can view and download; canEdit is the Super Admin.
 import { useState } from 'react';
+import { Edit2, Eye, Trash2, UserCheck, UserMinus } from 'lucide-react';
 import { api, useLiveData } from '@/hooks/useLiveData';
 import { downloadTablePdf } from '@/utils/pdfReport';
 import { recordDownload } from '@/utils/recordDownload';
@@ -13,7 +14,7 @@ const FIELDS = [
   ['date_of_birth', 'Date of birth'], ['blood_group', 'Blood group'], ['father_name', "Father's name"], ['status', 'Status'], ['address', 'Address'],
 ] as const;
 
-type Person = { id?: number; login?: string | null } & Partial<Record<(typeof FIELDS)[number][0], string | null>>;
+type Person = { id?: number; login?: string | null; view?: boolean } & Partial<Record<(typeof FIELDS)[number][0], string | null>>;
 
 const input = 'rounded-md border border-gray-300 bg-white px-3 py-2 text-sm';
 const button = 'rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium hover:bg-gray-50 disabled:opacity-50';
@@ -54,9 +55,17 @@ export default function SupportStaff({ canEdit = false }: { canEdit?: boolean })
     e.preventDefault();
     run(() => api(open!.id ? `/support-staff/${open!.id}` : '/support-staff', { method: open!.id ? 'PUT' : 'POST', body: JSON.stringify(open) }));
   };
-  const remove = async () => {
-    if (await ask(`Remove ${open!.name} from the support staff list?`)) run(() => api(`/support-staff/${open!.id}`, { method: 'DELETE' }));
+  const remove = async (p: Person) => {
+    if (await ask(`Delete ${p.name} from the support staff list? Their login stops working.`)) run(() => api(`/support-staff/${p.id}`, { method: 'DELETE' }));
   };
+  const setActive = async (p: Person, on: boolean) => {
+    if (await ask(on ? `Make ${p.name} active again?` : `Relieve ${p.name} from work? Their login stops working.`)) {
+      run(() => api(`/support-staff/${p.id}`, { method: 'PUT', body: JSON.stringify({ status: on ? 'active' : 'inactive' }) }));
+    }
+  };
+  const show = (p: Person) => { setError(''); setOpen(p); };
+  const editing = canEdit && !open?.view;
+  const icon = 'rounded-md p-2 hover:bg-gray-100 disabled:opacity-50';
 
   const createLogins = async () => {
     if (!await ask('Create a login, name@nscet.org with the password faculty123, for support staff who have none? Existing passwords are not changed. They must change faculty123 at their first sign-in.', 'Create support staff logins')) return;
@@ -137,7 +146,16 @@ export default function SupportStaff({ canEdit = false }: { canEdit?: boolean })
                 <td className="px-4 py-2">{p.department || '-'}</td>
                 <td className="px-4 py-2 whitespace-nowrap">{p.phone || '-'}</td>
                 <td className="px-4 py-2">{p.login ? (p.login === 'yes' ? 'Yes' : p.login) : <span className="text-gray-400">None</span>}</td>
-                <td className="px-4 py-2 text-right"><button className={button} onClick={() => { setError(''); setOpen(p); }}>{canEdit ? 'Edit' : 'View'}</button></td>
+                <td className="px-4 py-2 text-right whitespace-nowrap">
+                  <button className={icon} title="View" aria-label={`View ${p.name}`} onClick={() => show({ ...p, view: true })}><Eye className="h-4 w-4" /></button>
+                  {canEdit && <>
+                    <button className={icon} title="Edit" aria-label={`Edit ${p.name}`} onClick={() => show(p)}><Edit2 className="h-4 w-4" /></button>
+                    <button className={icon} disabled={busy} title={p.status === 'inactive' ? 'Make active again' : 'Relieve from work'} aria-label={`${p.status === 'inactive' ? 'Make active' : 'Relieve'} ${p.name}`} onClick={() => setActive(p, p.status === 'inactive')}>
+                      {p.status === 'inactive' ? <UserCheck className="h-4 w-4" /> : <UserMinus className="h-4 w-4" />}
+                    </button>
+                    <button className={icon} disabled={busy} title="Delete" aria-label={`Delete ${p.name}`} onClick={() => remove(p)}><Trash2 className="h-4 w-4 text-red-700" /></button>
+                  </>}
+                </td>
               </tr>
             ))}
             {!shown.length && <tr><td colSpan={7} className="px-4 py-8 text-center text-gray-500">No one matches.</td></tr>}
@@ -148,11 +166,11 @@ export default function SupportStaff({ canEdit = false }: { canEdit?: boolean })
       {open && (
         <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/50 p-4" onClick={() => setOpen(null)}>
           <form role="dialog" aria-label="Staff details" onSubmit={save} onClick={(e) => e.stopPropagation()} className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl bg-white p-5 shadow-xl">
-            <h2 className="mb-4 text-lg font-bold">{canEdit ? (open.id ? 'Edit staff' : 'Add person') : open.name}</h2>
+            <h2 className="mb-4 text-lg font-bold">{editing ? (open.id ? 'Edit staff' : 'Add person') : open.name}</h2>
             <div className="grid gap-3 sm:grid-cols-2">
               {FIELDS.map(([key, label]) => {
                 const props = {
-                  name: key, value: open[key] ?? '', disabled: !canEdit, className: `${input} mt-1 block w-full disabled:bg-gray-50`,
+                  name: key, value: open[key] ?? '', disabled: !editing, className: `${input} mt-1 block w-full disabled:bg-gray-50`,
                   onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setOpen({ ...open, [key]: e.target.value }),
                 };
                 const options = key === 'category' ? CATEGORIES : key === 'status' ? ['active', 'inactive'] : key === 'gender' ? ['', 'Male', 'Female']
@@ -170,9 +188,8 @@ export default function SupportStaff({ canEdit = false }: { canEdit?: boolean })
             </div>
             {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
             <div className="mt-5 flex justify-end gap-2">
-              {canEdit && open.id && <button type="button" className={`${button} mr-auto text-red-700`} onClick={remove} disabled={busy}>Remove</button>}
               <button type="button" className={button} onClick={() => setOpen(null)}>Close</button>
-              {canEdit && <button type="submit" className={`${button} !bg-[#511414] text-white`} disabled={busy}>Save</button>}
+              {editing && <button type="submit" className={`${button} !bg-[#511414] text-white`} disabled={busy}>Save</button>}
             </div>
           </form>
         </div>

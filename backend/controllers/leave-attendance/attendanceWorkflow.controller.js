@@ -1,3 +1,4 @@
+import { splitBatches } from '../../utils/batchSplit.js';
 import { startedSql } from '../../utils/attendanceStart.js';
 import { sqlTime } from '../../utils/periodTimes.js';
 import { hourNames } from '../../utils/hourLabels.js';
@@ -31,13 +32,16 @@ const {
 
 // ==================== 1. LAB BATCH ALLOCATION ====================
 
+const inchargeOf = async (user, classId) => Boolean(user.faculty_id
+  && await models.TimetableMaster.count({ where: { class_id: classId, timetable_incharge_id: user.faculty_id } }));
+
 export const getClassLabBatches = asyncHandler(async (req, res, next) => {
   const classId = parseInt(req.params.classId, 10);
   if (!classId) return next(new ErrorResponse('Valid classId is required', 400));
 
   const classRow = await ClassModel.findByPk(classId, { attributes: ['id', 'department_id'], raw: true });
   if (!classRow) return next(new ErrorResponse('Class not found', 404));
-  if (!(await canAccessClass(req.user, classRow))) {
+  if (!(await canAccessClass(req.user, classRow)) && !(await inchargeOf(req.user, classRow.id))) {
     return next(new ErrorResponse('You do not have access to this class', 403));
   }
 
@@ -58,7 +62,7 @@ export const updateClassLabBatches = asyncHandler(async (req, res, next) => {
 
   const classRow = await ClassModel.findByPk(parsedClassId, { attributes: ['id', 'department_id'], raw: true });
   if (!classRow) return next(new ErrorResponse('Class not found', 404));
-  if (!(await canAccessClass(req.user, classRow))) {
+  if (!(await canAccessClass(req.user, classRow)) && !(await inchargeOf(req.user, classRow.id))) {
     return next(new ErrorResponse('You do not have access to this class', 403));
   }
 
@@ -80,6 +84,17 @@ export const updateClassLabBatches = asyncHandler(async (req, res, next) => {
       raw: true,
     });
     return res.status(200).json({ success: true, message: 'Students auto-split into Batch A & B', data: updated });
+  }
+
+  if (req.body.batchA !== undefined || req.body.batchB !== undefined) {
+    const students = await Student.findAll({ where: { classId: parsedClassId, status: 'active' }, attributes: ['id', 'studentId', 'rollNumber'], raw: true });
+    const split = splitBatches(req.body.batchA, req.body.batchB, students);
+    if (split.error) return next(new ErrorResponse(split.error, 400));
+    await sequelize.transaction(async (transaction) => {
+      await Student.update({ lab_group: 'A' }, { where: { id: split.a }, transaction });
+      await Student.update({ lab_group: 'B' }, { where: { id: split.b }, transaction });
+    });
+    return res.status(200).json({ success: true, message: `Saved. Batch 1: ${split.a.length} students, Batch 2: ${split.b.length} students.` });
   }
 
   if (!Array.isArray(allocations) || allocations.length === 0) {
@@ -426,7 +441,7 @@ export const getHodDailyAttendanceMonitor = asyncHandler(async (req, res, next) 
   const slots = scheduledRows.map(r => {
     const att = attMap.get(`${r.classId}_${r.subjectId}_${r.periodSlotId}`);
     const totalStudents = strengthRows
-      .filter(s => s.classId === r.classId && (!r.isLabSession || !r.labGroup || s.lab_group === r.labGroup))
+      .filter(s => s.classId === r.classId && (!r.labGroup || !strengthRows.some(x => x.classId === r.classId && x.lab_group) || s.lab_group === r.labGroup))
       .reduce((acc, s) => acc + Number(s.cnt), 0);
 
     return {

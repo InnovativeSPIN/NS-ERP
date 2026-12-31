@@ -81,7 +81,8 @@ class _State extends ConsumerState<MarkAttendancePage> {
     final all = widget.students;
     final batch = s['labGroup'];
     final hasBatches = all.any((x) => x['lab_group'] != null);
-    return (s['isLabSession'] == true && batch != null && hasBatches)
+    // a split hour has a batch whether it is a lab or a theory class
+    return (batch != null && hasBatches)
         ? all.where((x) => x['lab_group'] == batch).toList()
         : all;
   }

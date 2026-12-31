@@ -6,6 +6,7 @@ import { Op } from 'sequelize';
 import { oldSubjectSql } from '../../utils/pastRecords.js';
 import { facultyBusy } from './admin-entry.controller.js';
 import { scheduleFor } from '../../utils/periodTimes.js';
+import { publishTimetables } from '../../utils/publishTimetable.js';
 
 const {
   TimetableMaster,
@@ -171,13 +172,23 @@ export const createSlot = asyncHandler(async (req, res, next) => {
     );
   }
 
+  // a second subject in an hour splits the class: the one already there takes batch A, the new one batch B
+  const inHour = subject_id ? await TimetableMasterSlots.findAll({ where: { master_id: masterId, day, period_slot_id } }) : [];
+  const partner = inHour.find((s) => s.subject_id && s.subject_id !== Number(subject_id));
+  let group = lab_group || null;
+  let partnerGroup = null;
+  if (partner) {
+    partnerGroup = partner.lab_group || (group === 'A' ? 'B' : 'A');
+    if (!group || group === partnerGroup) group = partnerGroup === 'A' ? 'B' : 'A';
+  }
+
   // Check for duplicate slot
   const existingSlot = await TimetableMasterSlots.findOne({
     where: {
       master_id: masterId,
       day,
       period_slot_id,
-      lab_group: lab_group || null,
+      lab_group: group,
     },
   });
 
@@ -200,13 +211,14 @@ export const createSlot = asyncHandler(async (req, res, next) => {
       session_type: session_type || 'theory',
       is_lab_session: is_lab_session || false,
       lab_pair_slot_id: lab_pair_slot_id || null,
-      lab_group: lab_group || null,
+      lab_group: group,
       room: room || null,
       notes: notes || null,
       start_time: start_time ? normalizeTimeFormat(start_time) : null,
       end_time: end_time ? normalizeTimeFormat(end_time) : null,
     });
 
+    if (partner && !partner.lab_group) await partner.update({ lab_group: partnerGroup });
     console.log('[SLOT CREATE] Slot created successfully:', slot.id);
 
     const result = await TimetableMasterSlots.findByPk(slot.id, {
@@ -216,10 +228,13 @@ export const createSlot = asyncHandler(async (req, res, next) => {
       ],
     });
 
+    const published = (await publishTimetables(master.id)).length > 0;
     res.status(201).json({
       success: true,
-      message: 'Slot created',
+      published,
+      message: published ? 'Slot created. The timetable is now active, so staff can see it.' : 'Slot created',
       data: result,
+      split: Boolean(partner),
     });
   } catch (error) {
     console.error('[SLOT CREATE] Error:', error.name, error.message);
@@ -441,9 +456,11 @@ export const bulkCreateSlots = asyncHandler(async (req, res, next) => {
       );
     });
 
+    const published = (await publishTimetables(masterId)).length > 0;
     res.status(201).json({
       success: true,
-      message: `${createdSlots.length} slots created`,
+      published,
+      message: `${createdSlots.length} slots created${published ? '. The timetable is now active, so staff can see it.' : ''}`,
       count: createdSlots.length,
       data: createdSlots,
     });

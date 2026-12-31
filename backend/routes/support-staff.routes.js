@@ -11,8 +11,8 @@ import asyncHandler from '../middleware/async.js';
 import ErrorResponse from '../utils/errorResponse.js';
 
 export const CATEGORIES = ['Office', 'Lab Assistant', 'Attender', 'Electrician', 'Gardener', 'Cleaning', 'Other'];
-// these four do not sign in to the app
-export const NO_LOGIN = ['Attender', 'Electrician', 'Gardener', 'Cleaning'];
+// these three do not sign in to the app
+export const NO_LOGIN = ['Attender', 'Gardener', 'Cleaning'];
 
 const text = (n) => ({ type: n ? T.STRING(n) : T.TEXT, allowNull: true });
 export const SupportStaff = sequelize.define('SupportStaff', {

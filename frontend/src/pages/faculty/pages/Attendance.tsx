@@ -287,7 +287,7 @@ export default function Attendance() {
       const classId = slotInfo.classSectionId;
       const allClassStudents = studentsByClass[classId] || [];
       const hasBatches = allClassStudents.some((s: any) => Boolean(s.lab_group));
-      const students = (slotInfo.isLabSession && slotInfo.labGroup && hasBatches)
+      const students = (slotInfo.labGroup && hasBatches)
         ? allClassStudents.filter((s: any) => s.lab_group === slotInfo.labGroup)
         : allClassStudents;
       setSlotStudents(students.map((s: any) => ({
@@ -1320,8 +1320,8 @@ export default function Attendance() {
                         <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-warning/15 text-warning font-semibold">Altered Hour</span>
                       )}
                     </p>
-                    {slotInfo.isLabSession && slotInfo.labGroup && (
-                      <p className="text-xs text-muted-foreground">Lab Batch {slotInfo.labGroup}</p>
+                    {slotInfo.labGroup && (
+                      <p className="text-xs text-muted-foreground">Batch {slotInfo.labGroup}</p>
                     )}
                     {slotInfo.isLabSession && slotInfo.pairedPeriodLabel && (
                       <p className="text-xs text-info font-medium">Consecutive with Period {slotInfo.pairedPeriodLabel}</p>
@@ -1336,7 +1336,7 @@ export default function Attendance() {
                 {slotInfo.isLabSession && (
                   <div className="mt-3 pt-3 border-t border-info/20 flex flex-wrap items-center gap-6 text-xs">
                     {slotInfo.labGroup && (
-                      <span>Showing Lab Batch {slotInfo.labGroup} (set in the timetable)</span>
+                      <span>Showing Batch {slotInfo.labGroup} (set in the timetable)</span>
                     )}
                     {slotInfo.pairedPeriodLabel && (
                       <label className="flex items-center gap-2 cursor-pointer">

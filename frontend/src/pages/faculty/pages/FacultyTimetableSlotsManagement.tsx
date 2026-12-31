@@ -1,4 +1,5 @@
 import { EffectiveFrom } from '@/components/common/EffectiveFrom';
+import { BatchSplit } from '@/components/timetable/BatchSplit';
 import { csvCells, parseTimetableCsv } from '@/utils/timetableCsv';
 import { scheduleFor } from '@/utils/periodTimes';
 import { hourName, breakIdList } from '@/utils/periodColumns';
@@ -119,6 +120,8 @@ export default function FacultyTimetableSlotsManagement() {
   const [uploadErrors, setUploadErrors] = useState<{ row: number; reason: string }[]>([]);
   const [timetableInfo, setTimetableInfo] = useState<{ academic_year?: string; semester?: number; batch?: string; status?: string } | null>(null);
   const [loading, setLoading] = useState(false);
+  const [classId, setClassId] = useState(0); // for the batch split of hours with two subjects
+  const [batchOpen, setBatchOpen] = useState(false);
   const [pageLoading, setPageLoading] = useState(true);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingSlot, setEditingSlot] = useState<TimetableSlot | null>(null);
@@ -172,6 +175,7 @@ export default function FacultyTimetableSlotsManagement() {
           const masterData = await masterRes.json();
           const cls = masterData.data?.class;
           setTimetableName(cls?.name || masterData.data?.name || `Timetable #${masterId}`);
+          setClassId(Number(masterData.data?.class_id) || 0);
           setTimetableInfo({
             academic_year: masterData.data?.academic_year,
             semester: masterData.data?.semester,
@@ -371,6 +375,12 @@ export default function FacultyTimetableSlotsManagement() {
       if (res.ok) {
         const newSlot = await res.json();
         setSlots(prev => [...prev, enrichSlot(newSlot.data)]);
+        // two subjects in one hour: the other one now has a batch too, and the batches need their roll numbers
+        if (newSlot.split) {
+          const fresh = await fetch(`/api/v1/timetable-master/${masterId}/slots`, { headers: { Authorization: `Bearer ${authToken}` } });
+          if (fresh.ok) setSlots((await fresh.json()).data ?? []);
+          setBatchOpen(true);
+        }
         setIsDialogOpen(false);
         resetForm();
         toast({ title: "Success", description: "Slot created successfully" });
@@ -542,6 +552,7 @@ export default function FacultyTimetableSlotsManagement() {
         let msg = `${result.data?.length ?? slotsToCreate.length} slot(s) uploaded successfully`;
         if (unlinked.length) msg += `. Saved by name only, not allocated to this class: ${unlinked.join(", ")}`;
         toast({ title: "✅ Upload Successful", description: msg });
+        if (slotsToCreate.some((s) => s.lab_group)) setBatchOpen(true);
       } else {
         const err = await res.json().catch(() => ({}));
         throw new Error(err.message || `Server error: ${res.status}`);
@@ -597,7 +608,11 @@ export default function FacultyTimetableSlotsManagement() {
           <h1 className="text-3xl font-bold text-gray-900">
             {timetableName || `Timetable #${masterId}`}
           </h1>
-          <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-gray-600">Effective from {masterId && <EffectiveFrom masterId={masterId} />}</div>
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-gray-600">Effective from {masterId && <EffectiveFrom masterId={masterId} />}
+            {slots.some((s) => s.lab_group) && classId > 0 && (
+              <button type="button" onClick={() => setBatchOpen(true)} className="rounded-md border border-[#511414] px-3 py-1 text-xs font-semibold text-[#511414]">Batch split</button>
+            )}
+            <BatchSplit classId={classId} open={batchOpen} onClose={() => setBatchOpen(false)} /></div>
           {timetableInfo && (
             <p className="text-gray-500 mt-1 text-sm">
               {timetableInfo.academic_year} &bull; Sem {timetableInfo.semester} &bull; Batch {timetableInfo.batch}
