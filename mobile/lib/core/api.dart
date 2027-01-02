@@ -1,9 +1,11 @@
+import 'dart:typed_data';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:dio/io.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import 'api_hash.dart';
 import 'config.dart';
 
 const _tokenKey = 'auth_token';
@@ -52,6 +54,19 @@ class ApiException implements Exception {
 /// Called when the server ends the session (signed in elsewhere / expired).
 typedef SessionEndedCallback = void Function();
 
+/// Only the code of an address goes over the network; the rest of the app works with the readable one.
+class _HashedAddresses extends IOHttpClientAdapter {
+  _HashedAddresses({super.createHttpClient});
+
+  @override
+  Future<ResponseBody> fetch(RequestOptions options, Stream<Uint8List>? requestStream, Future<void>? cancelFuture) {
+    final u = options.uri;
+    if (!u.path.startsWith('/api/v1/')) return super.fetch(options, requestStream, cancelFuture);
+    final code = hashApi(u.hasQuery ? '${u.path}?${u.query}' : u.path);
+    return super.fetch(options.copyWith(path: '${u.origin}$code', queryParameters: {}), requestStream, cancelFuture);
+  }
+}
+
 class Api {
   Api._() {
     dio = Dio(BaseOptions(
@@ -62,7 +77,7 @@ class Api {
     ));
     // dio drops an idle connection after 3 s, so almost every tap paid for a new TLS handshake
     // (the server keeps connections open for 75 s)
-    dio.httpClientAdapter = IOHttpClientAdapter(createHttpClient: () => HttpClient()..idleTimeout = const Duration(seconds: 50));
+    dio.httpClientAdapter = _HashedAddresses(createHttpClient: () => HttpClient()..idleTimeout = const Duration(seconds: 50));
     dio.interceptors.add(InterceptorsWrapper(
       onRequest: (o, h) async {
         final t = await TokenStore.token();

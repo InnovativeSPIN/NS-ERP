@@ -1,3 +1,5 @@
+import { hashApi } from './apiHash';
+
 /**
  * Installs an idempotent `window.fetch` interceptor for `/api/` requests so
  * components calling `fetch('/api/...')` directly always send the active
@@ -8,6 +10,9 @@ export function installAuthFetch(): void {
   (window as any).__authFetchInstalled = true;
 
   const originalFetch = window.fetch.bind(window);
+  // a Request object keeps its own address; the app calls with plain strings
+  const send = (input: RequestInfo | URL, rawUrl: string, init: RequestInit) =>
+    originalFetch(input instanceof Request ? input : hashApi(rawUrl), init);
   const AUTH_EXEMPT_PATHS = ['/api/v1/auth/login', '/api/v1/auth/student-login', '/api/v1/auth/logout'];
 
   const PASSWORD_PATHS = ['/api/v1/auth/updatepassword', '/api/v1/auth/update-student-password', '/api/v1/auth/update-faculty-password'];
@@ -32,7 +37,7 @@ export function installAuthFetch(): void {
       : new URL(rawUrl).pathname;
 
     if (AUTH_EXEMPT_PATHS.includes(normalizedPath)) {
-      return originalFetch(input, { credentials: 'include', ...init });
+      return send(input, rawUrl, { credentials: 'include', ...init });
     }
 
     const token = localStorage.getItem('authToken');
@@ -52,7 +57,7 @@ export function installAuthFetch(): void {
       ...(method === 'GET' && !init?.cache ? { cache: 'no-store' } : {}),
     };
 
-    return originalFetch(input, nextInit).then(async (response) => {
+    return send(input, rawUrl, nextInit).then(async (response) => {
       // Signed in on another device, signed out or expired: leave the protected screen
       if (response.status === 401 && response.headers.get('X-Session-Ended') && localStorage.getItem('authToken') === token && token) {
         localStorage.removeItem('authToken');

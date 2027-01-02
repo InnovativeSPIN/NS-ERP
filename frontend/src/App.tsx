@@ -45,6 +45,7 @@ const AcademicAnnouncements = lazy(() => import('./pages/admin/academic/Announce
 const AcademicAnnouncementDetail = lazy(() => import('./pages/admin/academic/AnnouncementDetail'));
 const ExamCellRoutes = lazy(() => import('./pages/admin/exam-cell/ExamCellRoutes'));
 // authentications   
+import LockNotice from '@/components/common/LockNotice';
 import ForcePasswordChange from './components/common/ForcePasswordChange';
 import Login from './pages/auth/Login';
 import Landing from './pages/auth/Landing';
@@ -119,6 +120,7 @@ const AppRoutes = () => (
   <BrowserRouter>
     <AuthProvider>
       <ForcePasswordChange />
+      <LockNotice />
       <PageTransitionLoader />
       <Suspense fallback={
         <div className="min-h-screen flex items-center justify-center bg-background">

@@ -3,6 +3,7 @@ import asyncHandler from './async.js';
 import ErrorResponse from '../utils/errorResponse.js';
 import { models } from '../models/index.js';
 import { isSessionActive, CHANGE_FIRST } from '../utils/sessions.js';
+import { lockedOut } from '../utils/devLock.js';
 
 const { User, Student, Faculty } = models;
 
@@ -18,6 +19,13 @@ const withTimeout = async (promise, timeoutMs = 20000) => {
   } finally {
     clearTimeout(timeoutId);
   }
+};
+
+// People already signed in when the ERP is closed to them are signed out
+const refuseLocked = (req, res) => {
+  const closed = lockedOut(req.user);
+  if (closed) res.set('X-Session-Ended', '1');
+  return closed && new ErrorResponse(closed, 401);
 };
 
 // Protect routes
@@ -82,7 +90,7 @@ export const protect = asyncHandler(async (req, res, next) => {
       // normalize department id properties for compatibility
       req.user.department_id = req.user.department_id || req.user.departmentId || req.user.department?.id || null;
       req.user.departmentId = req.user.department_id;
-      return next();
+      return next(refuseLocked(req, res) || undefined);
     }
 
     // Handle faculty tokens
@@ -147,7 +155,7 @@ export const protect = asyncHandler(async (req, res, next) => {
       // This is needed for foreign key constraints that reference users(id)
       req.user.id = decoded.id;
 
-      return next();
+      return next(refuseLocked(req, res) || undefined);
 
     }
 
@@ -177,7 +185,7 @@ export const protect = asyncHandler(async (req, res, next) => {
       req.user.faculty_id = req.user.faculty_id || req.user.facultyId || req.user.id || null;
       // IMPORTANT: Keep req.user.id as decoded.id (the users.id from JWT), not faculty_id
       req.user.id = decoded.id;
-      return next();
+      return next(refuseLocked(req, res) || undefined);
     }
 
     req.user = await withTimeout(User.findByPk(decoded.id, {

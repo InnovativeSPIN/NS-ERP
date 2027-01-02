@@ -8,6 +8,7 @@ import cookieParser from 'cookie-parser';
 import mongoSanitize from 'express-mongo-sanitize';
 import helmet from 'helmet';
 import botGuard from './middleware/botGuard.js';
+import { readApi } from './utils/apiHash.js';
 import zlib from 'zlib';
 import xss from 'xss-clean';
 import rateLimit from 'express-rate-limit';
@@ -15,6 +16,7 @@ import jwt from 'jsonwebtoken';
 import hpp from 'hpp';
 import cors from 'cors';
 import fileupload from 'express-fileupload';
+import http from 'http';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
@@ -93,7 +95,8 @@ import { AuthSession } from './utils/sessions.js';
 import { PushSubscription, DeviceToken, phonePushReady } from './utils/webPush.js';
 import { ensureAttendanceStart } from './utils/attendanceStart.js';
 import { importTimetables } from './utils/importTimetables.js';
-import { promoteMech, undoMePromotion } from './utils/promoteMech.js';
+import { promoteMech } from './utils/promoteMech.js';
+import { restoreMfe } from './utils/restoreMfe.js';
 import { publishWaitingTimetables } from './utils/publishTimetable.js';
 import { resetHodLeave } from './controllers/faculty/staffLeaveForm.controller.js';
 import { DeletedTimetable } from './controllers/timetable/timetable-master.controller.js';
@@ -127,7 +130,7 @@ import { firstYearToSH } from './utils/firstYear.js';
 import { ensureRecordLock } from './utils/recordLock.js';
 import { expireLeavesDaily } from './utils/expireLeaves.js';
 import { ensureLeaveAdmin } from './utils/leaveAdmin.js';
-import { archiveExistingSubjectsOnce, restoreArchivedSubjectsOnce } from './utils/archiveSubjects.js';
+import { archiveExistingSubjectsOnce } from './utils/archiveSubjects.js';
 import { dropSingleSectionLettersOnce } from './utils/classNames.js';
 initModels();
 
@@ -162,13 +165,12 @@ connectDB().then(async () => {
   await firstYearToSH();
   await ensureRecordLock(); // promoted semesters are view-only
   await promoteMech().catch((err) => console.error('MECH not moved to the even semester:', err.message));
-  await undoMePromotion().catch((err) => console.error('M.E. MECH promotion not undone:', err.message));
   await importTimetables(); // after the promotion, so they land in the new classes
   await publishWaitingTimetables().catch((err) => console.error('Draft timetables not published:', err.message));
   await resetHodLeave().catch((err) => console.error('IT HOD leave not reset:', err.message));
   await ensureLeaveAdmin().catch((err) => console.error('Leave Admin not added:', err.message));
   await archiveExistingSubjectsOnce();
-  await restoreArchivedSubjectsOnce().catch((err) => console.error('Hidden subjects not restored:', err.message));
+  await restoreMfe().catch((err) => console.error('M.E. MFE subjects not restored, will try again at the next start:', err.message));
   await dropSingleSectionLettersOnce();
   console.log('Database connected successfully');
   startScheduler();
@@ -497,7 +499,11 @@ const startServer = () => {
 
   const PORT = process.env.PORT || 5000;
 
-  const server = app.listen(PORT)
+  // before Express sees it, so every rule and log works on the real address
+  const server = http.createServer((req, res) => {
+    req.url = readApi(req.url) || req.url;
+    app(req, res);
+  }).listen(PORT)
     .on('listening', () => {
       console.log(`Server running in ${process.env.NODE_ENV} mode on port ${PORT}`.yellow.bold);
       // On the live server only warnings and errors are logged: the per-request debug lines are large and

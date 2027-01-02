@@ -1,8 +1,10 @@
+import { hashApi } from '@/lib/apiHash';
+
 /** A POST that reports how much of the file has been sent, which fetch cannot. */
 export const uploadRequest = <T = any>(url: string, body: FormData | object, onProgress: (percent: number) => void) => new Promise<T>((resolve, reject) => {
   const form = body instanceof FormData;
   const x = new XMLHttpRequest();
-  x.open('POST', url);
+  x.open('POST', hashApi(url));
   const token = localStorage.getItem('authToken');
   if (token) x.setRequestHeader('Authorization', `Bearer ${token}`);
   if (!form) x.setRequestHeader('Content-Type', 'application/json');

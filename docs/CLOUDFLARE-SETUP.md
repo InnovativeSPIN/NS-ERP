@@ -11,7 +11,7 @@ pretend to be a browser. It needs the college's domain account, so these steps a
 4. DNS: turn the orange cloud (Proxied) on for `nserp`.
 5. SSL/TLS: mode **Full (strict)**. The server must keep its own valid certificate.
 6. Security > Bots: turn on **Bot Fight Mode** and **Block AI bots**.
-7. Security > WAF > Rate limiting: limit `/api/v1/auth/` (for example 20 requests a minute per address).
+7. Security > WAF > Rate limiting: limit `/api/v1/auth/` and `/api/h/a/` (for example 20 requests a minute per address).
 
 **Test the phone app after step 6.** It is not a browser, so Bot Fight Mode can challenge it. If the app stops
 logging in, turn Bot Fight Mode off and use a WAF custom rule that skips requests whose path starts with `/api/`

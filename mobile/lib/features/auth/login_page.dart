@@ -63,7 +63,16 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   final _id = TextEditingController();
   final _pw = TextEditingController();
   bool _busy = false, _hide = true;
-  String? _error;
+  String? _error, _notice;
+
+  @override
+  void initState() {
+    super.initState();
+    // the same banner as the website's sign-in page
+    Api.instance.get('/app/notice').then((r) {
+      if (mounted && r is Map) setState(() => _notice = r['message'] as String?);
+    }).catchError((_) {});
+  }
 
   @override
   void dispose() {
@@ -115,6 +124,14 @@ class _LoginPageState extends ConsumerState<LoginPage> {
               padding: EdgeInsets.fromLTRB(
                   24, 28, 24, 24 + MediaQuery.viewInsetsOf(context).bottom),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                if (_notice != null)
+                  Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.only(bottom: 16),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(color: const Color(0xFFFCD34D), borderRadius: BorderRadius.circular(12)),
+                    child: Text(_notice!, style: const TextStyle(fontWeight: FontWeight.w600, color: Color(0xFF111827))),
+                  ),
                 const Text('Welcome back',
                     style: TextStyle(
                         fontSize: 24,

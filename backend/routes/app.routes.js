@@ -2,6 +2,7 @@ import express from 'express';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { lockNotice } from '../utils/devLock.js';
 
 const router = express.Router();
 const file = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public', 'app', 'version.json');
@@ -13,5 +14,8 @@ router.get('/version', (req, res) => {
   res.set('Cache-Control', 'no-store');
   res.json({ success: true, ...JSON.parse(fs.readFileSync(file, 'utf8')) });
 });
+
+// Banner on the sign-in pages (web and phone); null when there is nothing to say
+router.get('/notice', (req, res) => res.set('Cache-Control', 'no-store').json({ success: true, message: lockNotice() }));
 
 export default router;

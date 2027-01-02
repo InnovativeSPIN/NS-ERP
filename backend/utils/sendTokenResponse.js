@@ -1,5 +1,6 @@
 import { startSession, sessionInUse } from './sessions.js';
 import { mustChangePassword } from './passwordPolicy.js';
+import { lockedOut } from './devLock.js';
 // Get token from model, create cookie and send response
 
 // helper to normalize an avatar/url string much like frontend version
@@ -18,6 +19,8 @@ const normalizeUrl = (url) => {
 };
 
 const sendTokenResponse = async (user, statusCode, res) => {
+  const closed = lockedOut(user);
+  if (closed) return res.status(403).json({ success: false, error: closed, message: closed });
   // Create token
   // One device at a time: while the account is in use, another sign-in is refused
   if (/\/(student-)?login\/?$/.test(res.req.originalUrl.split('?')[0]) && await sessionInUse(user, res.req)) {
