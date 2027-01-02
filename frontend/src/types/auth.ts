@@ -45,6 +45,8 @@ export interface User {
 	is_placement_coordinator?: boolean;
 	/** 'non_teaching' for support staff: they only get the dashboard and leave management */
 	staff_type?: string | null;
+	office_only?: boolean;
+	marks_officer?: boolean;
 	is_class_incharge?: boolean;
 	class_incharge_class_id?: number | null;
 }

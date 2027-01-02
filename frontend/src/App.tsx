@@ -18,6 +18,7 @@ const SuperAdminPromotion = lazy(() => import('./pages/admin/superadmin/Promotio
 const TransferCertificates = lazy(() => import('./pages/admin/superadmin/TransferCertificates'));
 const SuperAdminAccessRequests = lazy(() => import('./pages/admin/superadmin/AccessRequests'));
 const LeaveOffice = lazy(() => import('./pages/admin/superadmin/LeaveOffice'));
+const SuperAdminFeedback = lazy(() => import('./pages/admin/superadmin/Feedback'));
 const SuperAdminHolidays = lazy(() => import('./pages/admin/superadmin/Holidays'));
 const SuperAdminSettings = lazy(() => import('./pages/admin/superadmin/Settings'));
 const SuperAdminPastRecords = lazy(() => import('./pages/admin/superadmin/PastRecords'));
@@ -46,6 +47,8 @@ const AcademicAnnouncementDetail = lazy(() => import('./pages/admin/academic/Ann
 const ExamCellRoutes = lazy(() => import('./pages/admin/exam-cell/ExamCellRoutes'));
 // authentications   
 import LockNotice from '@/components/common/LockNotice';
+import IspinBot from '@/components/common/IspinBot';
+import { hiddenWindow, hideCurrentAddress } from '@/lib/pageHash';
 import ForcePasswordChange from './components/common/ForcePasswordChange';
 import Login from './pages/auth/Login';
 import Landing from './pages/auth/Landing';
@@ -117,10 +120,11 @@ if (typeof window !== 'undefined' && !('__errorSuppressed' in window)) {
 
 // Main app routes and logic (without Toaster)
 const AppRoutes = () => (
-  <BrowserRouter>
+  <BrowserRouter window={hiddenWindow}>
     <AuthProvider>
       <ForcePasswordChange />
       <LockNotice />
+      <IspinBot />
       <PageTransitionLoader />
       <Suspense fallback={
         <div className="min-h-screen flex items-center justify-center bg-background">
@@ -159,6 +163,7 @@ const AppRoutes = () => (
         <Route path="/admin/superadmin/past-records" element={guard(SUPER, <SuperAdminPastRecords />)} />
         <Route path="/admin/superadmin/access-requests" element={guard(SUPER, <SuperAdminAccessRequests />)} />
         <Route path="/leave-admin" element={guard(['leave-admin'], <LeaveOffice />)} />
+        <Route path="/admin/superadmin/feedback" element={guard(['super-admin', 'superadmin'], <SuperAdminFeedback />)} />
         <Route path="/admin/superadmin/holidays" element={guard(SUPER, <SuperAdminHolidays />)} />
         <Route path="/admin/superadmin/settings" element={guard(SUPER, <SuperAdminSettings />)} />
         <Route path="/admin/superadmin/reports" element={guard(SUPER, <SuperAdminReports />)} />
@@ -203,6 +208,8 @@ const AppRoutes = () => (
     </AuthProvider>
   </BrowserRouter>
 );
+
+hideCurrentAddress();
 
 const App = () => {
   return (

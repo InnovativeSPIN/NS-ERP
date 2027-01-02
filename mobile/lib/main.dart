@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'core/ispin_bot.dart';
 import 'core/notification_routes.dart';
 import 'core/push.dart';
 import 'core/router.dart';
@@ -61,5 +62,6 @@ class _NsErpAppState extends ConsumerState<NsErpApp> with WidgetsBindingObserver
         debugShowCheckedModeBanner: false,
         theme: buildTheme(),
         routerConfig: ref.watch(routerProvider),
+        builder: (_, child) => Stack(children: [child!, const IspinBot()]),
       );
 }

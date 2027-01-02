@@ -88,6 +88,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           department: departmentObj || null,
           designation: result.user.designation || '',
           staff_type: result.user.staff_type || null,
+          office_only: Boolean(result.user.office_only),
+          marks_officer: Boolean(result.user.marks_officer),
           year: result.user.year,
           semester: result.user.semester,
           rollNo: result.user.rollNo,

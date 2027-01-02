@@ -282,13 +282,20 @@ export default function Attendance() {
     }
   }, [slotInfo, selectedSubjectId, selectedPeriodId]);
 
+  // lab hours: which batch is in front of the staff member (the timetable's one unless they pick the other)
+  const [batchPick, setBatchPick] = useState<{ slot: unknown; batch: string } | null>(null);
+  const activeBatch: string = (batchPick && batchPick.slot === slotInfo?.masterSlotId ? batchPick.batch : slotInfo?.labGroup) || '';
+  const labBatches: string[] = slotInfo?.isLabSession
+    ? [...new Set((studentsByClass[slotInfo.classSectionId] || []).map((s: any) => s.lab_group).filter(Boolean) as string[])].sort()
+    : [];
+
   useEffect(() => {
     if (slotInfo && authToken) {
       const classId = slotInfo.classSectionId;
       const allClassStudents = studentsByClass[classId] || [];
       const hasBatches = allClassStudents.some((s: any) => Boolean(s.lab_group));
-      const students = (slotInfo.labGroup && hasBatches)
-        ? allClassStudents.filter((s: any) => s.lab_group === slotInfo.labGroup)
+      const students = (activeBatch && hasBatches)
+        ? allClassStudents.filter((s: any) => s.lab_group === activeBatch)
         : allClassStudents;
       setSlotStudents(students.map((s: any) => ({
         id: s.id.toString(),
@@ -388,7 +395,7 @@ export default function Attendance() {
       setSessionApprovalStatus("");
       setLocked(!isToday);
     }
-  }, [slotInfo, studentsByClass, selectedDate, authToken, isToday]);
+  }, [slotInfo, studentsByClass, selectedDate, authToken, isToday, activeBatch]);
 
   const formatDate = (date: Date) => {
     return date.toLocaleDateString('en-US', { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' });
@@ -507,7 +514,7 @@ export default function Attendance() {
           semester: slotInfo.semester,
           sessionType: slotInfo.sessionType || 'theory',
           isLabSession: Boolean(slotInfo.isLabSession),
-          labGroup: slotInfo.labGroup || null,
+          labGroup: activeBatch || null,
           pairedPeriodSlotId: slotInfo.pairedPeriodId || null,
           markPairedLabHours: Boolean(slotInfo.isLabSession && slotInfo.pairedPeriodId && markPairedLabHours),
           approvalStatus,
@@ -1335,8 +1342,18 @@ export default function Attendance() {
                 </div>
                 {slotInfo.isLabSession && (
                   <div className="mt-3 pt-3 border-t border-info/20 flex flex-wrap items-center gap-6 text-xs">
-                    {slotInfo.labGroup && (
-                      <span>Showing Batch {slotInfo.labGroup} (set in the timetable)</span>
+                    {labBatches.length > 0 && (
+                      <label className="flex items-center gap-2 font-semibold">
+                        Lab batch
+                        <select
+                          value={activeBatch}
+                          onChange={(e) => setBatchPick({ slot: slotInfo.masterSlotId, batch: e.target.value })}
+                          className="rounded-md border border-border bg-background px-2 py-1 text-sm"
+                        >
+                          {!slotInfo.labGroup && <option value="">Whole class</option>}
+                          {labBatches.map((b) => <option key={b} value={b}>Batch {b}</option>)}
+                        </select>
+                      </label>
                     )}
                     {slotInfo.pairedPeriodLabel && (
                       <label className="flex items-center gap-2 cursor-pointer">

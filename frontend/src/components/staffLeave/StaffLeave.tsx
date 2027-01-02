@@ -17,7 +17,9 @@ type Kind = 'cl' | 'od' | 'permission';
 type Summary = { clThisMonth: number; overallCl: number; lopThisMonth: number; lopYear: number; clYear: number; odThisMonth: number; odYear: number; permissionThisMonth: number; month?: string; next?: Summary };
 type Hour = { id: number; periodSlotId: number; masterId: number; date: string; periodLabel: string; className: string; subject: string; substitute: string; substituteId: number; classId: number; status: 'pending' | 'accepted' | 'rejected' };
 type Split = { cl: { days: number; dates: string[] }; lop: { days: number; dates: string[] } };
-type Form = { split?: Split; id: number; kind: Kind; from_date: string; to_date: string; status: string; remarks: string | null; details: any; hours: Hour[]; hasProof?: boolean; name?: string; department?: string };
+type Form = {
+  /** pending with the FCSE head (IT and AI&DS) */
+  atFcse?: boolean; split?: Split; id: number; kind: Kind; from_date: string; to_date: string; status: string; remarks: string | null; details: any; hours: Hour[]; hasProof?: boolean; name?: string; department?: string };
 type Period = { key: string; classId: number; date: string; periodLabel: string; start: string; end: string; className: string; subject: string };
 type Staff = { id: number; name: string; busy: string[]; own: boolean; classes: number[] };
 // a colleague of one's own department, or one who teaches that class
@@ -415,7 +417,7 @@ function FormRow({ x, reload, others, children }: { x: Form; reload: () => void;
           )}
           {!!x.split?.lop.days && <p className="text-xs font-medium text-amber-700">{splitText(x.split)}</p>}
         </div>
-        <Badge status={x.status} />
+        {x.atFcse ? <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">Waiting for Head / FCSE</span> : <Badge status={x.status} />}
         {x.hasProof && <button type="button" onClick={() => downloadProof(x.id).catch(problem)} className={small}><Paperclip className="h-4 w-4" /> Proof</button>}
         {IN_FORCE.includes(x.status) && <button type="button" onClick={() => downloadStaffForm(x.id).catch(problem)} className={small}><Download className="h-4 w-4" /> Download</button>}
         {IN_FORCE.includes(x.status) && <button type="button" onClick={() => downloadStaffForm(x.id, true).catch(problem)} className={small}><Printer className="h-4 w-4" /> Print</button>}

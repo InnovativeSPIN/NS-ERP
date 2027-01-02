@@ -159,11 +159,11 @@ Future<void> _addForm(pw.Document doc, Map data) async {
       _signs(data['byPrincipal'] == true
           ? [principalRow]
           : kind == 'permission'
-              ? [[('Staff Signature', t['applicant']), ('HOD', t['hod']), if (t['vice'] != null) ('Vice Principal', t['vice']), ('Principal', t['principal'])]]
+              ? [[('Staff Signature', t['applicant']), ('HOD', t['hod']), if (t['fcse'] != null) ('Head / FCSE', t['fcse']), if (t['vice'] != null) ('Vice Principal', t['vice']), ('Principal', t['principal'])]]
               : [
-                  [('Signature of the Applicant', t['applicant']), ('HOD', t['hod']), ('Vice Principal', t['vice'])],
+                  [('Signature of the Applicant', t['applicant']), ('HOD', t['hod']), if (t['fcse'] != null) ('Head / FCSE', t['fcse']), ('Vice Principal', t['vice'])],
                   [('Principal', t['principal']), ('Joint Secretary', null), ('Secretary', null)],
-                ], {'HOD': data['signatures']?['hod'], 'Vice Principal': data['signatures']?['vice'], 'Principal': data['signatures']?['principal']}),
+                ], {'HOD': data['signatures']?['hod'], 'Head / FCSE': data['signatures']?['fcse'], 'Vice Principal': data['signatures']?['vice'], 'Principal': data['signatures']?['principal']}),
       // approved by the leave office for whoever had not signed yet
       if (office != null)
         pw.Padding(

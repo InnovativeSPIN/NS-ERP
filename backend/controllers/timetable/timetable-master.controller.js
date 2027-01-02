@@ -1,3 +1,4 @@
+import { startsLater, schedule } from '../../utils/timetableDates.js';
 import { notify, pageFor } from '../../utils/webPush.js';
 import ErrorResponse from '../../utils/errorResponse.js';
 import asyncHandler from '../../middleware/async.js';
@@ -453,6 +454,16 @@ export const activateTimetableMaster = asyncHandler(async (req, res, next) => {
 
     if (slotCount === 0) {
       return next(new ErrorResponse('Cannot activate timetable without slots', 400));
+    }
+
+    const later = await startsLater(id);
+    if (later) {
+      await schedule(id);
+      return res.status(200).json({
+        success: true,
+        message: `This timetable will be used from ${later}. The present one stays in use until then.`,
+        data: timetable,
+      });
     }
 
     // Deactivate other active timetables for the same class/semester using raw query

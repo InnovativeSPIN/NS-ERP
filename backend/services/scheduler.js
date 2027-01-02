@@ -5,6 +5,7 @@ import { writeBackup } from './backup.js';
 import { writeReport, REPORTS } from './reportFiles.js';
 import { notifyPendingAttendance } from '../controllers/notification.controller.js';
 import { todayLocal } from '../utils/dates.js';
+import { activateDue } from '../utils/timetableDates.js';
 import { remindEvents } from './principalEvents.js';
 
 export const FREQUENCIES = { daily: 1, weekly: 7, monthly: 30 };
@@ -71,6 +72,7 @@ export const startScheduler = () => setInterval(async () => {
   if (running) return;
   running = true;
   try {
+    await activateDue();
     await tick();
   } catch (error) {
     console.error('Scheduled job failed:', error.message);

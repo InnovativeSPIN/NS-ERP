@@ -79,6 +79,9 @@ const menuItems = [
   { title: "Change Password", url: "/admin/department-admin/change-password", icon: Lock },
 ];
 
+// the office and library heads have no classes: their profile, leave and circulars, none of the teaching pages
+const OFFICE_PAGES = ['Profile', 'Casual Leave Form', 'On-Duty Form', 'Permission Form', 'Leave Application', 'Circulars', 'Change Password'];
+
 interface AppSidebarProps {
   isMobileMenuOpen?: boolean;
   setIsMobileMenuOpen?: (open: boolean) => void;
@@ -169,7 +172,7 @@ export function AppSidebar({
       {/* Navigation */}
       <nav className="flex-1 py-4 overflow-y-auto">
         <GroupedNav
-          items={menuItems.map((item: { title: string; url: string; icon: typeof ClipboardCheck; group?: string }) => ({ label: item.title, path: item.url, icon: <item.icon />, group: item.group }))}
+          items={menuItems.filter((item) => !user?.office_only || OFFICE_PAGES.includes(item.title)).map((item: { title: string; url: string; icon: typeof ClipboardCheck; group?: string }) => ({ label: item.title, path: item.url, icon: <item.icon />, group: item.group }))}
           collapsed={effectiveCollapsed}
           // a whole path segment, so "timetable" does not also light up "timetable-master"
           isActive={(path) => location.pathname === path || location.pathname.startsWith(`${path}/`)}

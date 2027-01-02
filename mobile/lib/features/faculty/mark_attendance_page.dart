@@ -24,6 +24,7 @@ class _State extends ConsumerState<MarkAttendancePage> {
   String _status = ''; // '' = nothing saved yet, else draft / submitted / ...
   bool _loaded = false, _busy = false;
   String? _topicId;
+  String? _pickedBatch; // lab hours: the batch in front of the staff member
   bool _deviation = false, _correcting = false;
   final _reason = TextEditingController();
 
@@ -77,9 +78,15 @@ class _State extends ConsumerState<MarkAttendancePage> {
         'period': '${s['periodId']}',
       };
 
+  String? get _batch => _pickedBatch ?? s['labGroup'] as String?;
+
+  List<String> get _labBatches => s['isLabSession'] == true
+      ? (widget.students.map((x) => x['lab_group']).whereType<String>().toSet().toList()..sort())
+      : const [];
+
   List<Map<String, dynamic>> get _students {
     final all = widget.students;
-    final batch = s['labGroup'];
+    final batch = _batch;
     final hasBatches = all.any((x) => x['lab_group'] != null);
     // a split hour has a batch whether it is a lab or a theory class
     return (batch != null && hasBatches)
@@ -144,7 +151,7 @@ class _State extends ConsumerState<MarkAttendancePage> {
         'semester': s['semester'],
         'sessionType': s['sessionType'] ?? 'theory',
         'isLabSession': s['isLabSession'] == true,
-        'labGroup': s['labGroup'],
+        'labGroup': _batch,
         'pairedPeriodSlotId': s['pairedPeriodId'],
         'markPairedLabHours': false,
         'approvalStatus': approval,
@@ -213,6 +220,15 @@ class _State extends ConsumerState<MarkAttendancePage> {
       body: !_loaded
           ? const Center(child: CircularProgressIndicator(color: AppColors.maroon))
           : ListView(padding: const EdgeInsets.all(16), children: [
+              if (_labBatches.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                    const Text('Lab batch', style: TextStyle(fontWeight: FontWeight.w700)),
+                    for (final b in _labBatches)
+                      ChoiceChip(label: Text('Batch $b'), selected: _batch == b, onSelected: (_) => setState(() => _pickedBatch = b)),
+                  ]),
+                ),
               Text('${s['className']}  •  Period ${s['periodLabel']}  •  $when',
                   style: const TextStyle(color: AppColors.muted)),
               const SizedBox(height: 12),

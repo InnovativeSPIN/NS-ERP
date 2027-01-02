@@ -1,3 +1,4 @@
+import { isMarksOfficer } from '../../utils/marksOfficer.js';
 import express from 'express';
 import { protect, authorize } from '../../middleware/auth.js';
 import {
@@ -17,7 +18,9 @@ const router = express.Router();
 
 // All exam cell routes require authentication and exam-cell-admin or super-admin role
 router.use(protect);
-router.use(authorize('exam-cell-admin', 'super-admin', 'superadmin'));
+// and the staff member named to publish marks (utils/marksOfficer.js)
+const officers = authorize('exam-cell-admin', 'super-admin', 'superadmin');
+router.use((req, res, next) => (req.user.role === 'faculty' && isMarksOfficer(req.user) ? next() : officers(req, res, next)));
 
 router.get('/dashboard/stats', getDashboardStats);
 router.get('/submissions', getSubmissions);

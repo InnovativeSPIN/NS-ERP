@@ -9,7 +9,9 @@ const normalize = (role: unknown) =>
 export default function RequireRole({ roles, children }: { roles?: string[]; children: ReactNode }) {
   const { user, isAuthenticated } = useAuth();
   // /login sends an already signed-in person to their own home page
-  if (!isAuthenticated || !user || (roles && !roles.map(normalize).includes(normalize(user.role)))) {
+  // the super admin, and the staff member named for it, also review and publish internal marks
+  const marks = roles?.map(normalize).includes(normalize('exam-cell-admin')) && (user?.marks_officer || normalize(user?.role || '') === normalize('superadmin'));
+  if (!isAuthenticated || !user || (roles && !marks && !roles.map(normalize).includes(normalize(user.role)))) {
     return <Navigate to="/login" replace />;
   }
   return <>{children}</>;

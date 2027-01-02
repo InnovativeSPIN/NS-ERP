@@ -1,3 +1,5 @@
+import { useLocation } from 'react-router-dom';
+import { useAuth } from '@/contexts/AuthContext';
 import { StaffLeaveForm, LeaveApplication, StaffLeaveOverview } from '@/components/staffLeave/StaffLeave';
 import HourAlterationPage from '@/components/attendance/HourAlterationPage';
 import { Routes, Route, Navigate } from "react-router-dom";
@@ -45,6 +47,14 @@ import './department-admin.css';
 
 const queryClient = new QueryClient();
 
+// the office and library heads have no classes: any other page sends them to the leave waiting for them
+const OFFICE_PATHS = /^\/admin\/department-admin\/(leave|leave-forms|profile|change-password|announcements)(\/|$)/;
+function OfficeOnly({ children }: { children: React.ReactElement }) {
+  const { user } = useAuth();
+  const { pathname } = useLocation();
+  return user?.office_only && !OFFICE_PATHS.test(pathname) ? <Navigate to="/admin/department-admin/leave" replace /> : children;
+}
+
 const DepartmentAdminRoutes = () => (
   <MentorProvider>
     <NotificationProvider>
@@ -52,7 +62,7 @@ const DepartmentAdminRoutes = () => (
         <TooltipProvider>
           <Toaster />
           <div className="department-admin-portal min-h-screen">
-            <Routes>
+            <OfficeOnly><Routes>
               <Route index element={<Navigate to="dashboard" replace />} />
               <Route path="dashboard" element={<Dashboard />} />
               <Route path="announcements" element={<Announcements />} />
@@ -98,7 +108,7 @@ const DepartmentAdminRoutes = () => (
               <Route path="faculty" element={<HodPage><FacultyDirectory /></HodPage>} />
               <Route path="faculty/:id" element={<HodPage><FacultyProfilePage /></HodPage>} />
               <Route path="*" element={<NotFound />} />
-            </Routes>
+            </Routes></OfficeOnly>
           </div>
         </TooltipProvider>
       </QueryClientProvider>

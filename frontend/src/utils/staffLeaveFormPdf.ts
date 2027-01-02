@@ -10,8 +10,8 @@ type StaffFormData = {
   applicant: { code: string | null; name: string; designation: string | null; department: string | null };
   summary: { clYear: number; overallCl: number; clThisMonth: number; lopYear: number; odYear: number };
   byPrincipal?: boolean;
-  signed: Record<'applicant' | 'hod' | 'vice' | 'principal', Signed | null>;
-  signatures?: Partial<Record<'hod' | 'vice' | 'principal', string | null>>;
+  signed: Record<'applicant' | 'hod' | 'vice' | 'principal', Signed | null> & { fcse?: Signed | null };
+  signatures?: Partial<Record<'hod' | 'fcse' | 'vice' | 'principal', string | null>>;
   hasProof?: boolean;
   office?: { by: string; at: string } | null;
   earlyReturn?: { from: string; to: string; by: string; at: string } | null;
@@ -131,7 +131,7 @@ async function build({ form, applicant, summary, signed: t, signatures: s = {}, 
       },
     });
     workTable(doc, d.departmentWork);
-    signatureRows(doc, lastY(doc), [byPrincipal ? principalRow : [['Staff Signature', t.applicant], ['HOD', t.hod, s.hod], ...(t.vice ? [['Vice Principal', t.vice, s.vice] as (typeof principalRow)[number]] : []), ['Principal', t.principal, s.principal]]], 28);
+    signatureRows(doc, lastY(doc), [byPrincipal ? principalRow : [['Staff Signature', t.applicant], ['HOD', t.hod, s.hod], ...(t.fcse ? [['Head / FCSE', t.fcse, s.fcse] as (typeof principalRow)[number]] : []), ...(t.vice ? [['Vice Principal', t.vice, s.vice] as (typeof principalRow)[number]] : []), ['Principal', t.principal, s.principal]]], 28);
   } else {
     autoTable(doc, {
       ...base, startY: y,
@@ -192,7 +192,7 @@ async function build({ form, applicant, summary, signed: t, signatures: s = {}, 
     // the two rows give up a little height rather than drop the Principal's box onto a second page
     const room = (doc.internal.pageSize.getHeight() - 14.5 - lastY(doc)) / 2;
     signatureRows(doc, lastY(doc), byPrincipal ? [principalRow] : [
-      [['Signature of the Applicant', t.applicant], ['HOD', t.hod, s.hod], ['Vice Principal', t.vice, s.vice]],
+      [['Signature of the Applicant', t.applicant], ['HOD', t.hod, s.hod], ...(t.fcse ? [['Head / FCSE', t.fcse, s.fcse] as (typeof principalRow)[number]] : []), ['Vice Principal', t.vice, s.vice]],
       [['Principal', t.principal, s.principal], ['Joint Secretary'], ['Secretary']],
     ], room >= 18 ? Math.min(23, room) : 23);
   }

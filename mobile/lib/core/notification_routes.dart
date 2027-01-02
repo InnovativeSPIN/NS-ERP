@@ -19,7 +19,9 @@ String? notificationRoute(String path, AppUser user) {
     return null;
   }
   // a cancellation request waiting for the Super Admin
-  if (user.isSuperAdmin) return has('superadmin/leave') ? '/super/leave' : null;
+  if (user.isSuperAdmin) {
+    return has('superadmin/leave') ? '/super/leave' : has('superadmin/feedback') ? '/super/feedback' : null;
+  }
   if (office) return has('leave') || has('approv') ? '/principal/approvals' : null;
   if (!user.isFaculty && !user.isHod) return null;
   if (has('communication')) return '/staff/queries';

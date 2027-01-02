@@ -101,7 +101,8 @@ function PlanList({ onOpen }: { onOpen: (id: number) => void }) {
   );
 }
 
-function PlanView({ id, onBack }: { id: number; onBack: () => void }) {
+/** One course plan, as its staff member filled it in; the approval page shows it too. */
+export function PlanView({ id, onBack, backLabel = 'All course plans' }: { id: number; onBack: () => void; backLabel?: string }) {
   const [plan, setPlan] = useState<CoursePlan | null>(null);
   const [error, setError] = useState('');
 
@@ -112,7 +113,7 @@ function PlanView({ id, onBack }: { id: number; onBack: () => void }) {
   return (
     <div>
       <button type="button" onClick={onBack} className="inline-flex items-center gap-1 text-sm text-gray-600 hover:text-gray-900 mb-3">
-        <ArrowLeft className="w-4 h-4" /> All course plans
+        <ArrowLeft className="w-4 h-4" /> {backLabel}
       </button>
       {error && <p className="text-red-600" role="alert">{error}</p>}
       {!error && !plan && <p className="text-gray-400 py-10 text-center">Loading course plan...</p>}

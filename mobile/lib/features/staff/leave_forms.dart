@@ -75,7 +75,7 @@ class ApprovedByMe extends ConsumerWidget {
                 title: '${f['name']}',
                 subtitle: '${_kinds[f['kind']]}  •  ${f['department']}',
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  StatusChip(_status[f['status']] ?? '${f['status']}'),
+                  StatusChip(f['atFcse'] == true ? 'Waiting for Head / FCSE' : _status[f['status']] ?? '${f['status']}'),
                   const SizedBox(height: 6),
                   ..._formLines(f),
                   for (final h in f['hours'] as List? ?? const []) Text('${_day(h['date'])}, period ${h['periodLabel']}: ${h['substitute']}', style: _muted),
@@ -318,7 +318,7 @@ class LeaveFormsPage extends ConsumerWidget {
                 SectionCard(
                   title: _kinds[f['kind']],
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    StatusChip(_status[f['status']] ?? '${f['status']}'),
+                    StatusChip(f['atFcse'] == true ? 'Waiting for Head / FCSE' : _status[f['status']] ?? '${f['status']}'),
                     const SizedBox(height: 6),
                     ..._formLines(f),
                     for (final h in f['hours'] as List? ?? const []) ...[

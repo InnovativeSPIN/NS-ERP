@@ -47,6 +47,7 @@ import '../features/staff/academics.dart';
 import '../features/staff/timetable_edit.dart';
 import '../features/exam/exam_cell.dart';
 import '../features/web/super_home.dart';
+import '../features/web/ispin_feedback.dart';
 import '../features/student/family_page.dart';
 
 /// Re-evaluates redirects whenever the session changes.
@@ -75,8 +76,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       final admin = user.isPrincipal || user.isAcademic;
       if (user.mustChangePassword) return at == '/force-password' ? null : '/force-password';
       if (user.isExamCell) return at.startsWith('/exam') ? null : '/exam';
-      if (at.startsWith('/exam')) return '/';
-      if (user.isSuperAdmin) return at == '/super' || at == '/super/leave' || at.startsWith('/account') ? null : '/super';
+      if (at.startsWith('/exam') && !user.marksOfficer) return '/';
+      if (user.isSuperAdmin) return at == '/super' || at == '/super/leave' || at == '/super/feedback' || at.startsWith('/account') || at.startsWith('/exam') ? null : '/super';
       if (at == '/super') return '/';
       if (user.isLeaveAdmin) return at == '/leave-admin' || at.startsWith('/account') ? null : '/leave-admin';
       if (at == '/leave-admin') return '/';
@@ -84,6 +85,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (!user.isStudent && !staff && !admin) return at == '/no-screens' ? null : '/no-screens';
       final home = user.isStudent
           ? '/student/dashboard'
+          : user.isHod && user.supportStaff
+              ? '/hod/approvals' // the Office Head
           : user.isHod
               ? '/hod/dashboard'
               : user.isPrincipal
@@ -121,6 +124,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                 ),
               )),
       GoRoute(path: '/super', builder: (_, __) => const SuperHome()),
+      GoRoute(path: '/super/feedback', builder: (_, __) => const IspinFeedbackPage()),
       GoRoute(path: '/super/leave', builder: (_, __) => const LeaveOfficePage(superAdmin: true)),
       GoRoute(
           path: '/leave-admin',

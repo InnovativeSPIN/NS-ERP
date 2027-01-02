@@ -19,7 +19,8 @@ class FacultyMorePage extends ConsumerWidget {
     // The notification feed is for teaching staff
     final unread = admin ? 0 : ref.watch(facultyUnreadProvider);
     final items = <(IconData, String, String, int)>[
-      if (user.isHod) ...[
+      if (user.marksOfficer) (Icons.grading_outlined, 'Publish Internal Marks', '/exam', 0),
+      if (user.isHod && !user.supportStaff) ...[
         (Icons.fact_check_outlined, 'Take Attendance', '/hod/my-attendance', 0),
         (Icons.groups_outlined, 'My Mentees', '/hod/my-mentees', 0),
       ],
@@ -30,6 +31,8 @@ class FacultyMorePage extends ConsumerWidget {
         (Icons.person_outline, 'My Profile', '/account/profile', 0),
         (Icons.lock_outline, 'Change Password', '/account/change-password', 0),
       ] else if (user.supportStaff) ...[
+        if (user.isHod) (Icons.person_outline, 'My Profile', '/faculty/profile', 0),
+        if (user.isHod) (Icons.campaign_outlined, 'Announcements', '/faculty/announcements', 0),
         (Icons.event_busy_outlined, 'Leave', '/faculty/leave', 0),
         (Icons.notifications_outlined, 'Notifications', '/faculty/notifications', unread),
         (Icons.lock_outline, 'Change Password', '/faculty/change-password', 0),
@@ -128,7 +131,7 @@ class FacultyMorePage extends ConsumerWidget {
         if (user.isPrincipal && !user.isReadOnlyPrincipal) MenuList(myRecords),
         if (user.isAcademic) MenuList(academicMenu),
         if ((user.isFaculty || user.isHod) && !user.supportStaff) MenuList(myRecords),
-        if (user.isHod) MenuList(hodExtras),
+        if (user.isHod && !user.supportStaff) MenuList(hodExtras),
         if (user.isFaculty && !user.supportStaff) MenuList(teachingExtras(hod: false, placementCoordinator: user.placement)),
         const SizedBox(height: 12),
         OutlinedButton.icon(

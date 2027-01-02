@@ -1,0 +1,234 @@
+<!doctype html><meta charset="utf-8"><title>ispin 3D</title><body style="background:#cfd6df">
+<!-- The 3D model of ispin. Rendered by render-ispin.mjs into one picture of 16 x 15 frames, and one more
+     see-through picture per festival outfit, laid over the first. -->
+<script>
+const W = 144, H = 160, S = 3, COLS = 16;
+const MOODS = ['happy', 'wow', 'sleep', 'angry', 'love', 'sad', 'cheeky', 'dizzy', 'laugh'];
+const FRAG = `precision highp float;
+uniform vec2 res; uniform sampler2D face, chest;
+uniform float bodyYaw, headYaw, headPitch, headRoll, legL, legR, glow; uniform vec2 armL, armR; uniform int outfit;
+mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
+float box(vec3 p,vec3 b,float r){vec3 q=abs(p)-b+r;return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.)-r;}
+float cap(vec3 p,vec3 a,vec3 b,float r){vec3 pa=p-a,ba=b-a;return length(pa-ba*clamp(dot(pa,ba)/dot(ba,ba),0.,1.))-r;}
+float disc(vec3 p,float r,float h,float e){vec2 d=abs(vec2(length(p.yz),p.x))-vec2(r,h)+e;return min(max(d.x,d.y),0.)+length(max(d,0.))-e;}
+float smin(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return min(a,b)-h*h*k*.25;}
+vec3 toBody(vec3 p){p.xz*=rot(bodyYaw);return p;}
+vec3 toHead(vec3 p){p-=vec3(0,1.02,0);p.xz*=rot(headYaw);p.yz*=rot(headPitch);p.xy*=rot(headRoll);return p;}
+vec2 add(vec2 a,float d,float m){return d<a.x?vec2(d,m):a;}
+float ball(vec3 p,vec3 c,float r){return length(p-c)-r;}
+// what is worn on the head (h) and round the neck (b); all of it is material 7
+float wear(vec3 h,vec3 b){
+  float d=1e3;
+  if(outfit==1){ // santa cap
+    vec3 q=h-vec3(0,.97,0);
+    d=length(vec2(length(q.xz*vec2(.86,1.15))-.47,q.y))-.1;
+    float k=clamp(q.y/.5,0.,1.);
+    d=min(d,max(length(q.xz*vec2(.86,1.15))-mix(.47,.15,k),max(q.y-.5,-q.y))*.75);
+    d=smin(d,cap(h,vec3(0,1.38,0),vec3(.42,1.24,.06),.13),.08);
+    d=min(d,ball(h,vec3(.53,1.12,.08),.15));
+  }else if(outfit==2){ // party hat
+    vec3 q=h-vec3(0,.97,0); float k=clamp(q.y/.5,0.,1.);
+    d=max(length(q.xz)-mix(.44,.11,k),max(q.y-.5,-q.y))*.72;
+    d=min(d,length(vec2(length(q.xz)-.43,q.y))-.045);
+    d=min(d,ball(h,vec3(0,1.42,0),.14));
+  }else if(outfit==3||outfit==4){ // turban
+    vec3 q=h-vec3(0,.98,0); float a=atan(q.z,q.x);
+    d=(length(q/vec3(.57,.31,.47))-1.)*.31-.014*sin(a*2.+q.y*24.);
+    d=min(d*.75,length((h-vec3(-.34,1.2,.28))/vec3(.13,.2,.05))*.05-.05);
+  }else if(outfit==5){ // graduation cap
+    d=box(h-vec3(0,1.0,0),vec3(.47,.13,.4),.08);
+    vec3 q=h-vec3(0,1.15,0); q.xz*=rot(.6); q.yz*=rot(.06);
+    d=min(d,box(q,vec3(.6,.03,.6),.02));
+    d=min(d,cap(q,vec3(.5,.04,.5),vec3(.52,-.3,.53),.025));
+    d=min(d,cap(q,vec3(.52,-.3,.53),vec3(.52,-.42,.53),.055));
+  }else if(outfit==6){ // flower crown and garland
+    for(int i=0;i<16;i++){float a=float(i)*.3927; d=min(d,ball(h,vec3(cos(a)*.56,.93+.03*sin(a*8.),sin(a)*.44),.105));}
+    for(int i=0;i<14;i++){float a=float(i)*.4488; d=min(d,ball(b,vec3(cos(a)*.38,1.01-.03*max(sin(a),0.),sin(a)*.36),.085));}
+    d-=.012*sin(h.x*60.)*sin(h.y*60.)*sin(h.z*60.); d*=.8;
+  }else if(outfit==7){ // crescent moon
+    vec3 q=h-vec3(0,1.27,.02);
+    d=max(max(length(q.xy)-.24,-(length(q.xy-vec2(.1,.06))-.2)),abs(q.z)-.05)-.012;
+  }else if(outfit==8){ // bunny ears
+    vec3 q=h; float sx=sign(q.x); q.x=abs(q.x)-.27; q.y-=1.2; q.xy*=rot(-.12);
+    d=(length(q/vec3(.15,.36,.09))-1.)*.09;
+  }
+  return d;}
+vec3 wearColour(vec3 h,vec3 b){
+  vec3 gold=vec3(1.,.52,.03),maroon=vec3(.35,.01,.02),white=vec3(.95),green=vec3(.02,.33,.05),saffron=vec3(1.,.24,.01);
+  if(outfit==1)return h.y<1.07&&h.x<.45||ball(h,vec3(.53,1.12,.08),.16)<0.?white:vec3(.75,.008,.012);
+  if(outfit==2){if(h.y>1.33)return vec3(1.,.3,.02); float a=mod(atan(h.z,h.x)*1.273+h.y*7.,4.);
+    return a<1.?vec3(1.,.07,.01):a<2.?vec3(1.,.6,.02):a<3.?vec3(.01,.36,.55):vec3(.75,.02,.25);}
+  if(outfit==3)return sin(atan(h.z,h.x)*2.+(h.y-.98)*24.)>.35?maroon:gold;
+  if(outfit==4)return h.y>1.09?saffron:h.y>.95?white:green;
+  if(outfit==5)return length(h.xz)>.55&&h.y<1.13&&h.z>.1?gold:vec3(.012,.016,.07);
+  if(outfit==6)return sin(atan(h.z,h.x)*8.)+.4*sin(b.x*30.)>0.?vec3(1.,.42,.01):vec3(1.,.13,.005);
+  if(outfit==7)return gold;
+  if(outfit==8){vec2 q=vec2(abs(h.x)-.27,h.y-1.2)*rot(-.12);return h.z>.0&&length(q/vec2(.09,.27))<1.?vec3(1.,.3,.38):white;}
+  return white;}
+// Holi colour thrown on the white shell
+vec4 splash(vec3 p){
+  vec4 c=vec4(0);
+  for(int i=0;i<13;i++){float f=float(i);
+    vec2 o=vec2(sin(f*2.4+.5)*.62,.55+f*.118); if(p.z<0.)o.x=-o.x;
+    float a=atan(p.y-o.y,p.x-o.x),r=.17+.05*sin(f*5.)+.03*sin(a*7.+f)+.015*sin(a*13.);
+    float k=smoothstep(r,r-.03,length(p.xy-o));
+    vec3 col=mod(f,5.)<1.?vec3(.9,.01,.25):mod(f,5.)<2.?vec3(.02,.5,.08):mod(f,5.)<3.?vec3(1.,.55,.01):mod(f,5.)<4.?vec3(.02,.2,.8):vec3(.4,.02,.6);
+    c=mix(c,vec4(col,1.),k*.9);}
+  return c;}
+// materials: 1 white shell, 2 charcoal, 3 orange, 4 visor, 5 chest, 6 antenna light
+vec2 map(vec3 w){
+  vec3 p=toBody(w); vec2 r=vec2(1e3,0.);
+  float body=smin(box(p-vec3(0,.7,0),vec3(.43,.33,.34),.28),length((p-vec3(0,.58,0))/vec3(1.12,.85,.92))-.4,.15);
+  r=add(r,body,5.);
+  r=add(r,disc((p-vec3(0,.43,0)).yxz,.40,.045,.04),3.);
+  r=add(r,cap(p,vec3(0,.95,0),vec3(0,1.1,0),.17),2.);
+  for(int i=0;i<2;i++){
+    float s=i==0?-1.:1.; vec2 arm=i==0?armL:armR;
+    vec3 a=p-vec3(s*.47,.86,0); a.x*=s; a.xy*=rot(-arm.x); a.yz*=rot(arm.y);
+    r=add(r,length(a)-.13,2.);
+    r=add(r,cap(a,vec3(0,-.1,0),vec3(0,-.3,0),.105),3.);
+    r=add(r,length((a-vec3(0,-.43,0))/vec3(1,1.,1.))-.135,1.);
+    vec3 l=p-vec3(s*.21,.4,0); l.yz*=rot(i==0?legL:legR);
+    r=add(r,cap(l,vec3(0,0,0),vec3(0,-.22,0),.1),2.);
+    r=add(r,max(box(l-vec3(0,-.3,.06),vec3(.155,.105,.22),.1),-(l.y+.385)),3.);
+  }
+  vec3 h=toHead(p);
+  r=add(r,box(h-vec3(0,.52,0),vec3(.68,.5,.5),.37),1.);
+  r=add(r,box(h-vec3(0,.51,.16),vec3(.55,.37,.40),.29),4.);
+  vec3 e=h; e.x=abs(e.x);
+  r=add(r,disc(e-vec3(.69,.5,0),.22,.085,.05),3.);
+  r=add(r,disc(e-vec3(.78,.5,0),.12,.04,.03),2.);
+  r=add(r,cap(h,vec3(0,1.,0),vec3(0,1.25,0),.035),2.);
+  r=add(r,length(h-vec3(0,1.33,0))-.12,6.);
+  if(outfit>0&&outfit<9)r=add(r,wear(h,p),7.);
+  return r;}
+vec3 normal(vec3 p){vec2 e=vec2(.0015,0);return normalize(vec3(map(p+e.xyy).x-map(p-e.xyy).x,map(p+e.yxy).x-map(p-e.yxy).x,map(p+e.yyx).x-map(p-e.yyx).x));}
+float shade(vec3 p,vec3 l){float k=1.,t=.03;for(int i=0;i<28;i++){float d=map(p+l*t).x;k=min(k,9.*d/t);t+=clamp(d,.02,.15);if(k<.01||t>3.)break;}return clamp(k,0.,1.);}
+float occ(vec3 p,vec3 n){float o=0.,s=1.;for(int i=0;i<5;i++){float h=.02+.09*float(i);o+=(h-map(p+n*h).x)*s;s*=.8;}return clamp(1.-1.3*o,0.,1.);}
+// a soft studio: bright window above left, warm floor
+vec3 studio(vec3 d){vec3 c=mix(vec3(.30,.22,.18),vec3(.75,.85,1.),smoothstep(-.5,.9,d.y));
+  float win=smoothstep(.62,.7,dot(d,normalize(vec3(-.55,.75,.6))));return c*.8+win*2.4;}
+void main(){
+  vec2 uv=(gl_FragCoord.xy-.5*res)/res.y;
+  vec3 ro=vec3(0,2.05,8.2),f=normalize(vec3(0,1.22,0)-ro),r=normalize(cross(f,vec3(0,1,0))),u=cross(r,f);
+  vec3 rd=normalize(f*2.95+uv.x*r+uv.y*u);
+  float t=5.5;vec2 m;bool hit=false;
+  for(int i=0;i<110;i++){m=map(ro+rd*t);if(m.x<.0008){hit=true;break;}t+=m.x*.85;if(t>11.)break;}
+  if(!hit){gl_FragColor=vec4(0);return;}
+  vec3 p=ro+rd*t,n=normal(p),b=toBody(p),h=toHead(b),l=normalize(vec3(-.55,.95,.85));
+  vec3 alb=vec3(.93,.93,.95),glowC=vec3(0);float gloss=60.,spec=.5,refl=.10;
+  vec3 orange=vec3(1.,.068,.004),dark=vec3(.033,.033,.038);
+  if(m.y<1.5){}
+  else if(m.y<2.5){alb=dark;spec=.6;refl=.12;}
+  else if(m.y<3.5){alb=orange;spec=.5;refl=.07;}
+  else if(m.y<4.5){alb=vec3(.016,.016,.02);gloss=220.;spec=1.2;refl=.20;
+    vec2 q=vec2(h.x/1.1+.5,(h.y-.14)/.74); q=(q-vec2(.5,.46))/1.24+vec2(.5,.46);
+    if(h.z>.25){vec4 c=texture2D(face,q);glowC=pow(c.rgb,vec3(2.2))*c.a*1.25;refl*=1.-.7*c.a;}}
+  else if(m.y<5.5){vec2 q=vec2(b.x/.52+.5,(b.y-.50)/.42);
+    if(b.z>.1&&q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.){vec4 c=texture2D(chest,q);alb=mix(alb,pow(c.rgb,vec3(2.2)),c.a);}}
+  else if(m.y<6.5){alb=orange;glowC=vec3(1.,.12,.01)*glow;}
+  else{alb=wearColour(h,b);spec=outfit==7?1.2:.18;gloss=outfit==7?90.:25.;refl=outfit==7?.25:.02;if(outfit==7)glowC=vec3(.35,.17,.01);}
+  float shown=outfit==0||m.y>6.5?1.:0.;
+  if(outfit==9&&(m.y<1.5||m.y>4.5&&m.y<5.5)){vec4 c=splash(m.y<1.5?h+vec3(0,1.02,0):b);alb=c.rgb/max(c.a,.01);shown=c.a;refl=.02;}
+  float ao=occ(p,n),dif=max(dot(n,l),0.)*shade(p+n*.01,l);
+  vec3 col=alb*(dif*vec3(1.02,.98,.92)*.85+ao*mix(vec3(.30,.24,.21),vec3(.50,.54,.62),n.y*.5+.5));
+  col+=alb*ao*.25*max(dot(n,normalize(vec3(.9,.1,.5))),0.);
+  col+=spec*pow(max(dot(n,normalize(l-rd)),0.),gloss)*(.3+.7*dif);
+  float fr=pow(1.-max(dot(n,-rd),0.),4.);
+  col+=studio(reflect(rd,n))*(refl+.30*fr)*ao*(m.y>3.5&&m.y<4.5?.55:.45);
+  col+=glowC; col=col/(1.+max(col-.8,0.)*.6);
+  gl_FragColor=vec4(pow(clamp(col,0.,1.),vec3(1./2.2))*shown,shown);
+}`;
+const gc = document.createElement('canvas'); gc.width = W * S; gc.height = H * S;
+const gl = gc.getContext('webgl', { preserveDrawingBuffer: true, premultipliedAlpha: true });
+const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s)); return s; };
+const ORANGE = '#ff5a14';
+const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.lineCap = x.lineJoin = 'round'; draw(x); return c; };
+// what the visor shows; `open` closes the eyes for a blink
+const faceOf = (mood, open = 1) => canvas(512, 344, (x) => {
+  x.strokeStyle = x.fillStyle = ORANGE; x.lineWidth = 20; x.shadowColor = '#ff3c00'; x.shadowBlur = 16;
+  const path = (f) => { x.beginPath(); f(); x.stroke(); };
+  for (const cx of [150, 362]) {
+    const s = cx < 256 ? 1 : -1, y = 140;
+    if (mood === 'sleep') path(() => x.arc(cx, y - 14, 38, .25 * Math.PI, .75 * Math.PI));
+    else if (mood === 'laugh') path(() => { x.moveTo(cx - 38, y + 22); x.lineTo(cx, y - 24); x.lineTo(cx + 38, y + 22); });
+    else if (mood === 'love') { x.beginPath(); x.moveTo(cx, y + 48); x.bezierCurveTo(cx - 84, y - 10, cx - 44, y - 68, cx, y - 24); x.bezierCurveTo(cx + 44, y - 68, cx + 84, y - 10, cx, y + 48); x.fill(); }
+    else if (mood === 'dizzy') { x.lineWidth = 12; path(() => { for (let a = 0; a < 15; a += .2) x.lineTo(cx + Math.cos(a) * a * 3, y + Math.sin(a) * a * 3); }); x.lineWidth = 20; }
+    else {
+      const wink = mood === 'cheeky' && cx > 256;
+      if (wink) path(() => { x.moveTo(cx - 36, y); x.lineTo(cx + 36, y - 6); });
+      else {
+        const r = mood === 'wow' ? 52 : 40;
+        x.beginPath(); x.ellipse(cx, y, r * .85, Math.max(r * open, 7), 0, 0, 7); x.fill();
+        if (open > .5) { x.shadowBlur = 0; x.fillStyle = '#ffe2d2'; x.beginPath(); x.arc(cx - 11, y - 15, 10, 0, 7); x.fill(); x.fillStyle = ORANGE; x.shadowBlur = 16; }
+      }
+      if (mood === 'angry') { x.shadowBlur = 0; x.fillStyle = '#050505'; x.beginPath(); x.moveTo(cx - s * 60, y - 62); x.lineTo(cx + s * 60, y - 62); x.lineTo(cx + s * 60, y); x.lineTo(cx - s * 60, y - 46); x.fill(); x.fillStyle = ORANGE; x.shadowBlur = 16; path(() => { x.moveTo(cx - s * 46, y - 50); x.lineTo(cx + s * 44, y - 12); }); }
+      if (mood === 'sad') { x.lineWidth = 13; path(() => { x.moveTo(cx - s * 42, y - 48); x.lineTo(cx + s * 30, y - 70); }); x.lineWidth = 20; }
+    }
+  }
+  x.lineWidth = 16;
+  const smile = (w, y, d) => path(() => { x.moveTo(256 - w, y); x.quadraticCurveTo(256, y + d, 256 + w, y); });
+  if (mood === 'happy') smile(44, 226, 54);
+  if (mood === 'love') smile(38, 232, 48);
+  if (mood === 'laugh') { x.beginPath(); x.moveTo(200, 210); x.quadraticCurveTo(256, 330, 312, 210); x.closePath(); x.fill(); }
+  if (mood === 'wow') { x.beginPath(); x.ellipse(256, 252, 20, 27, 0, 0, 7); x.stroke(); }
+  if (mood === 'sleep') { x.beginPath(); x.arc(256, 246, 12, 0, 7); x.fill(); }
+  if (mood === 'angry') smile(42, 262, -46);
+  if (mood === 'sad') smile(34, 262, -40);
+  if (mood === 'dizzy') path(() => { for (let i = -52; i <= 52; i += 4) x.lineTo(256 + i, 244 + Math.sin(i / 9) * 11); });
+  if (mood === 'cheeky') { smile(46, 222, 48); x.shadowBlur = 0; x.fillStyle = '#ff7d93'; x.beginPath(); x.ellipse(276, 264, 20, 27, -.15, 0, 7); x.fill(); }
+});
+const chest = canvas(256, 208, (x) => { x.font = 'bold 150px Consolas, monospace'; x.textBaseline = 'middle'; x.fillStyle = '#333'; x.textAlign = 'center'; x.fillText('{', 50, 104); x.fillText('}', 206, 104); x.fillStyle = '#ff4a0a'; x.fillText('i', 128, 104); });
+
+const TAU = Math.PI * 2, sin = Math.sin;
+// how each kind of frame stands; k runs 0..1 over the loop
+const POSE = {
+  idle: (k, mood) => {
+    const s = sin(k * TAU), slow = mood === 'sleep' || mood === 'sad';
+    return { bodyYaw: s * .12, headYaw: mood === 'dizzy' ? 0 : s * (slow ? .1 : .32), headPitch: slow ? .22 + sin(k * TAU) * .05 : mood === 'angry' ? .12 : sin(k * 2 * TAU) * .03 - .02,
+      headRoll: mood === 'dizzy' ? s * .25 : mood === 'cheeky' || mood === 'love' ? .14 : slow ? .1 : 0,
+      armL: mood === 'angry' ? [.75, .2] : mood === 'wow' ? [1.1, 0] : [.22 + s * .05, s * .12], armR: mood === 'angry' ? [.75, .2] : mood === 'wow' ? [1.1, 0] : mood === 'cheeky' ? [2.0 + sin(k * 2 * TAU) * .28, 0] : [.22 - s * .05, -s * .12], legL: 0, legR: 0 };
+  },
+  walk: (k, _, dir) => { const s = sin(k * TAU); return { bodyYaw: dir * .95, headYaw: -dir * .35, headPitch: 0, headRoll: s * .05, armL: [.2, s * .8], armR: [.2, -s * .8], legL: -s * .65, legR: s * .65 }; },
+  cheer: (k) => { const s = sin(k * TAU); return { bodyYaw: s * .3, headYaw: s * .15, headPitch: -.1, headRoll: s * .14, armL: [1.95 + s * .3, 0], armR: [1.95 - s * .3, 0], legL: s * .25, legR: -s * .25 }; },
+  spin: (k) => ({ bodyYaw: k * TAU, headYaw: 0, headPitch: -.05, headRoll: 0, armL: [1.5, 0], armR: [1.5, 0], legL: 0, legR: 0 }),
+};
+// one row per line: [pose, mood, direction], two halves of 8 frames or one of 16
+const ROWS = [...MOODS.map((m) => [['idle', m]]), [['walk', 'happy', 1], ['walk', 'happy', -1]], [['walk', 'cheeky', 1], ['walk', 'cheeky', -1]],
+  [['cheer', 'happy'], ['cheer', 'laugh']], [['cheer', 'wow'], ['cheer', 'love']], [['spin', 'happy']], [['spin', 'love']]];
+
+(async () => {
+  const prog = gl.createProgram();
+  gl.attachShader(prog, sh(gl.VERTEX_SHADER, 'attribute vec2 a;void main(){gl_Position=vec4(a,0,1);}'));
+  gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FRAG));
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(prog));
+  gl.useProgram(prog);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.bindAttribLocation(prog, 0, 'a'); gl.vertexAttribPointer(gl.getAttribLocation(prog, 'a'), 2, gl.FLOAT, false, 0, 0);
+  const U = (n) => gl.getUniformLocation(prog, n);
+  const tex = (unit, c) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); };
+  tex(1, chest); gl.uniform1i(U('chest'), 1); gl.uniform1i(U('face'), 0); gl.uniform2f(U('res'), W * S, H * S); gl.viewport(0, 0, W * S, H * S);
+  const only = new URLSearchParams(location.search).get('only');
+  for (const [id, name] of ['', 'santa', 'party', 'pongal', 'tricolour', 'scholar', 'flowers', 'moon', 'bunny', 'colours'].entries()) {
+  if (only && only !== (name || 'robot')) continue;
+  gl.uniform1i(U('outfit'), id);
+  const out = canvas(W * COLS, H * ROWS.length, () => {}); const x = out.getContext('2d'); x.imageSmoothingQuality = 'high';
+  for (const [row, parts] of ROWS.entries()) {
+    const n = COLS / parts.length;
+    for (const [part, [pose, mood, dir]] of parts.entries()) for (let i = 0; i < n; i++) {
+      tex(0, faceOf(mood, pose === 'idle' && i === 11 ? .1 : 1));
+      const v = POSE[pose](i / n, mood, dir);
+      for (const k of ['bodyYaw', 'headYaw', 'headPitch', 'headRoll', 'legL', 'legR']) gl.uniform1f(U(k), v[k]);
+      gl.uniform2f(U('armL'), ...v.armL); gl.uniform2f(U('armR'), ...v.armR); gl.uniform1f(U('glow'), .25 + .25 * sin(i / n * TAU));
+      gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.finish();
+      x.drawImage(gc, (part * n + i) * W, row * H, W, H);
+    }
+  }
+  const blob = await new Promise((done) => out.toBlob(done, 'image/webp', .8));
+  await fetch(`/save?${name}`, { method: 'POST', body: blob });
+  }
+  await fetch('/done', { method: 'POST' });
+})().catch((e) => fetch('/done?error=1', { method: 'POST', body: String(e.stack || e) }));
+</script>

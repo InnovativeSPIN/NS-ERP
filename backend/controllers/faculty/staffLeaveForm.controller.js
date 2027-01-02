@@ -13,6 +13,7 @@ import { staffRecipient } from '../../utils/attendanceHours.js';
 import { applyToTimetable } from './hourAlteration.controller.js';
 import { readProof, appendProof, insertProofs } from '../../utils/leaveProof.js';
 import { Op } from 'sequelize';
+import { isFcseHead } from '../../utils/fcse.js';
 
 const select = (sql, replacements = {}) => sequelize.query(sql, { replacements, type: sequelize.QueryTypes.SELECT });
 const today = () => {
@@ -180,8 +181,12 @@ async function withHours(forms) {
   const names = await hourNames();
   const parsed = forms.map((f) => ({ ...f, details: detailsOf(f) }));
   const splits = await splitsOf(parsed);
+  // forms now with the FCSE head rather than the department's HOD
+  const atFcse = new Set();
+  for (const f of parsed) if (f.status === 'pending' && await pendingSeat(f.faculty_id, f.details) === 'fcse') atFcse.add(f.id);
   return parsed.map((f) => ({
     ...f,
+    ...(atFcse.has(f.id) && { atFcse: true }),
     ...(splits.has(f.id) ? { split: splits.get(f.id) } : {}),
     hasProof: proved.has(f.id),
     hours: rows.filter((r) => r.form_id === f.id).map((r) => ({ ...r, periodLabel: names.ofMaster(r.masterId, r.periodSlotId) })),
@@ -232,11 +237,42 @@ async function applyHours(hours, facultyId, transaction) {
 
 /** Where a form starts: the Principal's own needs no approval, an HOD's goes to the Vice Principal, the Vice Principal's to the Principal. */
 async function firstStage(facultyId) {
-  const [me] = await select('SELECT role_id, email, department_id FROM faculty_profiles WHERE faculty_id = :facultyId', { facultyId });
+  // IT and AI&DS teaching staff, their HODs too, are also approved by the FCSE head
+  if (await needsFcse(facultyId)) return 'pending';
+  const [me] = await select('SELECT role_id, email, department_id, staff_type, designation FROM faculty_profiles WHERE faculty_id = :facultyId', { facultyId });
   if (Object.values(STAFF_RECORD_OF).includes(String(me?.email).toLowerCase())) return 'vp_approved';
   if (me?.role_id === PRINCIPAL_ROLE) return 'approved';
+  // electricians answer to the Vice Principal and the Principal, with no head of department before them
+  if (me?.staff_type === 'non_teaching' && /electrician/i.test(me?.designation || '')) return 'hod_approved';
   return me?.role_id === 7 || !(await headOf(me?.department_id)) ? 'hod_approved' : 'pending';
 }
+
+// IT and AI&DS teaching staff: their HOD, then the FCSE head (the CSE HOD), then the Vice Principal and the Principal
+const FCSE_UNDER = ['IT', 'AI&DS'];
+// lab assistants whose first approval is a named department's HOD, and then the FCSE head
+const ROUTED = { 'lawrence@nscet.org': 'IT', 'kavitha@nscet.org': 'AI&DS' };
+const standing = async (facultyId) => (await select(
+  `SELECT f.email, f.role_id role, f.staff_type type, d.short_name dept, f.department_id departmentId FROM faculty_profiles f
+     LEFT JOIN departments d ON d.id = f.department_id WHERE f.faculty_id = :facultyId`, { facultyId }))[0];
+const needsFcse = async (facultyId) => {
+  const who = await standing(facultyId);
+  if (!who) return false;
+  return Boolean(ROUTED[String(who.email).toLowerCase()]) || (who.type !== 'non_teaching' && FCSE_UNDER.includes(who.dept));
+};
+/** The department whose HOD approves first: the applicant's own, unless they are routed to another. */
+const approvingDept = async (facultyId) => {
+  const who = await standing(facultyId);
+  const other = ROUTED[String(who?.email).toLowerCase()];
+  return other ? (await select('SELECT id FROM departments WHERE short_name = :other', { other }))[0]?.id : who?.departmentId;
+};
+/** Whom a pending form waits for: 'fcse' once the department HOD has signed, or at once for that HOD's own form. */
+async function pendingSeat(facultyId, details) {
+  if (!await needsFcse(facultyId)) return 'hod';
+  const who = await standing(facultyId);
+  return details.signed?.hod || who.role === 7 || !(await headOf(await approvingDept(facultyId))) ? 'fcse' : 'hod';
+}
+const fcseHead = async () => (await select(
+  "SELECT f.faculty_id id FROM faculty_profiles f JOIN departments d ON d.id = f.department_id WHERE d.short_name = 'CSE' AND f.role_id = 7 AND f.status = 'active' LIMIT 1"))[0]?.id;
 
 const headOf = async (departmentId) => (await select("SELECT faculty_id id FROM faculty_profiles WHERE role_id = 7 AND status = 'active' AND department_id = :d LIMIT 1", { d: departmentId || 0 }))[0]?.id;
 
@@ -249,8 +285,9 @@ async function announce(form) {
   const waiting = `${who?.name || 'A staff member'}'s ${KIND[form.kind].toLowerCase()} form is waiting for your approval.`;
   const office = { ...base, department_id: null, recipient_id: null, title: 'Leave form to approve', message: waiting, action_url: '/admin/executive/leave-forms/approvals' };
   if (form.status === 'pending') {
-    const [hod] = await select("SELECT faculty_id id FROM faculty_profiles WHERE role_id = 7 AND status = 'active' AND department_id = :d LIMIT 1", { d: who?.department_id });
-    if (hod) await tell({ ...base, recipient_type: 'department-admin', recipient_id: hod.id, title: 'Leave form to approve', message: waiting, action_url: '/admin/department-admin/leave' });
+    const fcse = (await pendingSeat(form.faculty_id, detailsOf(form))) === 'fcse';
+    const hod = fcse ? await fcseHead() : await headOf(await approvingDept(form.faculty_id));
+    if (hod) await tell({ ...base, recipient_type: 'department-admin', recipient_id: hod, title: 'Leave form to approve', message: waiting, action_url: '/admin/department-admin/leave' });
   } else if (form.status === 'hod_approved') await tell({ ...office, recipient_type: 'vice-principal' });
   else if (form.status === 'vp_approved') await tell({ ...office, recipient_type: 'executiveadmin' });
   else if (['approved', 'rejected'].includes(form.status)) {
@@ -538,6 +575,7 @@ async function tellApprovers(row) {
   const office_ = { recipient_id: null, action_url: '/admin/executive/leave-forms/approvals' };
   const to = {
     hod: hodId && { recipient_type: 'department-admin', recipient_id: hodId, action_url: '/admin/department-admin/leave' },
+    fcse: detailsOf(row).fcseId && { recipient_type: 'department-admin', recipient_id: detailsOf(row).fcseId, action_url: '/admin/department-admin/leave' },
     vice: { ...office_, recipient_type: 'vice-principal' },
     principal: { ...office_, recipient_type: 'executiveadmin' },
   };
@@ -642,12 +680,12 @@ export const decideReversal = asyncHandler(async (req, res, next) => {
 // ---------- giving back the days not taken ----------
 
 /** Who answers: faculty → HOD, HOD → Vice Principal, Vice Principal → Principal, Principal → Secretary. */
-const returnApprover = async (facultyId) => ({ pending: 'hod', hod_approved: 'vice', vp_approved: 'principal', approved: 'secretary' }[await firstStage(facultyId)]);
+const returnApprover = async (facultyId) => ((await standing(facultyId))?.role === 7 && await needsFcse(facultyId) ? 'vice' : { pending: 'hod', hod_approved: 'vice', vp_approved: 'principal', approved: 'secretary' }[await firstStage(facultyId)]);
 const RETURN_ROLES = { vice: ['viceprincipal'], principal: ['executiveadmin', 'principal'], secretary: ['secretary'] };
 async function mayAnswerReturn(req, row) {
   const who = await returnApprover(row.faculty_id);
   if (who !== 'hod') return RETURN_ROLES[who].includes(role(req));
-  return isHod(req) && row.faculty_id !== req.user.faculty_id && (await applicantOf(row))?.departmentId === req.user.department_id;
+  return isHod(req) && row.faculty_id !== req.user.faculty_id && await approvingDept(row.faculty_id) === req.user.department_id;
 }
 const dayBefore = (date) => new Date(Date.parse(`${date}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
 
@@ -674,8 +712,9 @@ export const requestReturn = asyncHandler(async (req, res, next) => {
     action_url: '/admin/executive/leave-forms/approvals',
   };
   if (approver === 'hod') {
-    const [hod] = await select("SELECT faculty_id id FROM faculty_profiles WHERE role_id = 7 AND status = 'active' AND department_id = :d LIMIT 1", { d: who?.departmentId || 0 });
-    if (hod) await tell({ ...note, recipient_type: 'department-admin', recipient_id: hod.id, department_id: who.departmentId, action_url: '/admin/department-admin/leave' });
+    const departmentId = await approvingDept(row.faculty_id);
+    const hod = await headOf(departmentId);
+    if (hod) await tell({ ...note, recipient_type: 'department-admin', recipient_id: hod, department_id: departmentId, action_url: '/admin/department-admin/leave' });
   } else await tell({ ...note, recipient_type: { vice: 'vice-principal', principal: 'executiveadmin', secretary: 'secretary' }[approver] });
   res.json({ success: true, data: row });
 });
@@ -731,7 +770,9 @@ async function formFor(req) {
   const row = await StaffLeaveForm.findByPk(Number(req.params.id) || 0);
   if (!row) throw new ErrorResponse('Form not found', 404);
   const applicant = await applicantOf(row);
-  const allowed = row.faculty_id === staffId(req) || seesAll(req) || (isHod(req) && applicant?.departmentId === req.user.department_id);
+  const allowed = row.faculty_id === staffId(req) || seesAll(req) || (isHod(req) && applicant?.departmentId === req.user.department_id)
+    || (isHod(req) && isFcseHead(req.user) && await needsFcse(row.faculty_id))
+    || (isHod(req) && await approvingDept(row.faculty_id) === req.user.department_id);
   if (!allowed) throw new ErrorResponse('Form not found', 404);
   return { row, applicant };
 }
@@ -783,7 +824,7 @@ export const getForm = asyncHandler(async (req, res) => {
   const office = detailsOf(row).office;
   const seat = (who, statuses) => !own && (office ? Boolean(detailsOf(row).signed?.[who]) : statuses.includes(row.status));
   // a department without a Head has no HOD step, so that box stays empty
-  const noHead = !row.hod_id && !detailsOf(row).signed?.hod && !(await headOf(applicant.departmentId));
+  const noHead = !row.hod_id && !detailsOf(row).signed?.hod && !(await headOf(await approvingDept(row.faculty_id)));
   const hodSigned = !noHead && seat('hod', ['hod_approved', 'vp_approved', ...IN_FORCE]);
   const viceSigned = seat('vice', ['vp_approved', ...IN_FORCE]);
   const principalSigned = seat('principal', IN_FORCE);
@@ -810,10 +851,11 @@ export const getForm = asyncHandler(async (req, res) => {
     vice: alerts.find((a) => a.type === 'executiveadmin' && a.title === 'Leave form to approve'),
     principal: alerts.find((a) => / approved$/.test(a.title)),
   };
-  const sat = { hod: hodSigned, vice: viceSigned, principal: principalSigned };
+  const sat = { hod: hodSigned, fcse: false, vice: viceSigned, principal: principalSigned };
   const [head] = await select('SELECT Name name FROM faculty_profiles WHERE faculty_id = :id', { id: row.hod_id || 0 });
   // the person's own name, not the name of an office login such as "Executive Admin"
-  const names = { hod: head?.name, ...officers };
+  const [fcsePerson] = await select('SELECT Name name FROM faculty_profiles WHERE faculty_id = :id', { id: details.fcseId || 0 });
+  const names = { hod: head?.name, fcse: fcsePerson?.name, ...officers };
   const given = (k) => {
     const signed = details.signed?.[k];
     if (signed) return { at: stamp(signed.at), by: signed.office ? signed.by : names[k] || signed.by };
@@ -822,7 +864,10 @@ export const getForm = asyncHandler(async (req, res) => {
   // the digital signature is for the HOD, Vice Principal and Principal only, and only where they themselves approved
   const hodId = hodOwn ? row.faculty_id : row.hod_id;
   const signature = (k, shown) => (shown && !details.signed?.[k]?.office ? (k === 'hod' ? hodSignature(hodId) : officerSignature(k)) : null);
+  // the FCSE head's box, only on forms they signed
+  const fcseBox = details.signed?.fcse ? given('fcse') : null;
   const signatures = {
+    ...(fcseBox && { fcse: details.signed.fcse.office ? null : await hodSignature(details.fcseId) }),
     hod: await signature('hod', hodOwn || (!own && given('hod'))),
     vice: await signature('vice', isVice || (!own && given('vice'))),
     principal: await signature('principal', own || given('principal')),
@@ -836,6 +881,7 @@ export const getForm = asyncHandler(async (req, res) => {
       signed: {
         applicant: sent,
         hod: hodOwn ? sent : given('hod'),
+        ...(fcseBox && { fcse: fcseBox }),
         vice: isVice ? sent : given('vice'),
         principal: own ? sent : given('principal'),
       },
@@ -861,7 +907,22 @@ export const getApprovals = asyncHandler(async (req, res, next) => {
   const stage = stageOf(req);
   const scope = isHod(req) ? 'AND f.department_id = :dept AND s.faculty_id <> :me' : '';
   const values = { dept: req.user.department_id || 0, me };
-  const waiting = stage ? await withHours(await formRows(`s.status = :open ${scope}`, { ...values, open: stage[0] })) : [];
+  // the FCSE head also sees the IT and AI&DS forms
+  const fcse = isHod(req) && isFcseHead(req.user);
+  const under = 'd.short_name IN (:fcseDepts) AND f.staff_type <> \'non_teaching\'';
+  Object.assign(values, { fcseDepts: FCSE_UNDER, routed: Object.keys(ROUTED) });
+  let open = stage ? await formRows(`s.status = :open AND ((1 = 1 ${scope})${fcse ? ` OR (${under})` : ''}${isHod(req) ? ' OR f.email IN (:routed)' : ''})`, { ...values, open: stage[0] }) : [];
+  if (isHod(req)) {
+    const mineToSign = [];
+    for (const form of open) {
+      const details = detailsOf(form);
+      const seat = await pendingSeat(form.faculty_id, details);
+      const own = await approvingDept(form.faculty_id) === req.user.department_id && form.faculty_id !== me;
+      if (seat === 'fcse' ? fcse : own) mineToSign.push(form);
+    }
+    open = mineToSign;
+  }
+  const waiting = await withHours(open);
   // and approved forms whose applicant is back early and asks this login to cancel the remaining days
   const asked = await formRows("s.status = 'approved' AND JSON_UNQUOTE(JSON_EXTRACT(s.details, '$.earlyReturn.status')) = 'requested'", {});
   const returns = [];
@@ -871,7 +932,12 @@ export const getApprovals = asyncHandler(async (req, res, next) => {
      UNION SELECT id FROM staff_leave_forms WHERE JSON_CONTAINS(details, JSON_OBJECT('facultyId', :me, 'status', 'accepted'), '$.departmentWork')`, { me })).map((r) => r.id) : [];
   // Approved: what this login has already signed or accepted, wherever it has got to since
   const signed = stage ? ['hod_approved', 'vp_approved', 'approved', 'cancel_requested'].slice(['hod_approved', 'vp_approved', 'approved'].indexOf(stage[1])) : [];
-  const ors = [stage && `(s.status IN (:signed) ${scope})`, covered.length && "(s.id IN (:covered) AND s.status NOT IN ('rejected', 'cancelled', 'reversed'))"].filter(Boolean);
+  const ors = [stage && `(s.status IN (:signed) ${scope})`,
+    // signed by the department HOD and now with the FCSE head; and what the FCSE head has signed
+    isHod(req) && `(s.status = 'pending' AND JSON_EXTRACT(s.details, '$.signed.hod') IS NOT NULL ${scope})`,
+    fcse && "(s.status IN (:signed) AND JSON_EXTRACT(s.details, '$.signed.fcse') IS NOT NULL)",
+    // what this HOD signed for someone outside their own department
+    isHod(req) && "((s.status IN (:signed) OR s.status = 'pending') AND s.hod_id = :me)", covered.length && "(s.id IN (:covered) AND s.status NOT IN ('rejected', 'cancelled', 'reversed'))"].filter(Boolean);
   const approved = ors.length ? await withHours(await formRows(`(${ors.join(' OR ')})`, { ...values, signed, covered })) : [];
   // Rejected: what the Vice Principal or Principal turned down
   const rejected = stage && isFinal(req) ? await withHours(await formRows("s.status = 'rejected' AND s.decided_by = :by", { by: approverName(req) })) : [];
@@ -907,20 +973,27 @@ export const decide = asyncHandler(async (req, res, next) => {
   if (!stage) return next(new ErrorResponse('Not authorized to access this route', 403));
   const row = await StaffLeaveForm.findByPk(Number(req.params.id) || 0);
   if (!row) return next(new ErrorResponse('Form not found', 404));
+  // a pending form waits for the department's HOD, or for the FCSE head after them
+  let hodSeat = null;
   if (isHod(req)) {
-    const applicant = await applicantOf(row);
-    if (applicant?.departmentId !== req.user.department_id || row.faculty_id === req.user.faculty_id) return next(new ErrorResponse('Form not found', 404));
+    const own = await approvingDept(row.faculty_id) === req.user.department_id && row.faculty_id !== req.user.faculty_id;
+    const asFcse = isFcseHead(req.user) && await needsFcse(row.faculty_id);
+    if (!own && !asFcse) return next(new ErrorResponse('Form not found', 404));
+    hodSeat = await pendingSeat(row.faculty_id, detailsOf(row));
+    if (row.status === 'pending' && (hodSeat === 'fcse' ? !asFcse : !own)) return next(new ErrorResponse('This form is not waiting for you', 400));
   }
   if (row.status !== stage[0]) return next(new ErrorResponse('This form is not waiting for you', 400));
   const approve = req.body?.approve === true;
   if (!approve && !text(req.body?.remarks, 500)) return next(new ErrorResponse('Write why the form is rejected', 400));
   const by = approverName(req);
   await sequelize.transaction(async (transaction) => {
-    const who = isHod(req) ? 'hod' : role(req) === 'viceprincipal' ? 'vice' : 'principal';
+    const who = isHod(req) ? hodSeat : role(req) === 'viceprincipal' ? 'vice' : 'principal';
+    // the department HOD's approval of IT and AI&DS leave leaves it pending, now for the FCSE head
+    const onward = who === 'hod' && await needsFcse(row.faculty_id) ? 'pending' : stage[1];
     await row.update({
-      ...(approve ? { details: { ...detailsOf(row), signed: { ...detailsOf(row).signed, [who]: { at: new Date().toISOString(), by } } } } : {}),
-      status: approve ? stage[1] : 'rejected', decided_by: by, remarks: text(req.body?.remarks, 500) || null,
-      ...(isHod(req) ? { hod_id: req.user.faculty_id } : {}),
+      ...(approve ? { details: { ...detailsOf(row), ...(who === 'fcse' && { fcseId: req.user.faculty_id }), signed: { ...detailsOf(row).signed, [who]: { at: new Date().toISOString(), by } } } } : {}),
+      status: approve ? onward : 'rejected', decided_by: by, remarks: text(req.body?.remarks, 500) || null,
+      ...(who === 'hod' ? { hod_id: req.user.faculty_id } : {}),
     }, { transaction });
     const hours = await models.HourAlteration.findAll({ where: { form_id: row.id }, transaction });
     if (!approve) for (const alt of hours) await alt.update({ hod_status: 'rejected' }, { transaction });
@@ -940,7 +1013,11 @@ async function officeDecide(req, res, next) {
   const approve = req.body?.approve === true;
   const remarks = text(req.body?.remarks, 500) || null;
   if (!approve && !remarks) return next(new ErrorResponse('Write why the form is rejected', 400));
-  const [seat, status] = STEP[row.status];
+  let [seat, status] = STEP[row.status];
+  if (row.status === 'pending' && await needsFcse(row.faculty_id)) {
+    seat = await pendingSeat(row.faculty_id, detailsOf(row));
+    status = seat === 'hod' ? 'pending' : 'hod_approved';
+  }
   await sequelize.transaction(async (transaction) => {
     const details = detailsOf(row);
     await row.update({

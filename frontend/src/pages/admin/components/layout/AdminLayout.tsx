@@ -55,6 +55,8 @@ const navItemsByRole: Record<string, NavItem[]> = {
     { label: 'Reports', path: '/admin/superadmin/reports', icon: <FileText className="h-5 w-5" /> },
     { label: 'Hour Alteration Report', path: '/admin/superadmin/hour-alteration-report', icon: <FileText className="h-5 w-5" /> },
     { label: 'Past Records', path: '/admin/superadmin/past-records', icon: <FileText className="h-5 w-5" /> },
+    { label: 'Mark Submissions', path: '/admin/exam-cell/submissions', icon: <FileText className="h-5 w-5" /> },
+    { label: 'Published Results', path: '/admin/exam-cell/results', icon: <GraduationCap className="h-5 w-5" /> },
     { label: 'Backup', path: '/admin/superadmin/backup', icon: <Database className="h-5 w-5" /> },
     { label: 'Security', path: '/admin/change-password', icon: <ShieldCheck className="h-5 w-5" /> },
     { label: 'Circulars', path: '/admin/superadmin/announcements', icon: <Bell className="h-5 w-5" /> },
@@ -155,7 +157,11 @@ export function AdminLayout({ children }: AdminLayoutProps) {
 
   if (!user) return null;
 
-  const navItems = navItemsByRole[user.role] || [];
+  // the marks officer comes here from their staff pages: the two marks pages, and the way back
+  const navItems = user.marks_officer
+    ? [{ label: 'My pages', path: '/faculty/dashboard', icon: <LayoutDashboard className="h-5 w-5" /> },
+      ...navItemsByRole.exam_cell_admin.filter((item) => ['Submissions', 'Results'].includes(item.label))]
+    : navItemsByRole[user.role] || [];
 
   const handleLogout = () => {
     logout();

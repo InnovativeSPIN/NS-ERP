@@ -251,6 +251,11 @@ export default function SuperAdminSubjectManagement() {
         toast.error('Subject Code and Credits (0 to 10) are required for academic subjects');
         return;
       }
+      // the regulation decides how staff enter internal marks, so the Super Admin always chooses it
+      if (!isSpecialSubject && !formData.regulation) {
+        toast.error('Choose the regulation, 2021 or 2025: the internal marks follow it');
+        return;
+      }
 
       const payload = {
         code: isSpecialSubject ? formData.subject_category.toUpperCase().substring(0, 3) : formData.code,
@@ -954,11 +959,11 @@ export default function SuperAdminSubjectManagement() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Regulation</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Regulation (decides the internal marks) *</label>
                   <Select value={formData.regulation || 'none'} onValueChange={(value) => setFormData({ ...formData, regulation: value === 'none' ? '' : value })}>
                     <SelectTrigger aria-label="Regulation"><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="none">Not set</SelectItem>
+                      <SelectItem value="none">Choose 2021 or 2025</SelectItem>
                       <SelectItem value="2021">Regulation 2021</SelectItem>
                       <SelectItem value="2025">Regulation 2025</SelectItem>
                     </SelectContent>

@@ -1,4 +1,5 @@
 // Super Admin entry into Timetable Master: the same records the HOD and timetable in-charge edit
+import { isWholeDay, WHOLE_DAY_SEMESTER } from '../../utils/wholeDay.js';
 import asyncHandler from '../../middleware/async.js';
 import ErrorResponse from '../../utils/errorResponse.js';
 import { models, sequelize } from '../../models/index.js';
@@ -40,8 +41,9 @@ const findClass = async (id) => {
 // Only a class's current-semester timetable counts: one of a finished semester, even if left switched on, never does. And semesters that run together are all odd or
 // all even (semester 1 starts late, so it can still be running beside an even one).
 export const facultyBusy = async (facultyId, day, period, exceptClass = 0, semester = null) => {
+  if (isWholeDay(semester)) return null; // 8th semester hours never clash (utils/wholeDay.js)
   const [row] = await run(`SELECT c.name, tm.semester FROM timetable_master_slots s JOIN timetable_master tm ON tm.id = s.master_id JOIN classes c ON c.id = tm.class_id
-    WHERE s.faculty_id = :f AND s.day = :d AND s.period_slot_id = :p AND tm.status <> 'inactive' AND c.status = 'active' AND c.id <> :x AND tm.semester = c.semester
+    WHERE s.faculty_id = :f AND s.day = :d AND s.period_slot_id = :p AND tm.status <> 'inactive' AND c.status = 'active' AND c.id <> :x AND tm.semester = c.semester AND tm.semester <> ${WHOLE_DAY_SEMESTER}
       AND (tm.semester = 1 OR MOD(tm.semester, 2) = COALESCE(MOD(COALESCE(:s, (SELECT semester FROM classes WHERE id = :x)), 2), MOD(tm.semester, 2)))
     LIMIT 1`, { f: facultyId, d: day, p: period, x: exceptClass, s: semester });
   return row ? `${row.name} (${['I', 'II', 'III', 'IV'][Math.ceil(row.semester / 2) - 1] || ''} year, semester ${row.semester})` : null;

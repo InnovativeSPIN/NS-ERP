@@ -1,7 +1,8 @@
 import { periodStart, periodEnd } from '../../utils/periodTimes.js';
 import { hourNames } from '../../utils/hourLabels.js';
 import { getBreakPeriodIds } from '../../utils/periods.js';
-import { markingBlock, hoursOf } from '../../utils/attendanceHours.js';
+import { startOf } from '../../utils/attendanceStart.js';
+import { markingBlock, hoursOf, isHoliday } from '../../utils/attendanceHours.js';
 import { inExamPeriod } from '../../utils/internalExams.js';
 import ErrorResponse from '../../utils/errorResponse.js';
 import asyncHandler from '../../middleware/async.js';
@@ -17,6 +18,7 @@ import { isSameDepartment } from '../../utils/attendanceAccess.js';
 import { parseDateOnly, todayLocal, weekdayOf } from '../../utils/dates.js';
 import { limit as currentOnly, currentSql } from '../../utils/pastRecords.js';
 import { assertUnlocked } from '../../utils/recordLock.js';
+import { isWholeDay, dayPeriods } from '../../utils/wholeDay.js';
 
 // null for anything that is not a known status: it is never silently turned into "absent"
 const STATUS_ALIASES = {
@@ -245,6 +247,13 @@ export const markAttendance = asyncHandler(async (req, res, next) => {
   if (attendanceDateStr > todayLocal()) {
     return next(new ErrorResponse('Attendance cannot be marked for a future date', 400));
   }
+  if (await isHoliday(attendanceDateStr)) {
+    return next(new ErrorResponse('That date is a Sunday or a holiday, so attendance cannot be marked', 400));
+  }
+  const classStart = await startOf(classId);
+  if (classStart && attendanceDateStr < classStart) {
+    return next(new ErrorResponse(`Classes start on ${classStart.split('-').reverse().join('-')}, so attendance before that date cannot be marked`, 400));
+  }
   const startsAt = periodStart(classRow.semester, periodSlotId, null);
   if (attendanceDateStr === todayLocal() && startsAt && new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata' }) < startsAt) {
     return next(new ErrorResponse(`This period starts at ${startsAt.slice(0, 5)}. Mark attendance after it begins.`, 400));
@@ -282,7 +291,16 @@ export const markAttendance = asyncHandler(async (req, res, next) => {
   const timetabledGroups = [...new Set(hourSlots.map((h) => h.lab_group).filter(Boolean))];
   const classHasBatches = roster.some((r) => r.lab_group);
   let expected = roster.filter((r) => r.status === 'active');
-  if (timetabledGroups.length && classHasBatches) {
+  const wholeDay = isWholeDay(classRow.semester);
+  if (wholeDay) labGroup = null; // one mark a day covers the whole class
+  // in a lab hour the staff member picks the batch in front of them, whichever the timetable names
+  const pickedBatch = !wholeDay && isLabSession && labGroup && roster.some((r) => r.lab_group === labGroup);
+  if (pickedBatch) {
+    if (studentIds.some((id) => rosterById.get(id).lab_group !== labGroup)) {
+      return next(new ErrorResponse(`Only students of lab batch ${labGroup} can be marked for that batch`, 400));
+    }
+    expected = expected.filter((r) => r.lab_group === labGroup);
+  } else if (!wholeDay && timetabledGroups.length && classHasBatches) {
     if (labGroup && !timetabledGroups.includes(labGroup)) {
       return next(new ErrorResponse('That lab batch is not timetabled for this hour', 400));
     }
@@ -302,7 +320,7 @@ export const markAttendance = asyncHandler(async (req, res, next) => {
 
   // The second lab hour comes from the timetable, never from the request alone
   const targetPeriodSlotIds = [periodSlotId];
-  if (isLabSession && req.body.markPairedLabHours !== false) {
+  if (!wholeDay && isLabSession && req.body.markPairedLabHours !== false) {
     const labSlot = await TimetableMasterSlots.findOne({
       where: { subject_id: subjectId, period_slot_id: periodSlotId, day: dayName, lab_pair_slot_id: { [Op.ne]: null } },
       include: [{ model: TimetableMaster, as: 'master', where: { class_id: classId, status: 'active' }, required: true, attributes: ['id'] }],
@@ -404,8 +422,20 @@ export const markAttendance = asyncHandler(async (req, res, next) => {
     }
   }
 
+  // 8th semester: the one entry is written to every period of the day, each under that period's own subject and staff
+  let periods = new Map();
+  if (wholeDay) {
+    periods = dayPeriods(await hoursOf(attendanceDateStr, 'c.id = :classId', { classId }), new Set([...breakPeriodIds].map(Number)));
+    targetPeriodSlotIds.push(...[...periods.keys()].filter((p) => p !== periodSlotId));
+    const others = mustBeAllotted && await StudentAttendance.findOne({
+      where: { class_id: classId, attendance_date: attendanceDateStr, marked_by: { [Op.ne]: markedBy }, approval_status: { [Op.ne]: 'draft' } },
+      attributes: ['id'],
+    });
+    if (others) return next(new ErrorResponse("Today's attendance for this class has already been taken. Ask the HOD to correct it.", 409));
+  }
+
   // A lab hour is shared between batches, so only the submitted students' rows are touched
-  const sessionRows = {
+  const sessionRows = wholeDay ? { class_id: classId, attendance_date: attendanceDateStr } : {
     class_id: classId,
     subject_id: subjectId,
     attendance_date: attendanceDateStr,
@@ -520,6 +550,7 @@ export const markAttendance = asyncHandler(async (req, res, next) => {
   const results = [];
   for (const targetPeriodId of targetPeriodSlotIds) {
     const targetPeriodNum = periodById.get(targetPeriodId)?.period_number || targetPeriodId;
+    const other = targetPeriodId === periodSlotId ? null : periods.get(targetPeriodId);
 
     // 1. Clean up any existing attendance for this specific session first
     await StudentAttendance.destroy({
@@ -539,16 +570,16 @@ export const markAttendance = asyncHandler(async (req, res, next) => {
       const payload = {
         student_id: studentId,
         class_id: classId,
-        subject_id: subjectId,
-        faculty_id: facultyId,
-        master_slot_id: masterSlotId,
+        subject_id: other?.subjectId ?? subjectId,
+        faculty_id: other?.facultyId ?? facultyId,
+        master_slot_id: other ? other.masterSlotId : masterSlotId,
         attendance_date: attendanceDateStr,
         period_slot_id: targetPeriodId,
         period_number: targetPeriodNum,
         academic_year: academicYear,
         semester,
         status,
-        is_lab_session: isLabSession,
+        is_lab_session: other ? 0 : isLabSession,
         lab_group: labGroup,
         session_type: sessionType,
         marked_by: markedBy,
@@ -582,7 +613,9 @@ export const markAttendance = asyncHandler(async (req, res, next) => {
 
   res.status(201).json({
     success: true,
-    message: targetPeriodSlotIds.length > 1
+    message: wholeDay
+      ? `Attendance saved for the whole day (${targetPeriodSlotIds.length} periods)`
+      : targetPeriodSlotIds.length > 1
       ? `Attendance saved for consecutive lab periods (${targetPeriodSlotIds.length} hours)`
       : 'Attendance saved',
     data: {
@@ -699,7 +732,7 @@ export const getFacultyTimetableSlots = asyncHandler(async (req, res, next) => {
           {
             model: TimetableMaster,
             as: 'master',
-            where: { status: 'active' },
+            where: { status: 'active', effective_from: { [Op.lte]: dateStr } },
             required: true,
             include: [
               { model: ClassModel, as: 'class', attributes: ['id', 'name', 'section'] }
@@ -822,7 +855,7 @@ export const getFacultyTimetableSlots = asyncHandler(async (req, res, next) => {
           subjectName: slot.subject?.subject_name,
           sessionType: slot.session_type,
           isLabSession: Boolean(slot.is_lab_session || slot.subject?.is_laboratory),
-          labGroup: slot.lab_group || null,
+          labGroup: isWholeDay(slot.master.semester) ? null : slot.lab_group || null,
           labPairSlotId: slot.lab_pair_slot_id || null,
           pairedPeriodId: pairInfo?.periodId || null,
           pairedPeriodLabel: pairInfo ? hours.ofMaster(slot.master_id, pairInfo.periodId) : null,
@@ -935,7 +968,7 @@ export const getDepartmentAdminClassSlots = asyncHandler(async (req, res, next) 
 
     // Fetch all active timetable assignments for department's classes on this day
     const timetableMasters = await TimetableMaster.findAll({
-      where: { department_id: departmentId, status: 'active' },
+      where: { department_id: departmentId, status: 'active', effective_from: { [Op.lte]: new Date(date).toISOString().slice(0, 10) } },
       include: [
         {
           model: TimetableMasterSlots,

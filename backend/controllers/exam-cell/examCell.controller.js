@@ -29,6 +29,9 @@ const submissionView = (submission) => {
 const classStudentIds = async (classId) =>
   (await Student.findAll({ where: { classId }, attributes: ['id'] })).map((st) => st.id);
 
+// these columns point at the `users` table: a staff member publishing marks has no row there
+const adminAccount = (req) => (req.user.constructor === models.User ? req.user.id : null);
+
 // @desc   Get dashboard statistics for exam cell admin
 // @route  GET /api/v1/exam-cell/dashboard/stats
 // @access Private/ExamCellAdmin
@@ -170,7 +173,7 @@ export const verifySubmission = asyncHandler(async (req, res, next) => {
 
     await submission.update({
       status: 'under_review',
-      reviewed_by: req.user.id,
+      reviewed_by: adminAccount(req),
       reviewed_at: new Date()
     });
 
@@ -299,7 +302,7 @@ export const publishSubmission = asyncHandler(async (req, res, next) => {
     // 4. Send exam cell notifications
     await ExamCellNotification.create({
       submissionId: submission.id,
-      createdBy: req.user.id,
+      createdBy: adminAccount(req),
       title: `Result Released: IA #${submission.internalNumber}`,
       message: `The internal assessment scores for ${submission.subject?.subject_name} (${submission.class?.name}) have been published.`,
       type: 'result_published',
@@ -360,7 +363,7 @@ export const rejectSubmission = asyncHandler(async (req, res, next) => {
     await submission.update({
       status: 'rejected',
       rejection_reason: reason,
-      reviewed_by: req.user.id,
+      reviewed_by: adminAccount(req),
       reviewed_at: new Date()
     });
 
@@ -381,7 +384,7 @@ export const rejectSubmission = asyncHandler(async (req, res, next) => {
     // 3. Create Notification for Faculty
     await ExamCellNotification.create({
       submissionId: submission.id,
-      createdBy: req.user.id,
+      createdBy: adminAccount(req),
       title: 'Marks Batch Rejected',
       message: `Your marks batch for Subject ${submission.subjectId}, IA #${submission.internalNumber} has been rejected by the Exam Cell. Reason: ${reason}`,
       type: 'marks_rejected',
@@ -443,7 +446,7 @@ export const createCustomNotification = asyncHandler(async (req, res, next) => {
 
   try {
     const notification = await ExamCellNotification.create({
-      createdBy: req.user.id,
+      createdBy: adminAccount(req),
       title,
       message,
       type,

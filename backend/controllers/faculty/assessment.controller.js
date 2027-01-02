@@ -168,6 +168,8 @@ export const getAssessmentStudents = asyncHandler(async (req, res, next) => {
       return {
         parts,
         manualHours: Boolean(parts.manualHours),
+        // the register's own figures, shown beside the sheet's hours for reference only
+        register: attendance.get(student.id) || { attended: 0, conducted: 0 },
         attended,
         conducted,
         hours: sheet ? hoursFor(found.key, attended, conducted) : null,

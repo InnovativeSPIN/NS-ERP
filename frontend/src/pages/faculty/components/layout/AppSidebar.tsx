@@ -191,6 +191,8 @@ export function AppSidebar({
         <GroupedNav
           items={(isSupport ? supportMenu : [
             ...menuItems,
+            ...(user?.marks_officer ? ([['submissions', 'Mark Submissions'], ['results', 'Published Results']] as const)
+              .map(([page, title]) => ({ title, url: `/admin/exam-cell/${page}`, icon: FileText, group: 'Publish Marks' })) : []),
             ...(isPlacementCoordinator ? [{ title: "Placement", url: "/faculty/placement", icon: Briefcase }] : []),
             ...(isTimetableIncharge ? [{ title: "Timetable Mgmt", url: "/faculty/timetable-management", icon: Calendar }] : []),
             ...(isClassIncharge ? [{ title: "Class Incharge", url: "/faculty/class-incharge", icon: Users }] : []),

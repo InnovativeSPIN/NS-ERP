@@ -67,12 +67,15 @@ export function AppSidebar({
     { label: 'Access Requests', path: '/admin/superadmin/access-requests', icon: <ShieldCheck className="w-5 h-5" /> },
     { label: 'Cancellation Requests', path: '/admin/superadmin/leave?tab=requests', icon: <CalendarX className="w-5 h-5" />, group: 'Leave Management' },
     { label: 'Leave Accounts', path: '/admin/superadmin/leave?tab=accounts', icon: <Users className="w-5 h-5" />, group: 'Leave Management' },
+    { label: 'Feedback', path: '/admin/superadmin/feedback', icon: <Bell className="w-5 h-5" /> },
     { label: 'Holidays', path: '/admin/superadmin/holidays', icon: <Calendar className="w-5 h-5" /> },
     { label: 'Settings', path: '/admin/superadmin/settings', icon: <ShieldCheck className="w-5 h-5" /> },
     { label: 'Subjects', path: '/admin/superadmin/subjects', icon: <FileText className="w-5 h-5" /> },
     { label: 'Time Table', path: '/admin/superadmin/timetable', icon: <Calendar className="w-5 h-5" /> },
     { label: 'Circulars', path: '/admin/superadmin/announcements', icon: <Bell className="w-5 h-5" /> },
     { label: 'Reports', path: '/admin/superadmin/reports', icon: <FileText className="w-5 h-5" /> },
+    // the other offices that share this menu may not read it
+    ...(['superadmin', 'super-admin'].includes(String(user?.role)) ? [{ label: 'Hour Alteration Report', path: '/admin/superadmin/hour-alteration-report', icon: <FileText className="w-5 h-5" /> }] : []),
     { label: 'Backup', path: '/admin/superadmin/backup', icon: <Database className="w-5 h-5" /> },
     { label: 'Profile', path: '/admin/superadmin/profile', icon: <Users className="w-5 h-5" /> },
   ];

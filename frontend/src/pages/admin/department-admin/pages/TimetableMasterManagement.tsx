@@ -419,11 +419,12 @@ export default function TimetableMasterManagement() {
       if (response.ok) {
         const updatedTimetable = await response.json();
         setTimetables((prev) =>
-          prev.map((t) => (t.id === timetableId ? updatedTimetable.data : t))
+          prev.map((t) => (t.id === timetableId ? { ...t, ...updatedTimetable.data } : t))
         );
         toast({
           title: "✅ Success",
-          description: "Timetable activated successfully",
+          // says when it starts, if the effective date is still ahead
+          description: updatedTimetable.message || "Timetable activated successfully",
         });
       } else {
         const errorData = await response.json();

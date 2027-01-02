@@ -157,7 +157,7 @@ export const AWAY_MESSAGE = 'You are on leave or marked absent for this day, so 
 export const markingBlock = async ({ date, classId, subjectId, periodSlotId, facultyId }) => {
   if ((await awayFaculty(date)).has(Number(facultyId))) return AWAY_MESSAGE;
   const start = await startOf(classId);
-  if (start && date < start) return `Attendance for this class starts on ${start.split('-').reverse().join('-')}.`;
+  if (start && date < start) return `Classes of this class start on ${start.split('-').reverse().join('-')}.`;
   if (await isHoliday(date)) return null;
   const rule = await ruleOfPeriod(classId, periodSlotId);
   if (!rule) return null;

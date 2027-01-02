@@ -99,7 +99,7 @@ export async function staffFor(facultyId, periods) {
 
   const teaching = await select(
     `SELECT s.faculty_id, s.day, s.period_slot_id FROM timetable_master_slots s
-       JOIN timetable_master m ON m.id = s.master_id AND m.status = 'active' WHERE s.faculty_id IN (:ids)`, { ids });
+       JOIN timetable_master m ON m.id = s.master_id AND m.status = 'active' AND m.semester <> 8 WHERE s.faculty_id IN (:ids)`, { ids });
   const covering = await models.HourAlteration.findAll({
     where: { substitute_faculty_id: { [Op.in]: ids }, alteration_date: { [Op.in]: dates }, substitute_status: { [Op.ne]: 'rejected' }, hod_status: { [Op.ne]: 'rejected' } },
     raw: true,

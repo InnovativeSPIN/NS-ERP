@@ -18,6 +18,7 @@ import '../../core/resource.dart' show openPdf, BulkButtons;
 import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import 'course_plan.dart' show openDepartmentPlan;
 
 typedef Row_ = Map<String, dynamic>;
 List<Row_> _rows(dynamic v) => [for (final e in (v as List? ?? [])) Map<String, dynamic>.from(e as Map)];
@@ -361,6 +362,8 @@ class PlanApprovalsPage extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.all(8),
                   child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                    if (b['assignment_id'] != null)
+                      TextButton(onPressed: () => openDepartmentPlan(context, b['assignment_id'] as Object), child: const Text('View course plan')),
                     TextButton(
                       onPressed: () async {
                         final saved = await FormPage.open(

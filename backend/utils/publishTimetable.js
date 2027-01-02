@@ -1,6 +1,7 @@
 // A new timetable is saved as a draft and staff see only active ones. When the class has no active timetable for
 // its current semester, a draft that has lessons goes live by itself. An active one is never replaced this way.
 import { sequelize, models } from '../models/index.js';
+import { startsLater, schedule } from './timetableDates.js';
 
 /** Publishes the newest such draft of each class (or just `masterId`). Returns the ids that went live. */
 export async function publishTimetables(masterId = 0) {
@@ -11,7 +12,10 @@ export async function publishTimetables(masterId = 0) {
         AND NOT EXISTS (SELECT 1 FROM timetable_master a WHERE a.class_id = m.class_id AND a.semester = m.semester AND a.status = 'active')
       GROUP BY m.class_id`,
     { replacements: { masterId: Number(masterId) || 0 }, type: sequelize.QueryTypes.SELECT });
-  const ids = rows.map((r) => r.id);
+  const ids = [];
+  for (const { id } of rows) {
+    if (await startsLater(id)) await schedule(id); else ids.push(id);
+  }
   if (ids.length) await sequelize.query("UPDATE timetable_master SET status = 'active', updated_at = CURRENT_TIMESTAMP WHERE id IN (:ids)", { replacements: { ids } });
   return ids;
 }

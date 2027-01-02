@@ -50,6 +50,13 @@ export function MobileBottomNav(_props: MobileBottomNavProps) {
       { label: 'Faculty', url: '/admin/superadmin/faculty', icon: UserCheck },
       { label: 'Classes', url: '/admin/superadmin/classes', icon: School },
     ];
+  } else if (role === 'department-admin' && user?.office_only) {
+    // office and library heads: leave, circulars and their own profile
+    items = [
+      { label: 'Leave', url: '/admin/department-admin/leave', icon: CalendarDays },
+      { label: 'Circulars', url: '/admin/department-admin/announcements', icon: BookOpen },
+      { label: 'Profile', url: '/admin/department-admin/profile', icon: UserCheck },
+    ];
   } else if (role === 'department-admin') {
     items = [
       { label: 'Dashboard', url: '/admin/department-admin/dashboard', icon: LayoutDashboard },

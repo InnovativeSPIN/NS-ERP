@@ -19,6 +19,8 @@ class AppUser {
   final bool placement;
   /// Non-teaching staff: only the dashboard and leave management
   final bool supportStaff;
+  /// Staff who also review and publish internal marks.
+  final bool marksOfficer;
 
   const AppUser({
     required this.id,
@@ -33,6 +35,7 @@ class AppUser {
     this.mustChangePassword = false,
     this.placement = false,
     this.supportStaff = false,
+    this.marksOfficer = false,
   });
 
   bool get isStudent => role == 'student';
@@ -65,7 +68,8 @@ class AppUser {
       semester: int.tryParse('${j['semester']}'),
       mustChangePassword: j['mustChangePassword'] == true,
       placement: j['is_placement_coordinator'] == true || j['is_placement_coordinator'] == 1,
-      supportStaff: j['staff_type'] == 'non_teaching',
+      supportStaff: j['staff_type'] == 'non_teaching' || j['office_only'] == true,
+      marksOfficer: j['marks_officer'] == true,
     );
   }
 
@@ -82,6 +86,7 @@ class AppUser {
         'mustChangePassword': mustChangePassword,
         'is_placement_coordinator': placement,
         'staff_type': supportStaff ? 'non_teaching' : null,
+        'marks_officer': marksOfficer,
       };
 
   AppUser copyWith({String? avatar, bool clearAvatar = false, bool? mustChangePassword}) => AppUser(

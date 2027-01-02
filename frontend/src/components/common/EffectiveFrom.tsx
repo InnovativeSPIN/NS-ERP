@@ -14,7 +14,7 @@ export function EffectiveFrom({ masterId, value, onSaved }: { masterId: number |
   }, [masterId, value, show]);
 
   const save = async () => {
-    if (!await ask(`Change the effective from date to ${date.split('-').reverse().join('-')}?`, 'Change effective date')) return;
+    if (!await ask(`Classes and attendance of this class will start on ${date.split('-').reverse().join('-')}. Nothing before that date is asked for or can be marked. Change the date?`, 'Change effective date')) return;
     setBusy(true);
     try {
       const res = await fetch(`/api/v1/timetable-master/${masterId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ effective_from: date }) });

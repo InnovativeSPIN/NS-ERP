@@ -44,8 +44,9 @@ Future<bool> _confirm(BuildContext context, String title) async =>
 
 Future<bool> _try(BuildContext context, Future<dynamic> Function() call, [String? done]) async {
   try {
-    await call();
-    if (done != null && context.mounted) showSnack(context, done);
+    final r = await call();
+    // the server's own words when it has some, such as the day a timetable will start
+    if (done != null && context.mounted) showSnack(context, (r is Map ? r['message'] as String? : null) ?? done);
     return true;
   } on ApiException catch (e) {
     if (context.mounted) showSnack(context, e.message, error: true);
@@ -323,7 +324,7 @@ class TimetableMastersPage extends ConsumerWidget {
         title: 'New timetable',
         fields: [
           Field('class', 'Class', kind: FieldKind.choice, options: byName.keys.toList(), required: true),
-          const Field('from', 'Effective from', kind: FieldKind.date, required: true),
+          const Field('from', 'Effective from (classes and attendance start on this date)', kind: FieldKind.date, required: true),
           const Field('room_no', 'Room number'),
           ..._coordinators(staff),
         ],
@@ -366,7 +367,7 @@ class TimetableMastersPage extends ConsumerWidget {
           'from': '${t['effective_from'] ?? ''}'.split('T').first,
           'revision_no': t['revision_no'] ?? '',
         },
-        fields: [const Field('name', 'Timetable name (empty: class name)'), const Field('from', 'Effective from', kind: FieldKind.date), ..._coordinators(staff), const Field('revision_no', 'Revision number')],
+        fields: [const Field('name', 'Timetable name (empty: class name)'), const Field('from', 'Effective from (classes and attendance start on this date)', kind: FieldKind.date), ..._coordinators(staff), const Field('revision_no', 'Revision number')],
         onSave: (v, _) => Api.instance.patch('$_base/${t['id']}', data: {
           if (v['name'] != '${t['name'] ?? ''}') 'name': v['name'],
           if (v['from']!.isNotEmpty) 'effective_from': v['from'],

@@ -74,6 +74,7 @@ import studentLeaveApprovalRoutes from './routes/student/studentLeaveApproval.ro
 import studentSyllabusRoutes from './routes/student/studentSyllabus.routes.js';
 import portfolioNotificationRoutes from './routes/student/portfolioNotification.routes.js';
 import notificationRoutes from './routes/notification.routes.js';
+import ispinRoutes, { IspinFeedback } from './routes/ispin.routes.js';
 import appRoutes from './routes/app.routes.js';
 import approvalHistoryRoutes from './routes/approvalHistory.routes.js';
 import examCellRoutes from './routes/exam-cell/examCell.routes.js';
@@ -94,6 +95,8 @@ import bulkRoutes from './routes/bulk.routes.js';
 import { AuthSession } from './utils/sessions.js';
 import { PushSubscription, DeviceToken, phonePushReady } from './utils/webPush.js';
 import { ensureAttendanceStart } from './utils/attendanceStart.js';
+import { ensureScheduledTable } from './utils/timetableDates.js';
+import { ensureOfficeHead, ensureLibraryHod, ensurePlacementHod, ensureLibraryDepartment, ensurePhysicalHod, ensureExamCell } from './utils/officeHead.js';
 import { importTimetables } from './utils/importTimetables.js';
 import { promoteMech } from './utils/promoteMech.js';
 import { restoreMfe } from './utils/restoreMfe.js';
@@ -140,8 +143,10 @@ connectDB().then(async () => {
   await AuthSession.sync();
   await PushSubscription.sync();
   await DeviceToken.sync();
+  await IspinFeedback.sync();
   await DeletedTimetable.sync();
   await ensureAttendanceStart();
+  await ensureScheduledTable();
   
   // said at every start: without the Firebase key no phone gets a notification, and nothing else shows it
   console.log(phonePushReady() ? 'Phone notifications: ready' : 'Phone notifications: OFF. Set FIREBASE_SERVICE_ACCOUNT_PATH in backend/.env (see DEPLOY-UBUNTU.txt).');
@@ -168,6 +173,12 @@ connectDB().then(async () => {
   await importTimetables(); // after the promotion, so they land in the new classes
   await publishWaitingTimetables().catch((err) => console.error('Draft timetables not published:', err.message));
   await resetHodLeave().catch((err) => console.error('IT HOD leave not reset:', err.message));
+  await ensureOfficeHead().catch((err) => console.error('Office Head not set up:', err.message));
+  await ensureLibraryHod().catch((err) => console.error('libraryhod not set up:', err.message));
+  await ensureLibraryDepartment().catch((err) => console.error('Library department not set up:', err.message));
+  await ensurePlacementHod().catch((err) => console.error('Placement HOD not set up:', err.message));
+  await ensurePhysicalHod().catch((err) => console.error('physicalhod not set up:', err.message));
+  await ensureExamCell().catch((err) => console.error('Exam cell not set up:', err.message));
   await ensureLeaveAdmin().catch((err) => console.error('Leave Admin not added:', err.message));
   await archiveExistingSubjectsOnce();
   await restoreMfe().catch((err) => console.error('M.E. MFE subjects not restored, will try again at the next start:', err.message));
@@ -447,6 +458,7 @@ const startServer = () => {
   // General student prefix LAST so specific /student/* routes take priority
   app.use('/api/v1/student', studentSyllabusRoutes);
   app.use('/api/v1/notifications', notificationRoutes);
+  app.use('/api/v1/ispin', ispinRoutes);
   app.use('/api/v1/approval-history', approvalHistoryRoutes);
   app.use('/api/v1/exam-cell', examCellRoutes);
   app.use('/api/v1/executive', oversightRoutes);

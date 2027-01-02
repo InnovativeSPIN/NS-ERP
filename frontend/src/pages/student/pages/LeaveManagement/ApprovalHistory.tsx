@@ -1,3 +1,4 @@
+import { hiddenWindow } from '@/lib/pageHash';
 import { useState, useEffect } from 'react';
 import MainLayout from '@/pages/student/components/layout/MainLayout';
 import { motion } from 'framer-motion';
@@ -47,7 +48,7 @@ interface ApprovalHistory {
 export default function ApprovalHistory() {
   const [history, setHistory] = useState<ApprovalHistory | null>(null);
   const [loading, setLoading] = useState(true);
-  const leaveId = new URLSearchParams(window.location.search).get('leaveId');
+  const leaveId = new URLSearchParams(hiddenWindow.location.search).get('leaveId');
 
   useEffect(() => {
     if (!leaveId) {

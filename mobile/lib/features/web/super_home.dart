@@ -37,6 +37,25 @@ class SuperHome extends ConsumerWidget {
           if (RegExp(r'^super[-_ ]?admin$').hasMatch(ref.watch(sessionProvider).user?.role ?? '')) MenuList(hourReportMenu),
           const SizedBox(height: 12),
           Card(
+            child: ListTile(
+              leading: const Icon(Icons.grading_outlined),
+              title: const Text('Publish Internal Marks'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.push('/exam'),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.smart_toy_outlined),
+              title: const Text('Feedback'),
+              subtitle: const Text('Sent through ispin'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.push('/super/feedback'),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Card(
             child: Column(children: [
               ListTile(leading: const Icon(Icons.person_outline), title: const Text('My Profile'), onTap: () => context.push('/account/profile')),
               ListTile(leading: const Icon(Icons.lock_outline), title: const Text('Change Password'), onTap: () => context.push('/account/change-password')),

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import {
   BookOpen,
@@ -9,7 +9,9 @@ import {
   Send,
   Search as SearchIcon,
   ChevronDown,
+  Eye,
 } from 'lucide-react';
+import { PlanView } from './FacultyCoursePlans';
 import { MainLayout } from '@/pages/admin/department-admin/components/layout/MainLayout';
 import { Button } from '@/pages/admin/department-admin/components/ui/button';
 import { Input } from '@/pages/admin/department-admin/components/ui/input';
@@ -34,6 +36,8 @@ const apiFetch = async (url: string, options?: RequestInit) => {
 
 interface CoursePlanApprovalBatch {
   batch_id: string;
+  /** the allocation whose full course plan can be opened; null when the subject is no longer allocated */
+  assignment_id: number | null;
   faculty: {
     Name: string;
     faculty_college_code: string;
@@ -70,11 +74,15 @@ export default function CourseLessonPlanApprovalsPage() {
   const [selectedBatch, setSelectedBatch] = useState<CoursePlanApprovalBatch | null>(null);
   const [expandedBatchId, setExpandedBatchId] = useState<string | null>(null);
   const [showModal, setShowModal] = useState(false);
+  const [viewing, setViewing] = useState<CoursePlanApprovalBatch | null>(null);
   const [remarks, setRemarks] = useState('');
   const [modalAction, setModalAction] = useState<'approve' | 'reject' | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [activeTab, setActiveTab] = useState("pending");
   const [historyBatches, setHistoryBatches] = useState<CoursePlanApprovalBatch[]>([]);
+
+  const planTop = useRef<HTMLDivElement>(null);
+  useEffect(() => { planTop.current?.scrollIntoView(); }, [viewing]);
 
   useEffect(() => {
     if (activeTab === "pending") {
@@ -139,6 +147,7 @@ export default function CourseLessonPlanApprovalsPage() {
         setSelectedBatch(null);
         setModalAction(null);
         setExpandedBatchId(null);
+        setViewing(null);
         alert(`Course plan batch ${modalAction === 'approve' ? 'approved' : 'rejected'} successfully! (${selectedBatch.topics_count} topics)`);
       }
     } catch (error) {
@@ -149,6 +158,32 @@ export default function CourseLessonPlanApprovalsPage() {
     }
   };
 
+  const decide = (batch: CoursePlanApprovalBatch, action: 'approve' | 'reject') => {
+    setSelectedBatch(batch);
+    setModalAction(action);
+    setShowModal(true);
+    setRemarks('');
+  };
+
+  const decisionButtons = (batch: CoursePlanApprovalBatch) => (
+    <>
+      <Button size="sm" variant="outline" className="text-success hover:text-success hover:bg-success/10" onClick={() => decide(batch, 'approve')}>
+        <CheckCircle className="w-4 h-4 mr-1" /> Approve
+      </Button>
+      <Button size="sm" variant="outline" className="text-destructive hover:text-destructive hover:bg-destructive/10" onClick={() => decide(batch, 'reject')}>
+        <XCircle className="w-4 h-4 mr-1" /> Reject
+      </Button>
+    </>
+  );
+
+  // above and below the plan: it is several pages long
+  const decisionBar = (batch: CoursePlanApprovalBatch) => activeTab === 'pending' && (
+    <div className="my-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card p-3">
+      <p className="text-sm font-semibold">{batch.subject.subject_name} • {batch.faculty.Name}</p>
+      <div className="flex gap-2">{decisionButtons(batch)}</div>
+    </div>
+  );
+
   const filteredBatches = (activeTab === "pending" ? batches : historyBatches).filter(b =>
     searchTerm === '' ||
     b.faculty.Name.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -158,6 +193,13 @@ export default function CourseLessonPlanApprovalsPage() {
 
   return (
     <MainLayout hideHeader={false}>
+      {viewing?.assignment_id ? (
+        <div ref={planTop} key={viewing.batch_id} className="scroll-mt-24">
+          {decisionBar(viewing)}
+          <PlanView id={viewing.assignment_id} onBack={() => setViewing(null)} backLabel="Back to approvals" />
+          {decisionBar(viewing)}
+        </div>
+      ) : (<>
       <motion.div
         initial={{ opacity: 0, y: -10 }}
         animate={{ opacity: 1, y: 0 }}
@@ -244,7 +286,7 @@ export default function CourseLessonPlanApprovalsPage() {
               className="bg-card border border-border rounded-lg p-4 hover:border-primary/50 transition-colors"
             >
               {/* Batch Header */}
-              <div className="flex items-start justify-between gap-4">
+              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                 <div className="flex-1">
                   <div className="flex items-center gap-2 mb-2">
                     <h3 className="font-bold text-lg text-foreground">
@@ -268,38 +310,15 @@ export default function CourseLessonPlanApprovalsPage() {
                   </div>
                 </div>
 
-                <div className="flex gap-2">
+                <div className="flex flex-wrap justify-end gap-2">
+                  {batch.assignment_id && (
+                    <Button size="sm" variant="outline" onClick={() => setViewing(batch)}>
+                      <Eye className="w-4 h-4 mr-1" />
+                      View
+                    </Button>
+                  )}
                   {activeTab === "pending" ? (
-                    <>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="text-success hover:text-success hover:bg-success/10"
-                        onClick={() => {
-                          setSelectedBatch(batch);
-                          setModalAction('approve');
-                          setShowModal(true);
-                          setRemarks('');
-                        }}
-                      >
-                        <CheckCircle className="w-4 h-4 mr-1" />
-                        Approve
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="text-destructive hover:text-destructive hover:bg-destructive/10"
-                        onClick={() => {
-                          setSelectedBatch(batch);
-                          setModalAction('reject');
-                          setShowModal(true);
-                          setRemarks('');
-                        }}
-                      >
-                        <XCircle className="w-4 h-4 mr-1" />
-                        Reject
-                      </Button>
-                    </>
+                    decisionButtons(batch)
                   ) : (
                     <Badge className="bg-success/20 text-success border-success/30">
                       <CheckCircle className="w-4 h-4 mr-1" />
@@ -354,6 +373,8 @@ export default function CourseLessonPlanApprovalsPage() {
           ))
         )}
       </div>
+
+      </>)}
 
       {/* Approval Modal */}
       {showModal && selectedBatch && (

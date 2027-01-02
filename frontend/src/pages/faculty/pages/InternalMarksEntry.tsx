@@ -30,6 +30,8 @@ interface Row {
     attended: number;
     conducted: number;
     manualHours?: boolean;
+    /** from the attendance register: shown for reference, never part of a mark */
+    register?: { attended: number; conducted: number };
     hours: { attended: number | null; total: number | null; percentage: number | null };
     parts: Record<string, number>;
     earlierTotal: number | null;
@@ -439,6 +441,7 @@ export function InternalMarksEntry() {
                                     <tr>
                                         <th className="px-4 py-3 whitespace-nowrap min-w-[120px]">Reg No</th>
                                         <th className="px-4 py-3 whitespace-nowrap min-w-[150px]">Name</th>
+                                        <th className={`${head} bg-muted`}>ERP attendance<br /><span className="text-[10px]">(reference only)</span></th>
                                         <th className={head}>Hours</th>
                                         <th className={head}>Att %</th>
                                         {sheet.attendance && <th className={head}>Att. mark<br /><span className="text-[10px]">({sheet.attendance.marks})</span></th>}
@@ -463,6 +466,11 @@ export function InternalMarksEntry() {
                                             <tr key={student.id} className="hover:bg-muted/30 transition-colors">
                                                 <td className="px-4 py-3 font-mono text-xs font-medium">{student.regNo}</td>
                                                 <td className="px-4 py-3 font-medium text-foreground">{student.name}</td>
+                                                <td className="px-2 py-3 text-center whitespace-nowrap text-muted-foreground bg-muted/40">
+                                                    {student.register?.conducted
+                                                        ? <>{student.register.attended} / {student.register.conducted}<div className="text-[11px]">{Math.round((student.register.attended / student.register.conducted) * 10000) / 100}%</div></>
+                                                        : "—"}
+                                                </td>
                                                 <td className="px-2 py-3 text-center whitespace-nowrap" title={`${student.attended} of ${student.conducted} hours held`}>
                                                     <span className="inline-flex items-center gap-1">
                                                         <Input inputMode="numeric" aria-label={`Hours attended, ${student.regNo}`} className="h-9 w-16 text-center p-1"

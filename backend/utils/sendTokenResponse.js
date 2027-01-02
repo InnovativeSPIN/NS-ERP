@@ -1,3 +1,4 @@
+import { isMarksOfficer } from './marksOfficer.js';
 import { startSession, sessionInUse } from './sessions.js';
 import { mustChangePassword } from './passwordPolicy.js';
 import { lockedOut } from './devLock.js';
@@ -77,6 +78,10 @@ const sendTokenResponse = async (user, statusCode, res) => {
       is_placement_coordinator: Boolean(user.is_placement_coordinator),
       // non-teaching (support) staff get only the dashboard and leave management
       staff_type: user.staff_type || null,
+      // reviews and publishes internal marks from their own staff login
+      marks_officer: isMarksOfficer(user),
+      // office, library and exam cell heads: only their profile, leave, circulars and notifications
+      office_only: isDeptAdmin && (user.staff_type === 'non_teaching' || ['LIBRARY', 'EXAMCELL'].includes(user.department?.short_name)),
       designation: user.designation || null,
       department: user.department,
       avatar: normalizeUrl(user.profile_image_url) || null

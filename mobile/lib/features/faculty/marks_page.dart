@@ -327,6 +327,13 @@ class _EntryState extends State<_EntryPage> {
                   style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.maroon)),
           ]),
           const SizedBox(height: 6),
+          Text(
+              (s['register']?['conducted'] ?? 0) == 0
+                  ? 'ERP attendance: none recorded'
+                  : 'ERP attendance: ${s['register']['attended']} / ${s['register']['conducted']} '
+                      '(${showMark((s['register']['attended'] * 10000 / s['register']['conducted']).round() / 100)}%) • reference only',
+              style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+          const SizedBox(height: 6),
           Row(children: [
             SizedBox(
               width: 130,

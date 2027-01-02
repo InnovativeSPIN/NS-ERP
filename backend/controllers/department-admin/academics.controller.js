@@ -22,6 +22,16 @@ const tellPlanOwner = (plan, decision, adminId) => models.CourseLessonPlanNotifi
   recipient_type: 'faculty', recipient_id: plan.faculty_id, notification_type: decision, is_read: false,
 }).catch((error) => console.warn('Course plan notification failed:', adminId, error.message));
 
+// the allocation a batch belongs to, so the HOD can open the whole course plan before deciding
+const withAssignment = async (batches) => {
+  const keyOf = (r) => `${r.faculty_id}:${r.subject_id}:${r.class_id}`;
+  const rows = batches.length ? await FacultySubjectAssignment.findAll({
+    where: { status: 'active', class_id: [...new Set(batches.map((b) => b.class.id))] }, attributes: ['id', 'faculty_id', 'subject_id', 'class_id'], raw: true,
+  }) : [];
+  const ids = new Map(rows.map((r) => [keyOf(r), r.id]));
+  return batches.map((b) => ({ ...b, assignment_id: ids.get(keyOf({ faculty_id: b.faculty?.faculty_id, subject_id: b.subject?.id, class_id: b.class.id })) || null }));
+};
+
 /**
  * @desc    Get pending course file approvals for department admin
  * @route   GET /api/v1/department-admin/academics/approvals
@@ -186,7 +196,7 @@ export const getApprovedCourseLessonPlanHistory = asyncHandler(async (req, res, 
 
     res.status(200).json({
       success: true,
-      data: Object.values(groupedByBatch)
+      data: await withAssignment(Object.values(groupedByBatch))
     });
   } catch (error) {
     console.error('[getApprovedCourseLessonPlanHistory] Error:', error);
@@ -636,7 +646,7 @@ export const getPendingCourseLessonPlanApprovals = asyncHandler(async (req, res,
       groupedByBatch[batchId].topics_count++;
     });
 
-    const groupedApprovals = Object.values(groupedByBatch);
+    const groupedApprovals = await withAssignment(Object.values(groupedByBatch));
 
     res.status(200).json({
       success: true,

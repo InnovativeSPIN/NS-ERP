@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/session.dart';
 import '../../core/theme.dart';
 
 /// Bottom-navigation frame for the HOD portal.
-class HodShell extends StatelessWidget {
+class HodShell extends ConsumerWidget {
   final StatefulNavigationShell shell;
   const HodShell({super.key, required this.shell});
 
@@ -17,16 +19,20 @@ class HodShell extends StatelessWidget {
   ];
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        body: shell,
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: shell.currentIndex,
-          onDestinationSelected: (i) => shell.goBranch(i, initialLocation: i == shell.currentIndex),
-          destinations: [
-            for (final t in _tabs)
-              NavigationDestination(
-                  icon: Icon(t.$1), selectedIcon: Icon(t.$2, color: AppColors.maroon), label: t.$3),
-          ],
-        ),
-      );
+  Widget build(BuildContext context, WidgetRef ref) {
+    // the Office Head leads support staff only: approvals and the More page
+    final branches = ref.watch(sessionProvider).user?.supportStaff == true ? const [1, 4] : const [0, 1, 2, 3, 4];
+    final at = branches.indexOf(shell.currentIndex);
+    return Scaffold(
+      body: shell,
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: at < 0 ? 0 : at,
+        onDestinationSelected: (i) => shell.goBranch(branches[i], initialLocation: branches[i] == shell.currentIndex),
+        destinations: [
+          for (final b in branches)
+            NavigationDestination(icon: Icon(_tabs[b].$1), selectedIcon: Icon(_tabs[b].$2, color: AppColors.maroon), label: _tabs[b].$3),
+        ],
+      ),
+    );
+  }
 }

@@ -640,7 +640,7 @@ export const getAlternativeFacultyForPeriods = asyncHandler(async (req, res, nex
         ],
       }),
       Faculty.findAll({ where: { department_id: departmentId, status: 'active' }, attributes: staffFields }),
-      TimetableMaster.findAll({ where: { status: 'active' }, attributes: ['id'], raw: true }),
+      TimetableMaster.findAll({ where: { status: 'active', semester: { [Op.ne]: 8 } }, attributes: ['id'], raw: true }), // 8th semester hours leave staff free
     ]);
 
     const people = new Map();

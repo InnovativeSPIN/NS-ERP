@@ -22,6 +22,10 @@ const _department = '/department-admin/academics/faculty-course-plans';
 
 final _plans = FutureProvider.autoDispose.family<List<Json>, String>((_, base) async => _rows(await Api.instance.data(base)));
 
+/// The whole course plan of one allocation, for the HOD who has to approve it.
+void openDepartmentPlan(BuildContext context, Object assignmentId) => Navigator.of(context)
+    .push(MaterialPageRoute<void>(builder: (_) => _PlanPage('$_department/$assignmentId', readOnly: true)));
+
 class CoursePlansPage extends ConsumerWidget {
   /// The HOD's view of everyone's plans; they can be opened or deleted.
   final bool department;
