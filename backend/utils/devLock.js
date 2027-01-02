@@ -1,6 +1,6 @@
 // Closes the ERP to faculty (HODs and support staff included) and students while work is going on.
 // It opens by itself at UNTIL. Admin accounts and the principal are never locked.
-export const UNTIL = new Date('2027-01-03T00:00:00+05:30');
+export const UNTIL = new Date('2027-01-02T19:00:00+05:30');
 const ALLOWED = ['hodcse@nscet.org', 'hodit@nscet.org', 'libraryhod@nscet.org', 'geethac@nscet.org', 'physicalhod@nscet.org', 'examcell@nscet.org', '921025104005'];
 const MESSAGE = 'NS-ERP is under development today (02-01-2027). Faculty and students cannot sign in or use the ERP today. Please come back tomorrow.';
 
